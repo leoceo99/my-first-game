@@ -1,8 +1,7 @@
 # 등대지기 - 손가락으로 빛을 비춰 안개 속에서 길 잃은 배를 항구까지 데려오기
 import math
 import random
-from js import document, window
-from pyodide.ffi import create_proxy
+from browser import document, window
 
 # ---------- 화면 요소 가져오기 ----------
 canvas = document.getElementById("sea")
@@ -86,7 +85,7 @@ def fire(event=None):
     beam_on = True
     glow = 0
     update_panel()
-    window.requestAnimationFrame(step_proxy)
+    window.requestAnimationFrame(step)
 
     if ship_dist <= 1:
         finish(True)
@@ -101,7 +100,11 @@ def finish(success):
     else:
         end_title.textContent = "기름이 다 떨어졌다"
         end_text.textContent = f"배는 {ship_angle}° 방향, {ship_dist:.1f}km 밖에 있었다."
-    window.setTimeout(create_proxy(lambda: setattr(end_box, "hidden", False)), 900)
+    window.setTimeout(show_end, 900)
+
+
+def show_end():
+    end_box.hidden = False
 
 
 def ship_position():
@@ -246,7 +249,7 @@ def step(t):                                   # 점등 애니메이션 (빛이 
     glow = min(1, glow + 0.05)
     draw()
     if glow < 1:
-        window.requestAnimationFrame(step_proxy)
+        window.requestAnimationFrame(step)
 
 
 # ---------- 5. 터치 조작 ----------
@@ -287,19 +290,18 @@ def say(text):
 
 def resize(event=None):
     dpr = window.devicePixelRatio or 1
-    canvas.width = int(canvas.clientWidth * dpr)
-    canvas.height = int(canvas.clientHeight * dpr)
+    canvas.attrs["width"] = int(canvas.clientWidth * dpr)     # 캔버스 실제 픽셀 수
+    canvas.attrs["height"] = int(canvas.clientHeight * dpr)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     draw()
 
 
-step_proxy = create_proxy(step)
-canvas.addEventListener("pointerdown", create_proxy(on_touch))
-canvas.addEventListener("pointermove", create_proxy(on_touch))
-lens.addEventListener("input", create_proxy(on_lens))
-fire_btn.addEventListener("click", create_proxy(fire))
-again_btn.addEventListener("click", create_proxy(lambda e: new_night()))
-window.addEventListener("resize", create_proxy(resize))
+canvas.bind("pointerdown", on_touch)
+canvas.bind("pointermove", on_touch)
+lens.bind("input", on_lens)
+fire_btn.bind("click", fire)
+again_btn.bind("click", lambda e: new_night())
+window.bind("resize", resize)
 
 new_night()
 resize()

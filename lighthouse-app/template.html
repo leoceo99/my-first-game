@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>등대지기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;600&display=swap">
+<style>
+/*
+VOICE: 조용하고 따뜻한 밤, 말수가 적은 등대지기
+IDEA: 안개 낀 밤바다를 내려다보는 등대 꼭대기 창
+PICTURE: 화면 대부분을 차지하는 밤바다 캔버스, 아래에서 뻗는 빛줄기
+COLOUR and TYPE: 짙은 남색 밤, 등불의 금빛 하나 / 제목 Gowun Batang, 본문 Noto Sans KR
+LAYOUT: 휴대폰 세로 기준 - 상단 제목과 기름, 가운데 바다, 하단 조작부
+*/
+:root{color-scheme:dark;--bg:#02040d;--ink:#e9e4d6;--dim:#8d95ad;--gold:#ffd685;--panel:#0b1227}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;
+  display:flex;justify-content:center}
+.app{width:100%;max-width:520px;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 18px 6px}
+h1{margin:0;font:700 26px/1.1 "Gowun Batang",serif;letter-spacing:.02em}
+#oil{color:var(--gold);font-size:13px;letter-spacing:1px;white-space:nowrap}
+.stage{position:relative;flex:1}
+#sea{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#loading{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);font-size:14px;padding:24px}
+.ready #loading{display:none}
+#msg{min-height:3em;margin:0;padding:10px 18px 0;font:400 16px/1.5 "Gowun Batang",serif;color:var(--ink)}
+.controls{padding:6px 18px calc(16px + env(safe-area-inset-bottom));display:grid;gap:10px;background:linear-gradient(#02040d00,#0b1227 40%)}
+.lensrow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;font-size:13px;color:var(--dim)}
+#lensText{font-size:13px;color:var(--dim);text-align:center;margin-top:-4px}
+input[type=range]{width:100%;height:44px;accent-color:var(--gold);background:none}
+#fire{height:54px;border:0;border-radius:27px;background:var(--gold);color:#1d1606;font:600 18px "Noto Sans KR",sans-serif;
+  box-shadow:0 0 28px #ffd68555;cursor:pointer}
+#fire:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#end{position:absolute;inset:0;display:grid;place-items:center;background:#02040dcc;padding:24px}
+#end[hidden]{display:none}
+.card{max-width:340px;text-align:center}
+#endTitle{font:700 28px/1.2 "Gowun Batang",serif;margin:0 0 10px}
+#endText{color:var(--dim);margin:0 0 20px}
+#again{height:48px;padding:0 28px;border-radius:24px;border:1px solid var(--gold);background:none;color:var(--gold);font:600 16px "Noto Sans KR",sans-serif}
+@media (prefers-reduced-motion:reduce){#fire:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>등대지기</h1><span id="oil" aria-label="남은 기름"></span></header>
+  <div class="stage">
+    <canvas id="sea" aria-label="밤바다. 손가락으로 끌어 빛의 방향을 정합니다"></canvas>
+    <div id="loading">안개 낀 바다를 준비하는 중…<br>파이썬 엔진을 불러오는 중이에요.</div>
+    <div id="end" hidden><div class="card"><p id="endTitle"></p><p id="endText"></p><button id="again">다음 밤</button></div></div>
+  </div>
+  <p id="msg" aria-live="polite"></p>
+  <div class="controls">
+    <div class="lensrow"><span>넓게</span><input id="lens" type="range" min="10" max="60" value="35" aria-label="렌즈: 빛 모으기"><span>모으기</span></div>
+    <div id="lensText"></div>
+    <button id="fire">점등</button>
+  </div>
+</div>
+<script src="brython/brython.min.js"></script>
+<script src="brython/brython_stdlib.js"></script>
+<script type="text/python">
+#GAME_CODE#
+</script>
+<script>
+{
+  const loading = document.getElementById("loading");
+  window.addEventListener("error", () => { loading.textContent = "불러오지 못했어요. 새로고침해 주세요."; });
+  brython();
+}
+</script>
+</body>
+</html>
