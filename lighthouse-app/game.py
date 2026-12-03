@@ -19,7 +19,7 @@ FLOOR = 70              # 땅의 높이
 LIGHT = 22              # 등불이 비추는 반지름
 SPEED = 7               # 아이가 걷는 속도 (초당)
 ECHO_SPEED = 70         # 메아리가 퍼지는 속도
-HOME_X = 372            # 집의 위치
+HOME_X = 378            # 집의 위치
 
 # 지형: rock(항상 단단함), ghost(빛이 닿아야 단단함), gap(낭떠러지 - 그림자만 다리가 됨)
 level = [
@@ -29,18 +29,23 @@ level = [
     {"kind": "gap", "a": 80, "b": 96, "stone": {"a": 84, "b": 92, "y": 48}},
     {"kind": "rock", "a": 96, "b": 120},
     {"kind": "ghost", "a": 120, "b": 135},
-    {"kind": "gap", "a": 135, "b": 150, "stone": {"a": 139, "b": 146, "y": 50}},
-    {"kind": "rock", "a": 150, "b": 170},
-    {"kind": "gap", "a": 170, "b": 190, "stone": {"a": 176, "b": 184, "y": 42}},
-    {"kind": "ghost", "a": 190, "b": 210},
-    {"kind": "rock", "a": 210, "b": 225},
-    {"kind": "gap", "a": 225, "b": 238, "stone": {"a": 228, "b": 235, "y": 52}},
-    {"kind": "ghost", "a": 238, "b": 250},
-    {"kind": "gap", "a": 250, "b": 264, "stone": {"a": 254, "b": 260, "y": 46}},
-    {"kind": "rock", "a": 264, "b": 290},
-    {"kind": "ghost", "a": 290, "b": 320},
-    {"kind": "gap", "a": 320, "b": 340, "stone": {"a": 326, "b": 334, "y": 44}},
-    {"kind": "rock", "a": 340, "b": 440},
+    {"kind": "rock", "a": 135, "b": 140},
+    {"kind": "gap", "a": 140, "b": 155, "stone": {"a": 144, "b": 151, "y": 50}},
+    {"kind": "rock", "a": 155, "b": 172},
+    {"kind": "gap", "a": 172, "b": 192, "stone": {"a": 178, "b": 186, "y": 42}},
+    {"kind": "rock", "a": 192, "b": 196},
+    {"kind": "ghost", "a": 196, "b": 214},
+    {"kind": "rock", "a": 214, "b": 228},
+    {"kind": "gap", "a": 228, "b": 241, "stone": {"a": 231, "b": 238, "y": 52}},
+    {"kind": "rock", "a": 241, "b": 245},
+    {"kind": "ghost", "a": 245, "b": 256},
+    {"kind": "rock", "a": 256, "b": 260},
+    {"kind": "gap", "a": 260, "b": 274, "stone": {"a": 264, "b": 270, "y": 46}},
+    {"kind": "rock", "a": 274, "b": 296},
+    {"kind": "ghost", "a": 296, "b": 322},
+    {"kind": "rock", "a": 322, "b": 326},
+    {"kind": "gap", "a": 326, "b": 344, "stone": {"a": 331, "b": 339, "y": 44}},
+    {"kind": "rock", "a": 344, "b": 440},
 ]
 
 # 아이가 특정 위치에 오면 한 번씩 나오는 말
@@ -49,14 +54,14 @@ hints = [
     (25, "앞의 땅이 희미하다. 등불로 비춰야 단단해진다."),
     (68, "떠 있는 돌. 등불을 돌 위에 두면 그림자가 다리가 된다."),
     (100, "등불을 돌에 가까이 낮출수록 그림자가 길어진다."),
-    (115, "빛과 그림자가 연달아 필요하다. 서둘러."),
+    (115, "빛 다음엔 그림자. 아이가 작은 바위에 올라서면 등불을 옮겨라."),
     (160, "앞이 보이지 않으면 메아리를 울려 보자."),
     (300, "저 멀리 불빛… 집이다."),
 ]
 
 playing = False
 dragging = False
-lantern = [30, 35]       # 등불 위치 (화면 기준)
+lantern = [0, 40]        # 등불 위치 (세계 기준 - 화면이 움직여도 제자리에 있음)
 child = {}
 echoes = []
 shown = []
@@ -77,7 +82,7 @@ def start(event=None):
     falls = 0
     echo_cool = 0
     start_time = window.performance.now()
-    lantern[0] = view_width() * 0.45
+    lantern[0] = 12
     lantern[1] = 40
     card.hidden = True
     playing = True
@@ -87,7 +92,7 @@ def start(event=None):
 # ---------- 3. 빛과 그림자 계산 ----------
 def lantern_world():
     """등불의 세계 좌표"""
-    return camera_x() + lantern[0], lantern[1]
+    return lantern[0], lantern[1]
 
 
 def lit(x, y):
@@ -139,6 +144,8 @@ def update(dt):
         if e["t"] > 5:
             echoes.remove(e)
 
+    lantern[0] = max(lantern[0], camera_x() + 3)   # 화면 왼쪽 밖으로 밀려나면 끌고 감
+
     state = child["state"]
     if state == "wait":                   # 출발 전 잠깐 멈춤
         child["timer"] = child["timer"] - dt
@@ -151,7 +158,7 @@ def update(dt):
         if seg["kind"] == "rock":         # 단단한 바위 위에서는 체크포인트 저장
             child["checkpoint"] = max(child["checkpoint"], seg["a"] + 3 if seg["a"] > 0 else 0)
         if ground_at(child["x"]):
-            child["grace"] = 0.25         # 발밑이 잠깐 사라져도 0.25초는 버팀
+            child["grace"] = 0.35         # 발밑이 잠깐 사라져도 0.35초는 버팀
         else:
             child["grace"] = child["grace"] - dt
             if child["grace"] <= 0:       # 발밑이 없으면 떨어짐
@@ -415,7 +422,7 @@ def draw():
 def move_lantern(event):
     rect = canvas.getBoundingClientRect()
     s = scale()
-    lantern[0] = (event.clientX - rect.left) / s
+    lantern[0] = camera_x() + (event.clientX - rect.left) / s
     lantern[1] = min(FLOOR - 2, max(4, (event.clientY - rect.top) / s))
 
 
