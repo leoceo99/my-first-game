@@ -3,40 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>등대지기</title>
+<title>등불</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;600&display=swap">
 <style>
 /*
-VOICE: 조용하고 따뜻한 밤, 말수가 적은 등대지기
-IDEA: 안개 낀 밤바다를 내려다보는 등대 꼭대기 창
-PICTURE: 화면 대부분을 차지하는 밤바다, 손끝을 따라 뻗는 금빛 등불
-COLOUR and TYPE: 짙은 남색 밤, 등불의 금빛 하나 / 제목 Gowun Batang, 본문 Noto Sans KR
-LAYOUT: 세로 화면 - 위에 제목·기름·배 현황, 가운데 바다, 아래 한 줄 이야기
+VOICE: 말수 적은 동화, 조용하고 따뜻한 밤
+IDEA: 어둠 속을 걷는 아이와 그 앞을 비추는 등불 하나
+PICTURE: 화면을 가득 채운 어둠, 금빛 등불, 보랏빛 그림자 다리, 푸른 메아리
+COLOUR and TYPE: 먹색 밤, 등불의 금빛, 그림자의 보라 / 제목 Gowun Batang, 본문 Noto Sans KR
+LAYOUT: 위 제목과 넘어진 횟수, 가운데 세계, 아래 이야기 한 줄과 메아리 버튼
 */
-:root{color-scheme:dark;--bg:#02040d;--ink:#e9e4d6;--dim:#8d95ad;--gold:#ffd685}
+:root{color-scheme:dark;--bg:#04030c;--ink:#ece6da;--dim:#8e8aa6;--gold:#ffd685;--echo:#8cdcff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;
-  display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.app{width:100%;max-width:620px;height:100dvh;display:flex;flex-direction:column}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 18px 4px}
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.app{height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 18px 8px}
 h1{margin:0;font:700 26px/1.1 "Gowun Batang",serif}
-#night{color:var(--dim);font:400 15px "Gowun Batang",serif}
-.hud{padding:4px 18px 10px;display:grid;gap:6px}
-.oil{height:6px;border-radius:3px;background:#1a2036;overflow:hidden}
-#oilbar{height:100%;width:100%;background:var(--gold);box-shadow:0 0 10px var(--gold);transition:width .2s linear}
-#count{font-size:13px;color:var(--dim)}
+#falls{color:var(--dim);font-size:13px}
 .stage{position:relative;flex:1}
 #sea{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#msg{min-height:3.2em;margin:0;padding:10px 18px calc(14px + env(safe-area-inset-bottom));font:400 16px/1.5 "Gowun Batang",serif}
-#card{position:absolute;inset:0;display:grid;place-items:center;background:#02040dd9;padding:24px;text-align:center}
+.bar{display:flex;align-items:center;gap:14px;padding:10px 18px calc(12px + env(safe-area-inset-bottom))}
+#msg{flex:1;margin:0;min-height:3em;font:400 16px/1.5 "Gowun Batang",serif}
+#echo{flex:none;height:52px;padding:0 22px;border-radius:26px;border:1px solid var(--echo);background:#0c1a26;color:var(--echo);
+  font:600 16px "Noto Sans KR",sans-serif;box-shadow:0 0 18px #8cdcff33}
+#echo:active{background:#123044}
+#card{position:absolute;inset:0;display:grid;place-items:center;background:#04030cdd;padding:24px;text-align:center}
 #card[hidden]{display:none}
-.inner{max-width:360px}
-#cardTitle{font:700 30px/1.2 "Gowun Batang",serif;margin:0 0 12px}
-#cardText{color:#c3c8d8;margin:0 0 22px;white-space:pre-line;font-size:15px}
+.inner{max-width:380px}
+#cardTitle{font:700 30px/1.2 "Gowun Batang",serif;margin:0 0 14px}
+#cardText{color:#c9c4d8;margin:0 0 22px;white-space:pre-line}
 #cardBtn{height:52px;padding:0 34px;border-radius:26px;border:0;background:var(--gold);color:#1d1606;
-  font:600 17px "Noto Sans KR",sans-serif;box-shadow:0 0 28px #ffd68566;cursor:pointer}
-#cardBtn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  font:600 17px "Noto Sans KR",sans-serif;box-shadow:0 0 28px #ffd68566}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:14px}
 .ready #loading{display:none}
 .notready #cardBtn{visibility:hidden}
@@ -44,240 +44,236 @@ h1{margin:0;font:700 26px/1.1 "Gowun Batang",serif}
 </head>
 <body class="notready">
 <div class="app">
-  <header><h1>등대지기</h1><span id="night"></span></header>
-  <div class="hud"><div class="oil" aria-label="남은 기름"><div id="oilbar"></div></div><div id="count"></div></div>
+  <header><h1>등불</h1><span id="falls">넘어진 횟수 0</span></header>
   <div class="stage">
-    <canvas id="sea" aria-label="밤바다. 손가락을 대고 있는 동안 등불이 켜집니다"></canvas>
-    <div id="loading">안개 낀 바다를 준비하는 중…</div>
+    <canvas id="sea" aria-label="어둠 속 세계. 손가락으로 등불을 옮깁니다"></canvas>
+    <div id="loading">어둠을 준비하는 중…</div>
     <div id="card"><div class="inner">
-      <p id="cardTitle">오늘 밤, 안개가 짙다</p>
-      <p id="cardText">배들이 항구를 찾지 못하고 있다.
-바다에 손가락을 대고 있는 동안 등불이 켜진다.
-멀리 짚을수록 빛이 모여 멀리 가지만, 좁아진다.
+      <p id="cardTitle">아이는 멈추지 않는다</p>
+      <p id="cardText">어둠 속에서 아이가 집으로 걷는다.
+너는 아이의 등불이다. 손가락으로 옮길 수 있다.
 
-빛이 닿은 배는 암초를 피해 돌아오고,
-어둠 속의 배는 헤매다 암초에 부딪힌다.
-뱃고동 소리와 물결로 배를 찾아라. (이어폰 추천)</p>
-      <button id="cardBtn">등불 켜기</button>
+희미한 땅은 빛이 닿아야 단단해진다.
+떠 있는 돌의 그림자는 낭떠러지 위의 다리가 된다.
+등불을 돌에 가까이 낮출수록 그림자는 길어진다.
+앞이 보이지 않으면 메아리를 울려라.</p>
+      <button id="cardBtn">걷기 시작</button>
     </div></div>
   </div>
-  <p id="msg" aria-live="polite"></p>
+  <div class="bar"><p id="msg" aria-live="polite"></p><button id="echo">메아리</button></div>
 </div>
 <script src="brython/brython.min.js"></script>
 <script src="brython/brython_stdlib.js"></script>
 <script type="text/python">
-# 등대지기 - 안개 낀 밤, 하나뿐인 등불로 여러 척의 배를 암초 사이로 데려오기
+# 등불 - 어둠 속을 걷는 아이를 빛과 그림자와 메아리로 집까지 데려다주기
 import math
 import random
-from browser import document, window, html
+from browser import document, window
 
 # ---------- 0. 화면 요소 ----------
 canvas = document.getElementById("sea")
 ctx = canvas.getContext("2d")
 msg = document.getElementById("msg")
-oil_bar = document.getElementById("oilbar")
-count_text = document.getElementById("count")
-night_text = document.getElementById("night")
+fall_text = document.getElementById("falls")
+echo_btn = document.getElementById("echo")
 card = document.getElementById("card")
 card_title = document.getElementById("cardTitle")
 card_text = document.getElementById("cardText")
 card_btn = document.getElementById("cardBtn")
 
-# ---------- 1. 게임 설정 ----------
-MAX_OIL = 50            # 등불을 켤 수 있는 총 시간(초)
-LIT_SPEED = 0.9         # 빛을 본 배의 속도 (km/초)
-LOST_SPEED = 0.35       # 길 잃은 배의 속도 (km/초)
-ROCK_SIZE = 0.6         # 암초에 부딪히는 거리 (km)
-HARBOR = 1.0            # 항구 반지름 (km)
-NAMES = ["새벽호", "은하호", "작은별호", "바다새호", "등불호", "파도소리호",
-         "귀향호", "초승달호", "들꽃호", "해오름호", "물새호", "유성호"]
+# ---------- 1. 세계 설정 (단위: 화면 높이 = 100) ----------
+FLOOR = 70              # 땅의 높이
+LIGHT = 22              # 등불이 비추는 반지름
+SPEED = 7               # 아이가 걷는 속도 (초당)
+ECHO_SPEED = 70         # 메아리가 퍼지는 속도
+HOME_X = 372            # 집의 위치
 
-night = 0
+# 지형: rock(항상 단단함), ghost(빛이 닿아야 단단함), gap(낭떠러지 - 그림자만 다리가 됨)
+level = [
+    {"kind": "rock", "a": -60, "b": 40},
+    {"kind": "ghost", "a": 40, "b": 60},
+    {"kind": "rock", "a": 60, "b": 80},
+    {"kind": "gap", "a": 80, "b": 96, "stone": {"a": 84, "b": 92, "y": 48}},
+    {"kind": "rock", "a": 96, "b": 120},
+    {"kind": "ghost", "a": 120, "b": 135},
+    {"kind": "gap", "a": 135, "b": 150, "stone": {"a": 139, "b": 146, "y": 50}},
+    {"kind": "rock", "a": 150, "b": 170},
+    {"kind": "gap", "a": 170, "b": 190, "stone": {"a": 176, "b": 184, "y": 42}},
+    {"kind": "ghost", "a": 190, "b": 210},
+    {"kind": "rock", "a": 210, "b": 225},
+    {"kind": "gap", "a": 225, "b": 238, "stone": {"a": 228, "b": 235, "y": 52}},
+    {"kind": "ghost", "a": 238, "b": 250},
+    {"kind": "gap", "a": 250, "b": 264, "stone": {"a": 254, "b": 260, "y": 46}},
+    {"kind": "rock", "a": 264, "b": 290},
+    {"kind": "ghost", "a": 290, "b": 320},
+    {"kind": "gap", "a": 320, "b": 340, "stone": {"a": 326, "b": 334, "y": 44}},
+    {"kind": "rock", "a": 340, "b": 440},
+]
+
+# 아이가 특정 위치에 오면 한 번씩 나오는 말
+hints = [
+    (5, "아이가 걷기 시작했다. 사방이 어둠이다."),
+    (25, "앞의 땅이 희미하다. 등불로 비춰야 단단해진다."),
+    (68, "떠 있는 돌. 등불을 돌 위에 두면 그림자가 다리가 된다."),
+    (100, "등불을 돌에 가까이 낮출수록 그림자가 길어진다."),
+    (115, "빛과 그림자가 연달아 필요하다. 서둘러."),
+    (160, "앞이 보이지 않으면 메아리를 울려 보자."),
+    (300, "저 멀리 불빛… 집이다."),
+]
+
 playing = False
-touching = False
-finger = (0, 8)          # 손가락 위치 (km)
-audio = None
+dragging = False
+lantern = [30, 35]       # 등불 위치 (화면 기준)
+child = {}
+echoes = []
+shown = []
+falls = 0
+start_time = 0
+echo_cool = 0
 last_time = None
-fog = 0.89
-oil = MAX_OIL
-ships, rocks, rings, waiting, saved, lost = [], [], [], [], [], []
-spawn_timer = 0
-end_timer = 0
 
 
-# ---------- 2. 새로운 밤 준비 ----------
-def start_night(event=None):
-    global night, fog, oil, ships, rocks, rings, waiting, spawn_timer
-    global saved, lost, playing, end_timer
-    unlock_audio()
-    night = night + 1
-    fog = max(0.84, 0.90 - night * 0.01)        # 밤이 지날수록 안개가 짙어짐
-    oil = MAX_OIL
-    ships = []
-    rings = []
-    waiting = random.sample(NAMES, min(len(NAMES), 3 + night))   # 오늘 밤 올 배들
-    spawn_timer = 1.0
-    saved = []
-    lost = []
-    end_timer = 0
-    rocks = []
-    while len(rocks) < 8 + night * 2:           # 암초를 서로 겹치지 않게 배치
-        d = random.uniform(2.5, 10)
-        a = math.radians(random.uniform(20, 160))
-        x, y = d * math.cos(a), d * math.sin(a)
-        if all(math.hypot(x - r["x"], y - r["y"]) > 1.4 for r in rocks):
-            rocks.append({"x": x, "y": y, "seen": False})
+# ---------- 2. 시작과 다시 시작 ----------
+def start(event=None):
+    global playing, falls, echoes, shown, start_time, echo_cool
+    child.clear()
+    child.update({"x": 0, "y": FLOOR, "vy": 0, "state": "wait", "timer": 1.5,
+                  "checkpoint": 0, "step": 0, "grace": 0.25})
+    echoes = []
+    shown = []
+    falls = 0
+    echo_cool = 0
+    start_time = window.performance.now()
+    lantern[0] = view_width() * 0.45
+    lantern[1] = 40
     card.hidden = True
-    night_text.textContent = f"{night}번째 밤"
-    say(f"오늘 밤 안개 속에 배 {len(waiting)}척. 바다에 손가락을 대면 등불이 켜진다.")
     playing = True
+    fall_text.textContent = "넘어진 횟수 0"
 
 
-def spawn_ship():
-    name = waiting.pop(0)
-    a = random.uniform(30, 150)
-    d = random.uniform(11, 12.5)
-    x, y = d * math.cos(math.radians(a)), d * math.sin(math.radians(a))
-    home = math.degrees(math.atan2(-y, -x))     # 항구 쪽 방향
-    ships.append({"name": name, "x": x, "y": y,
-                  "heading": home + random.uniform(-50, 50),
-                  "horn": random.uniform(1, 3), "pitch": random.uniform(85, 140),
-                  "lit": False, "seen": False})
+# ---------- 3. 빛과 그림자 계산 ----------
+def lantern_world():
+    """등불의 세계 좌표"""
+    return camera_x() + lantern[0], lantern[1]
 
 
-# ---------- 3. 빛 계산 ----------
-def beam_reach(width):
-    brightness = 600 / width                    # 폭이 좁을수록 빛이 모여 밝아짐
-    dist = 0
-    while brightness > 2:                       # 배가 알아볼 수 있는 최소 밝기
-        dist = dist + 0.5
-        brightness = brightness * fog           # 안개 속을 지날 때마다 약해짐
-    return dist
+def lit(x, y):
+    lx, ly = lantern_world()
+    return math.hypot(x - lx, y - ly) <= LIGHT
 
 
-def beam():
-    """지금 등불의 방향, 폭, 도달 거리"""
-    fx, fy = finger
-    aim = math.degrees(math.atan2(fy, fx))
-    far = min(13, max(2.2, math.hypot(fx, fy)))  # 멀리 짚을수록
-    width = 130 / far                            # 빛을 더 좁게 모음
-    return aim, width, beam_reach(width)
+def shadow_of(stone):
+    """돌의 그림자가 땅에 떨어지는 구간 (닮은 삼각형)"""
+    lx, ly = lantern_world()
+    if ly >= stone["y"] - 1:              # 등불이 돌보다 아래면 그림자가 위로 감
+        return None
+    k = (FLOOR - ly) / (stone["y"] - ly)  # 등불이 돌에 가까울수록 k가 커짐 = 그림자가 길어짐
+    a = lx + (stone["a"] - lx) * k
+    b = lx + (stone["b"] - lx) * k
+    return (a, b)
 
 
-def light_on():
-    return playing and touching and oil > 0
+def ground_at(x):
+    """x 위치에 디딜 땅이 있는가"""
+    for seg in level:
+        if seg["a"] <= x < seg["b"]:
+            if seg["kind"] == "rock":
+                return True
+            if seg["kind"] == "ghost":
+                return lit(x, FLOOR)
+            for other in level:           # 낭떠러지: 어느 돌의 그림자라도 덮고 있으면 건널 수 있음
+                if other["kind"] == "gap":
+                    sh = shadow_of(other["stone"])
+                    if sh and sh[0] <= x <= sh[1]:
+                        return True
+            return False
+    return True
 
 
-def in_beam(x, y):
-    if not light_on():
-        return False
-    aim, width, reach = beam()
-    d = math.hypot(x, y)
-    angle = math.degrees(math.atan2(y, x))
-    return d <= reach and abs(angle - aim) <= width / 2
+def segment_at(x):
+    for seg in level:
+        if seg["a"] <= x < seg["b"]:
+            return seg
+    return level[-1]
 
 
-# ---------- 4. 한 순간 동안 일어나는 일 ----------
+# ---------- 4. 아이의 움직임 ----------
 def update(dt):
-    global oil, spawn_timer, end_timer
-    if light_on():
-        oil = max(0, oil - dt)                  # 불을 켜 둔 만큼 기름이 줄어듦
-        if oil == 0:
-            say("기름이 다 떨어졌다… 이제 배들은 스스로 길을 찾아야 한다.")
+    global falls, echo_cool, playing
+    echo_cool = max(0, echo_cool - dt)
+    for e in echoes[:]:
+        e["t"] = e["t"] + dt
+        if e["t"] > 5:
+            echoes.remove(e)
 
-    spawn_timer = spawn_timer - dt              # 일정 시간마다 새 배 등장
-    if spawn_timer <= 0 and waiting:
-        spawn_ship()
-        spawn_timer = 7
-
-    for r in rocks:                             # 빛이 닿은 암초는 기억됨
-        if in_beam(r["x"], r["y"]):
-            r["seen"] = True
-
-    for s in ships[:]:
-        s["lit"] = in_beam(s["x"], s["y"])
-        if s["lit"]:                            # 빛을 본 배: 암초를 피해 항구로 곧장
-            if not s["seen"]:
-                say(f"'{s['name']}'가 빛을 봤다!")
-            s["seen"] = True
-            s["heading"] = math.degrees(math.atan2(-s["y"], -s["x"]))
-            speed = LIT_SPEED
-        else:                                   # 어둠 속의 배: 이리저리 헤맴
-            s["heading"] = s["heading"] + random.uniform(-40, 40) * dt
-            d = math.hypot(s["x"], s["y"])
-            a = math.degrees(math.atan2(s["y"], s["x"]))
-            if d > 13 or a < 12 or a > 168:     # 바다 끝에 닿으면 안쪽으로
-                s["heading"] = math.degrees(math.atan2(-s["y"], -s["x"])) + random.uniform(-30, 30)
-            speed = LOST_SPEED
-        s["x"] = s["x"] + math.cos(math.radians(s["heading"])) * speed * dt
-        s["y"] = s["y"] + math.sin(math.radians(s["heading"])) * speed * dt
-
-        s["horn"] = s["horn"] - dt              # 뱃고동
-        if s["horn"] <= 0 and not s["lit"]:
-            rings.append({"x": s["x"], "y": s["y"], "age": 0, "crash": False})
-            horn_sound(s)
-            s["horn"] = random.uniform(3.5, 5.5)
-
-        if math.hypot(s["x"], s["y"]) <= HARBOR:          # 항구 도착
-            ships.remove(s)
-            saved.append(s["name"])
-            say(f"'{s['name']}'가 항구에 돌아왔다.")
-            chime()
-        elif not s["lit"]:                                 # 어둠 속에서 암초에 부딪힘
-            for r in rocks:
-                if math.hypot(s["x"] - r["x"], s["y"] - r["y"]) < ROCK_SIZE:
-                    ships.remove(s)
-                    lost.append(s["name"])
-                    r["seen"] = True
-                    rings.append({"x": s["x"], "y": s["y"], "age": 0, "crash": True})
-                    say(f"어둠 속에서 '{s['name']}'가 암초에 부딪혔다…")
-                    crash_sound()
-                    break
-
-    for ring in rings[:]:
-        ring["age"] = ring["age"] + dt
-        if ring["age"] > 2.5:
-            rings.remove(ring)
-
-    # 밤이 끝나는 조건
-    if not waiting and not ships:
-        finish()
-    elif oil == 0 and not waiting:
-        end_timer = end_timer + dt
-        if end_timer > 8:                       # 기름 없이 8초가 지나면 남은 배는 잃음
-            for s in ships:
-                lost.append(s["name"])
-            ships.clear()
+    state = child["state"]
+    if state == "wait":                   # 출발 전 잠깐 멈춤
+        child["timer"] = child["timer"] - dt
+        if child["timer"] <= 0:
+            child["state"] = "walk"
+    elif state == "walk":
+        child["x"] = child["x"] + SPEED * dt
+        child["step"] = child["step"] + dt
+        seg = segment_at(child["x"])
+        if seg["kind"] == "rock":         # 단단한 바위 위에서는 체크포인트 저장
+            child["checkpoint"] = max(child["checkpoint"], seg["a"] + 3 if seg["a"] > 0 else 0)
+        if ground_at(child["x"]):
+            child["grace"] = 0.25         # 발밑이 잠깐 사라져도 0.25초는 버팀
+        else:
+            child["grace"] = child["grace"] - dt
+            if child["grace"] <= 0:       # 발밑이 없으면 떨어짐
+                child["state"] = "fall"
+                child["vy"] = 0
+                say("아이가 어둠 속으로 떨어졌다…")
+        if child["x"] >= HOME_X:
+            child["state"] = "home"
             finish()
-    update_hud()
+    elif state == "fall":
+        child["vy"] = child["vy"] + 120 * dt
+        child["y"] = child["y"] + child["vy"] * dt
+        if child["y"] > 115:              # 다시 마지막 바위에서 시작
+            falls = falls + 1
+            fall_text.textContent = f"넘어진 횟수 {falls}"
+            child.update({"x": child["checkpoint"], "y": FLOOR, "state": "wait", "timer": 1.8, "grace": 0.25})
+            say("다시 일어나 걷는다. 이번엔 놓치지 말자.")
+
+    for x, text in hints:                 # 위치에 맞는 안내
+        if child["x"] >= x and x not in shown:
+            shown.append(x)
+            say(text)
 
 
 def finish():
     global playing
     playing = False
-    total = len(saved) + len(lost)
-    if len(lost) == 0:
-        card_title.textContent = "모든 배가 돌아왔다"
-    elif len(saved) == 0:
-        card_title.textContent = "아무도 돌아오지 못했다"
+    sec = (window.performance.now() - start_time) / 1000
+    card_title.textContent = "아이가 집에 도착했다"
+    if falls == 0:
+        card_text.textContent = f"한 번도 넘어지지 않았다. ({sec:.0f}초)\n문이 열리고, 따뜻한 빛이 쏟아져 나왔다."
     else:
-        card_title.textContent = f"{total}척 중 {len(saved)}척이 돌아왔다"
-    lines = ""
-    if saved:
-        lines = "돌아온 배: " + ", ".join(saved) + "\n"
-    if lost:
-        lines = lines + "잃은 배: " + ", ".join(lost)
-    card_text.textContent = lines
-    card_btn.textContent = "다음 밤"
-    window.setTimeout(show_card, 700)
+        card_text.textContent = f"{falls}번 넘어졌지만 끝까지 걸었다. ({sec:.0f}초)\n문이 열리고, 따뜻한 빛이 쏟아져 나왔다."
+    card_btn.textContent = "다시 걷기"
+    window.setTimeout(show_card, 900)
 
 
 def show_card():
     card.hidden = False
 
 
+def echo(event=None):
+    global echo_cool
+    if not playing or echo_cool > 0:
+        return
+    echoes.append({"x": child["x"], "y": FLOOR - 5, "t": 0})
+    echo_cool = 1.5
+    ping()
+
+
 # ---------- 5. 소리 ----------
-def unlock_audio():
+audio = None
+
+
+def ping():
     global audio
     if audio is None:
         try:
@@ -287,87 +283,52 @@ def unlock_audio():
                 audio = window.webkitAudioContext.new()
             except Exception:
                 audio = False
-    if audio:
-        audio.resume()
-
-
-def tone(freq, length, volume, kind="sine", pan=0, low=2000):
     if not audio:
         return
+    audio.resume()
     t = audio.currentTime
-    osc = audio.createOscillator()
-    gain = audio.createGain()
-    filt = audio.createBiquadFilter()
-    osc.type = kind
-    osc.frequency.value = freq
-    filt.type = "lowpass"
-    filt.frequency.value = low
-    gain.gain.setValueAtTime(0.0001, t)
-    gain.gain.exponentialRampToValueAtTime(volume, t + 0.15)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
-    osc.connect(filt)
-    filt.connect(gain)
-    try:
-        p = audio.createStereoPanner()
-        p.pan.value = pan
-        gain.connect(p)
-        p.connect(audio.destination)
-    except Exception:
+    for i in range(3):                    # 점점 작아지며 세 번 울리는 메아리
+        osc = audio.createOscillator()
+        gain = audio.createGain()
+        osc.frequency.value = 880
+        start_t = t + i * 0.35
+        gain.gain.setValueAtTime(0.0001, start_t)
+        gain.gain.exponentialRampToValueAtTime(0.15 / (i + 1), start_t + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.0001, start_t + 0.6)
+        osc.connect(gain)
         gain.connect(audio.destination)
-    osc.start(t)
-    osc.stop(t + length + 0.05)
-
-
-def horn_sound(s):                              # 먼 배일수록 작게, 왼쪽 배는 왼쪽 귀에서
-    d = math.hypot(s["x"], s["y"])
-    pan = max(-1, min(1, s["x"] / 10))
-    tone(s["pitch"], 1.6, max(0.03, 0.22 * (1 - d / 16)), "sawtooth", pan, 500)
-
-
-def chime():
-    tone(660, 1.2, 0.12)
-    tone(990, 1.6, 0.08)
-
-
-def crash_sound():
-    tone(55, 0.9, 0.3, "triangle", 0, 300)
+        osc.start(start_t)
+        osc.stop(start_t + 0.65)
 
 
 # ---------- 6. 화면 그리기 ----------
-background = html.CANVAS()
-mist = [[random.uniform(0, 1), random.uniform(0, 0.9), random.uniform(0.18, 0.4),
-         random.uniform(-0.012, 0.012)] for _ in range(7)]
+def scale():
+    return canvas.clientHeight / 100
 
 
-def layout():
-    w = canvas.clientWidth
-    h = canvas.clientHeight
-    cx = w / 2                                  # 등대 불빛 위치
-    cy = h - 40
-    sx = (w / 2 - 12) / 11.5                    # 가로 1km가 몇 픽셀인지
-    sy = (cy - 20) / 13                         # 세로 1km가 몇 픽셀인지
-    return w, h, cx, cy, sx, sy
+def view_width():
+    return canvas.clientWidth / scale()
 
 
-def paint_background():                         # 하늘과 별은 한 번만 그려 두고 재사용
-    w, h, cx, cy, sx, sy = layout()
-    dpr = window.devicePixelRatio or 1
-    background.attrs["width"] = int(w * dpr)
-    background.attrs["height"] = int(h * dpr)
-    b = background.getContext("2d")
-    b.setTransform(dpr, 0, 0, dpr, 0, 0)
-    g = b.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, "#02040d")
-    g.addColorStop(0.7, "#0a1633")
-    g.addColorStop(1, "#1b2c55")
-    b.fillStyle = g
-    b.fillRect(0, 0, w, h)
-    for _ in range(110):
-        b.fillStyle = f"rgba(255,255,255,{random.uniform(0.15, 0.6)})"
-        b.fillRect(random.uniform(0, w), random.uniform(0, h * 0.7), 1.5, 1.5)
+def camera_x():
+    if not child:
+        return -20
+    return child["x"] - view_width() * 0.3
 
 
-def glow_dot(x, y, r, color, alpha):            # 가운데가 밝고 바깥이 흐린 빛 번짐
+def visible(x, y):
+    """그 지점이 얼마나 보이는지 (0~1): 등불, 아이의 작은 빛, 메아리"""
+    lx, ly = lantern_world()
+    v = max(0, 1 - math.hypot(x - lx, y - ly) / (LIGHT * 1.15))
+    v = max(v, 0.55 * (1 - math.hypot(x - child["x"], y - child["y"]) / 9))
+    for e in echoes:
+        passed = (e["t"] * ECHO_SPEED - math.hypot(x - e["x"], y - e["y"])) / ECHO_SPEED
+        if 0 <= passed < 1.8:
+            v = max(v, 0.85 * (1 - passed / 1.8))
+    return v
+
+
+def glow(x, y, r, color, alpha):
     g = ctx.createRadialGradient(x, y, 0, x, y, r)
     g.addColorStop(0, f"rgba({color},{alpha})")
     g.addColorStop(1, f"rgba({color},0)")
@@ -375,141 +336,171 @@ def glow_dot(x, y, r, color, alpha):            # 가운데가 밝고 바깥이 
     ctx.fillRect(x - r, y - r, r * 2, r * 2)
 
 
-def draw(dt):
-    w, h, cx, cy, sx, sy = layout()
-    ctx.drawImage(background, 0, 0, w, h)
+def draw():
+    w = canvas.clientWidth
+    h = canvas.clientHeight
+    s = scale()
+    cam = camera_x()
+    lx, ly = lantern_world()
 
-    # 흘러가는 안개
-    for m in mist:
-        m[0] = (m[0] + m[3] * dt + 0.2) % 1.4 - 0.2
-        glow_dot(m[0] * w, m[1] * cy, m[2] * w, "150,172,215", (1 - fog) * 1.4)
+    def X(wx):
+        return (wx - cam) * s
 
-    # 항구
-    ctx.setLineDash([4, 5])
-    ctx.strokeStyle = "rgba(160,180,220,0.5)"
-    ctx.beginPath()
-    ctx.ellipse(cx, cy, HARBOR * sx, HARBOR * sy, 0, math.pi, 0)
-    ctx.stroke()
-    ctx.setLineDash([])
+    # 밤
+    g = ctx.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, "#04030c")
+    g.addColorStop(0.7, "#0b0d22")
+    g.addColorStop(1, "#000000")
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
 
-    # 빛줄기
-    if light_on():
-        aim, width, reach = beam()
-        ctx.save()
-        ctx.translate(cx, cy)
-        ctx.scale(sx, sy)
+    # 등불 빛
+    ctx.globalCompositeOperation = "lighter"
+    glow(X(lx), ly * s, LIGHT * 1.2 * s, "255,196,110", 0.28)
+    glow(X(lx), ly * s, LIGHT * 0.5 * s, "255,226,160", 0.25)
+    ctx.globalCompositeOperation = "source-over"
+
+    # 먼 곳의 집 (희망처럼 항상 희미하게 보임)
+    hx = X(HOME_X + 6)
+    if -60 < hx < w + 60:
+        ctx.fillStyle = "#07070d"
+        ctx.fillRect(hx - 6 * s, (FLOOR - 9) * s, 12 * s, 9 * s)
         ctx.beginPath()
-        ctx.moveTo(0, 0)
-        ctx.arc(0, 0, reach, math.radians(-(aim + width / 2)), math.radians(-(aim - width / 2)))
-        ctx.closePath()
-        bg = ctx.createRadialGradient(0, 0, 0, 0, 0, reach)
-        bg.addColorStop(0, "rgba(255,240,190,0.62)")
-        bg.addColorStop(0.55, "rgba(255,214,130,0.26)")
-        bg.addColorStop(1, "rgba(255,200,110,0)")
-        ctx.fillStyle = bg
+        ctx.moveTo(hx - 8 * s, (FLOOR - 9) * s)
+        ctx.lineTo(hx, (FLOOR - 15) * s)
+        ctx.lineTo(hx + 8 * s, (FLOOR - 9) * s)
         ctx.fill()
-        ctx.restore()
+        glow(hx, (FLOOR - 5) * s, 14 * s, "255,190,100", 0.45)
+        ctx.fillStyle = "#ffc76e"
+        ctx.fillRect(hx - 1.5 * s, (FLOOR - 6.5) * s, 3 * s, 3 * s)
 
-    # 암초 (한 번 빛에 드러난 것만)
-    for r in rocks:
-        if r["seen"]:
-            px, py = cx + r["x"] * sx, cy - r["y"] * sy
-            bright = in_beam(r["x"], r["y"])
-            if bright:
-                glow_dot(px, py, 18, "220,235,255", 0.35)
-            ctx.fillStyle = "#4a5266" if bright else "rgba(70,80,105,0.6)"
+    # 땅: 4칸씩 잘라서 보이는 만큼만 그림
+    left = int(cam // 4) * 4
+    x = left
+    while x < cam + view_width() + 4:
+        seg = segment_at(x + 2)
+        v = visible(x + 2, FLOOR)
+        if seg["kind"] == "rock" and v > 0.02:
+            ctx.fillStyle = f"rgba(58,54,72,{v})"
+            ctx.fillRect(X(x), FLOOR * s, 4 * s + 1, 30 * s)
+            ctx.fillStyle = f"rgba(170,160,190,{v})"
+            ctx.fillRect(X(x), FLOOR * s, 4 * s + 1, 0.6 * s)
+        elif seg["kind"] == "ghost":
+            if lit(x + 2, FLOOR):         # 빛이 닿아 단단해진 땅
+                ctx.fillStyle = "rgba(190,240,255,0.9)"
+                ctx.fillRect(X(x), FLOOR * s, 4 * s + 1, 1.2 * s)
+                glow(X(x + 2), FLOOR * s, 4 * s, "150,220,255", 0.25)
+            elif v > 0.02:                # 아직 희미한 땅
+                ctx.fillStyle = f"rgba(150,210,255,{0.5 * v})"
+                ctx.fillRect(X(x) + 0.8 * s, FLOOR * s, 2.4 * s, 0.5 * s)
+        x = x + 4
+
+    # 떠 있는 돌과 그림자 다리
+    for seg in level:
+        if seg["kind"] != "gap":
+            continue
+        st = seg["stone"]
+        if X(st["b"]) < -200 or X(st["a"]) > w + 200:
+            continue
+        sh = shadow_of(st)
+        if sh:
+            # 빛줄기: 등불에서 돌 끝을 지나 땅까지
+            ctx.strokeStyle = "rgba(255,210,140,0.12)"
             ctx.beginPath()
-            ctx.moveTo(px - 10, py + 4)
-            ctx.lineTo(px - 4, py - 7)
-            ctx.lineTo(px + 2, py - 3)
-            ctx.lineTo(px + 6, py - 9)
-            ctx.lineTo(px + 11, py + 4)
-            ctx.closePath()
-            ctx.fill()
+            ctx.moveTo(X(lx), ly * s)
+            ctx.lineTo(X(sh[0]), FLOOR * s)
+            ctx.moveTo(X(lx), ly * s)
+            ctx.lineTo(X(sh[1]), FLOOR * s)
+            ctx.stroke()
+            # 그림자 다리
+            ctx.fillStyle = "rgba(10,6,20,0.95)"
+            ctx.fillRect(X(sh[0]), FLOOR * s, (sh[1] - sh[0]) * s, 1.6 * s)
+            ctx.fillStyle = "rgba(170,130,255,0.18)"
+            ctx.fillRect(X(sh[0]), FLOOR * s - 1.5 * s, (sh[1] - sh[0]) * s, 1.5 * s)
+            ctx.fillStyle = "rgba(180,140,255,0.9)"
+            ctx.fillRect(X(sh[0]), FLOOR * s - 1.5, (sh[1] - sh[0]) * s, 2)
+        v = max(0.3, visible((st["a"] + st["b"]) / 2, st["y"]))
+        ctx.fillStyle = f"rgba(120,112,140,{v})"
+        ctx.fillRect(X(st["a"]), st["y"] * s, (st["b"] - st["a"]) * s, 2.2 * s)
+        ctx.fillStyle = f"rgba(220,210,240,{v})"
+        ctx.fillRect(X(st["a"]), st["y"] * s, (st["b"] - st["a"]) * s, 0.4 * s)
 
-    # 뱃고동 물결 고리 (부딪힌 자리는 붉게)
-    ctx.lineWidth = 1.5
-    for ring in rings:
-        fade = max(0, 0.4 * (1 - ring["age"] / 2.5))
-        color = "255,120,100" if ring["crash"] else "190,205,240"
-        ctx.strokeStyle = f"rgba({color},{fade})"
-        size = 0.4 + ring["age"] * 1.2
+    # 메아리 고리
+    for e in echoes:
+        r = e["t"] * ECHO_SPEED
+        a = max(0, 0.5 * (1 - e["t"] / 2.2))
+        if a > 0:
+            ctx.strokeStyle = f"rgba(140,220,255,{a})"
+            ctx.lineWidth = 1.5
+            ctx.beginPath()
+            ctx.arc(X(e["x"]), e["y"] * s, r * s, 0, math.pi * 2)
+            ctx.stroke()
+            ctx.lineWidth = 1
+
+    # 아이
+    if child:
+        cxp = X(child["x"])
+        cyp = child["y"] * s
+        glow(cxp, cyp - 3 * s, 7 * s, "255,240,220", 0.3)
+        swing = math.sin(child["step"] * 9) * 1.2 if child["state"] == "walk" else 0
+        ctx.strokeStyle = "#f3ece0"
+        ctx.lineWidth = max(1.5, 0.5 * s)
         ctx.beginPath()
-        ctx.ellipse(cx + ring["x"] * sx, cy - ring["y"] * sy, size * sx, size * sy, 0, 0, math.pi * 2)
+        ctx.moveTo(cxp, cyp - 2.5 * s)            # 다리
+        ctx.lineTo(cxp - swing * s, cyp)
+        ctx.moveTo(cxp, cyp - 2.5 * s)
+        ctx.lineTo(cxp + swing * s, cyp)
+        ctx.moveTo(cxp, cyp - 2.5 * s)            # 몸
+        ctx.lineTo(cxp, cyp - 5.5 * s)
         ctx.stroke()
-    ctx.lineWidth = 1
+        ctx.lineWidth = 1
+        ctx.fillStyle = "#f3ece0"
+        ctx.beginPath()
+        ctx.arc(cxp, cyp - 6.8 * s, 1.3 * s, 0, math.pi * 2)
+        ctx.fill()
+        ctx.fillStyle = "#d9534a"                 # 빨간 목도리
+        ctx.fillRect(cxp - 1 * s, cyp - 5.6 * s, 2.6 * s, 0.7 * s)
 
-    # 배 (빛이 닿은 배만 보임)
-    ctx.font = "12px 'Gowun Batang', serif"
-    ctx.textAlign = "center"
-    for s in ships:
-        if s["lit"]:
-            px, py = cx + s["x"] * sx, cy - s["y"] * sy
-            glow_dot(px, py, 30, "255,230,170", 0.6)
-            ctx.fillStyle = "#f4f1ea"
-            ctx.beginPath()
-            ctx.moveTo(px - 11, py)
-            ctx.lineTo(px + 11, py)
-            ctx.lineTo(px + 7, py + 6)
-            ctx.lineTo(px - 7, py + 6)
-            ctx.closePath()
-            ctx.fill()
-            ctx.beginPath()
-            ctx.moveTo(px - 1, py - 2)
-            ctx.lineTo(px - 1, py - 18)
-            ctx.lineTo(px + 8, py - 3)
-            ctx.closePath()
-            ctx.fill()
-            ctx.fillStyle = "rgba(255,240,210,0.9)"
-            ctx.fillText(s["name"], px, py - 24)
-
-    # 해안과 등대
-    on = light_on()
-    ctx.fillStyle = "#03050a"
-    ctx.fillRect(0, cy + 16, w, h)
-    ctx.fillStyle = "#e9e6df"
+    # 등불
+    lxp = X(lx)
+    lyp = ly * s
+    ctx.strokeStyle = "rgba(255,220,160,0.5)"
     ctx.beginPath()
-    ctx.moveTo(cx - 5, cy + 4)
-    ctx.lineTo(cx + 5, cy + 4)
-    ctx.lineTo(cx + 9, cy + 30)
-    ctx.lineTo(cx - 9, cy + 30)
-    ctx.closePath()
-    ctx.fill()
-    ctx.fillStyle = "#b8473d"
-    ctx.fillRect(cx - 7, cy + 14, 14, 5)
-    glow_dot(cx, cy, 42 if on else 22, "255,228,160", 0.75 if on else 0.3)
-    ctx.fillStyle = "#fff6d8" if on else "#a89f86"
+    ctx.moveTo(lxp, lyp - 3 * s)
+    ctx.lineTo(lxp, lyp - 5 * s)
+    ctx.stroke()
+    ctx.fillStyle = "#3a2a18"
+    ctx.fillRect(lxp - 1.6 * s, lyp - 3 * s, 3.2 * s, 0.6 * s)
+    glow(lxp, lyp, 5 * s, "255,220,150", 0.9)
+    ctx.fillStyle = "#fff3d0"
     ctx.beginPath()
-    ctx.arc(cx, cy, 4.5, 0, math.pi * 2)
+    ctx.arc(lxp, lyp, 1 * s, 0, math.pi * 2)
     ctx.fill()
 
 
 # ---------- 7. 터치 ----------
-def to_km(event):
+def move_lantern(event):
     rect = canvas.getBoundingClientRect()
-    w, h, cx, cy, sx, sy = layout()
-    x = (event.clientX - rect.left - cx) / sx
-    y = (cy - (event.clientY - rect.top)) / sy
-    return (x, max(0.3, y))                     # 수평선 아래는 수평선으로
+    s = scale()
+    lantern[0] = (event.clientX - rect.left) / s
+    lantern[1] = min(FLOOR - 2, max(4, (event.clientY - rect.top) / s))
 
 
 def on_down(event):
-    global touching, finger
+    global dragging
     event.preventDefault()
-    unlock_audio()
-    touching = True
-    finger = to_km(event)
+    dragging = True
+    move_lantern(event)
 
 
 def on_move(event):
-    global finger
-    if touching:
-        finger = to_km(event)
+    if dragging:
+        move_lantern(event)
 
 
 def on_up(event):
-    global touching
-    touching = False
+    global dragging
+    dragging = False                      # 손을 떼도 등불은 그 자리에 머묾
 
 
 # ---------- 8. 매 순간 반복 ----------
@@ -517,17 +508,12 @@ def loop(now):
     global last_time
     if last_time is None:
         last_time = now
-    dt = min(0.05, (now - last_time) / 1000)    # 지난 화면 이후 흐른 시간(초)
+    dt = min(0.05, (now - last_time) / 1000)
     last_time = now
     if playing:
         update(dt)
-    draw(dt)
+    draw()
     window.requestAnimationFrame(loop)
-
-
-def update_hud():
-    oil_bar.style.width = f"{oil / MAX_OIL * 100}%"
-    count_text.textContent = f"돌아온 배 {len(saved)} · 잃은 배 {len(lost)} · 남은 배 {len(ships) + len(waiting)}"
 
 
 def say(text):
@@ -539,19 +525,18 @@ def resize(event=None):
     canvas.attrs["width"] = int(canvas.clientWidth * dpr)
     canvas.attrs["height"] = int(canvas.clientHeight * dpr)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    paint_background()
 
 
 canvas.bind("pointerdown", on_down)
 canvas.bind("pointermove", on_move)
 canvas.bind("pointerup", on_up)
 canvas.bind("pointercancel", on_up)
-canvas.bind("pointerleave", on_up)
-card_btn.bind("click", start_night)
+echo_btn.bind("click", echo)
+card_btn.bind("click", start)
 window.bind("resize", resize)
 
 resize()
-update_hud()
+child.update({"x": 0, "y": FLOOR, "vy": 0, "state": "wait", "timer": 0, "checkpoint": 0, "step": 0, "grace": 0.25})
 window.requestAnimationFrame(loop)
 document.body.classList.add("ready")
 

@@ -3,40 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>등대지기</title>
+<title>등불</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;600&display=swap">
 <style>
 /*
-VOICE: 조용하고 따뜻한 밤, 말수가 적은 등대지기
-IDEA: 안개 낀 밤바다를 내려다보는 등대 꼭대기 창
-PICTURE: 화면 대부분을 차지하는 밤바다, 손끝을 따라 뻗는 금빛 등불
-COLOUR and TYPE: 짙은 남색 밤, 등불의 금빛 하나 / 제목 Gowun Batang, 본문 Noto Sans KR
-LAYOUT: 세로 화면 - 위에 제목·기름·배 현황, 가운데 바다, 아래 한 줄 이야기
+VOICE: 말수 적은 동화, 조용하고 따뜻한 밤
+IDEA: 어둠 속을 걷는 아이와 그 앞을 비추는 등불 하나
+PICTURE: 화면을 가득 채운 어둠, 금빛 등불, 보랏빛 그림자 다리, 푸른 메아리
+COLOUR and TYPE: 먹색 밤, 등불의 금빛, 그림자의 보라 / 제목 Gowun Batang, 본문 Noto Sans KR
+LAYOUT: 위 제목과 넘어진 횟수, 가운데 세계, 아래 이야기 한 줄과 메아리 버튼
 */
-:root{color-scheme:dark;--bg:#02040d;--ink:#e9e4d6;--dim:#8d95ad;--gold:#ffd685}
+:root{color-scheme:dark;--bg:#04030c;--ink:#ece6da;--dim:#8e8aa6;--gold:#ffd685;--echo:#8cdcff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;
-  display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.app{width:100%;max-width:620px;height:100dvh;display:flex;flex-direction:column}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 18px 4px}
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.app{height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 18px 8px}
 h1{margin:0;font:700 26px/1.1 "Gowun Batang",serif}
-#night{color:var(--dim);font:400 15px "Gowun Batang",serif}
-.hud{padding:4px 18px 10px;display:grid;gap:6px}
-.oil{height:6px;border-radius:3px;background:#1a2036;overflow:hidden}
-#oilbar{height:100%;width:100%;background:var(--gold);box-shadow:0 0 10px var(--gold);transition:width .2s linear}
-#count{font-size:13px;color:var(--dim)}
+#falls{color:var(--dim);font-size:13px}
 .stage{position:relative;flex:1}
 #sea{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#msg{min-height:3.2em;margin:0;padding:10px 18px calc(14px + env(safe-area-inset-bottom));font:400 16px/1.5 "Gowun Batang",serif}
-#card{position:absolute;inset:0;display:grid;place-items:center;background:#02040dd9;padding:24px;text-align:center}
+.bar{display:flex;align-items:center;gap:14px;padding:10px 18px calc(12px + env(safe-area-inset-bottom))}
+#msg{flex:1;margin:0;min-height:3em;font:400 16px/1.5 "Gowun Batang",serif}
+#echo{flex:none;height:52px;padding:0 22px;border-radius:26px;border:1px solid var(--echo);background:#0c1a26;color:var(--echo);
+  font:600 16px "Noto Sans KR",sans-serif;box-shadow:0 0 18px #8cdcff33}
+#echo:active{background:#123044}
+#card{position:absolute;inset:0;display:grid;place-items:center;background:#04030cdd;padding:24px;text-align:center}
 #card[hidden]{display:none}
-.inner{max-width:360px}
-#cardTitle{font:700 30px/1.2 "Gowun Batang",serif;margin:0 0 12px}
-#cardText{color:#c3c8d8;margin:0 0 22px;white-space:pre-line;font-size:15px}
+.inner{max-width:380px}
+#cardTitle{font:700 30px/1.2 "Gowun Batang",serif;margin:0 0 14px}
+#cardText{color:#c9c4d8;margin:0 0 22px;white-space:pre-line}
 #cardBtn{height:52px;padding:0 34px;border-radius:26px;border:0;background:var(--gold);color:#1d1606;
-  font:600 17px "Noto Sans KR",sans-serif;box-shadow:0 0 28px #ffd68566;cursor:pointer}
-#cardBtn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  font:600 17px "Noto Sans KR",sans-serif;box-shadow:0 0 28px #ffd68566}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:14px}
 .ready #loading{display:none}
 .notready #cardBtn{visibility:hidden}
@@ -44,24 +44,23 @@ h1{margin:0;font:700 26px/1.1 "Gowun Batang",serif}
 </head>
 <body class="notready">
 <div class="app">
-  <header><h1>등대지기</h1><span id="night"></span></header>
-  <div class="hud"><div class="oil" aria-label="남은 기름"><div id="oilbar"></div></div><div id="count"></div></div>
+  <header><h1>등불</h1><span id="falls">넘어진 횟수 0</span></header>
   <div class="stage">
-    <canvas id="sea" aria-label="밤바다. 손가락을 대고 있는 동안 등불이 켜집니다"></canvas>
-    <div id="loading">안개 낀 바다를 준비하는 중…</div>
+    <canvas id="sea" aria-label="어둠 속 세계. 손가락으로 등불을 옮깁니다"></canvas>
+    <div id="loading">어둠을 준비하는 중…</div>
     <div id="card"><div class="inner">
-      <p id="cardTitle">오늘 밤, 안개가 짙다</p>
-      <p id="cardText">배들이 항구를 찾지 못하고 있다.
-바다에 손가락을 대고 있는 동안 등불이 켜진다.
-멀리 짚을수록 빛이 모여 멀리 가지만, 좁아진다.
+      <p id="cardTitle">아이는 멈추지 않는다</p>
+      <p id="cardText">어둠 속에서 아이가 집으로 걷는다.
+너는 아이의 등불이다. 손가락으로 옮길 수 있다.
 
-빛이 닿은 배는 암초를 피해 돌아오고,
-어둠 속의 배는 헤매다 암초에 부딪힌다.
-뱃고동 소리와 물결로 배를 찾아라. (이어폰 추천)</p>
-      <button id="cardBtn">등불 켜기</button>
+희미한 땅은 빛이 닿아야 단단해진다.
+떠 있는 돌의 그림자는 낭떠러지 위의 다리가 된다.
+등불을 돌에 가까이 낮출수록 그림자는 길어진다.
+앞이 보이지 않으면 메아리를 울려라.</p>
+      <button id="cardBtn">걷기 시작</button>
     </div></div>
   </div>
-  <p id="msg" aria-live="polite"></p>
+  <div class="bar"><p id="msg" aria-live="polite"></p><button id="echo">메아리</button></div>
 </div>
 <script src="brython/brython.min.js"></script>
 <script src="brython/brython_stdlib.js"></script>
