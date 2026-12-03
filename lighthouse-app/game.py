@@ -20,6 +20,8 @@ LIGHT = 22              # 등불이 비추는 반지름
 SPEED = 7               # 아이가 걷는 속도 (초당)
 ECHO_SPEED = 70         # 메아리가 퍼지는 속도
 HOME_X = 378            # 집의 위치
+TOP = 18                # 화면에 보이는 가장 위 높이
+BOTTOM = 90             # 화면에 보이는 가장 아래 높이
 
 # 지형: rock(항상 단단함), ghost(빛이 닿아야 단단함), gap(낭떠러지 - 그림자만 다리가 됨)
 level = [
@@ -117,13 +119,13 @@ def ground_at(x):
         if seg["a"] <= x < seg["b"]:
             if seg["kind"] == "rock":
                 return True
-            if seg["kind"] == "ghost":
-                return lit(x, FLOOR)
-            for other in level:           # 낭떠러지: 어느 돌의 그림자라도 덮고 있으면 건널 수 있음
+            for other in level:           # 그림자는 어디에 떨어지든 단단한 다리가 됨
                 if other["kind"] == "gap":
                     sh = shadow_of(other["stone"])
                     if sh and sh[0] <= x <= sh[1]:
                         return True
+            if seg["kind"] == "ghost":    # 희미한 땅은 빛이 닿아야 단단함
+                return lit(x, FLOOR)
             return False
     return True
 
@@ -243,7 +245,7 @@ def ping():
 
 # ---------- 6. 화면 그리기 ----------
 def scale():
-    return canvas.clientHeight / 100
+    return canvas.clientHeight / (BOTTOM - TOP)
 
 
 def view_width():
@@ -293,6 +295,8 @@ def draw():
     g.addColorStop(1, "#000000")
     ctx.fillStyle = g
     ctx.fillRect(0, 0, w, h)
+    ctx.save()
+    ctx.translate(0, -TOP * s)            # 위쪽 빈 하늘은 잘라내고 세상을 크게 보여줌
 
     # 등불 빛
     ctx.globalCompositeOperation = "lighter"
@@ -330,8 +334,8 @@ def draw():
                 ctx.fillStyle = "rgba(190,240,255,0.9)"
                 ctx.fillRect(X(x), FLOOR * s, 4 * s + 1, 1.2 * s)
                 glow(X(x + 2), FLOOR * s, 4 * s, "150,220,255", 0.25)
-            elif v > 0.02:                # 아직 희미한 땅
-                ctx.fillStyle = f"rgba(150,210,255,{0.5 * v})"
+            else:                         # 아직 희미한 땅 (점선으로 항상 살짝 보임)
+                ctx.fillStyle = f"rgba(150,210,255,{max(0.3, 0.7 * v)})"
                 ctx.fillRect(X(x) + 0.8 * s, FLOOR * s, 2.4 * s, 0.5 * s)
         x = x + 4
 
@@ -416,6 +420,7 @@ def draw():
     ctx.beginPath()
     ctx.arc(lxp, lyp, 1 * s, 0, math.pi * 2)
     ctx.fill()
+    ctx.restore()
 
 
 # ---------- 7. 터치 ----------
@@ -423,7 +428,7 @@ def move_lantern(event):
     rect = canvas.getBoundingClientRect()
     s = scale()
     lantern[0] = camera_x() + (event.clientX - rect.left) / s
-    lantern[1] = min(FLOOR - 2, max(4, (event.clientY - rect.top) / s))
+    lantern[1] = min(FLOOR - 2, max(TOP + 2, TOP + (event.clientY - rect.top) / s))
 
 
 def on_down(event):
