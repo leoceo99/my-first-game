@@ -1,4 +1,4 @@
-# 등불 - 어둠 속을 걷는 아이를 빛과 그림자와 메아리로 꺼진 등대까지 데려다주기
+# 등불 - 빛이 닿는 곳만 땅이 되는 미지의 세계. 탐사자를 빛과 그림자와 메아리로 검은 탑까지 안내하며 흔적을 조사하기
 import math
 import random
 from browser import document, window
@@ -15,6 +15,10 @@ card = document.getElementById("card")
 card_title = document.getElementById("cardTitle")
 card_text = document.getElementById("cardText")
 card_btn = document.getElementById("cardBtn")
+log_btn = document.getElementById("logBtn")
+log_box = document.getElementById("log")
+log_list = document.getElementById("logList")
+log_close = document.getElementById("logClose")
 
 # ---------- 1. 세계 설정 (단위: 땅 높이 = 70) ----------
 FLOOR = 70              # 땅의 높이
@@ -59,14 +63,26 @@ level = [
     {"kind": "rock", "a": 418, "b": 560},
 ]
 
-# 빛을 비춰야만 보이는 아이의 기억
+# 빛을 비춰야만 보이는 흔적: 관찰(text)과 탐사자의 추측(guess). 흔적이 쌓일수록 추측이 바뀜
 memories = [
-    {"x": 27, "y": 56, "icon": "lantern", "text": "아빠는 밤마다 등불을 들고 나를 데리러 왔다."},
-    {"x": 108, "y": 55, "icon": "tower", "text": "아빠는 등대지기였다. 길 잃은 배를 집으로 데려오는 사람."},
-    {"x": 205, "y": 58, "icon": "shadow", "text": "“어두우면 그림자를 밟고 와. 그림자도 빛이 있어야 생기는 거야.”"},
-    {"x": 285, "y": 47, "icon": "storm", "text": "폭풍이 치던 밤, 아빠는 등대에 갔다. 그리고 돌아오지 않았다."},
-    {"x": 352, "y": 56, "icon": "boat", "text": "그 뒤로 등대는 꺼져 있다. 밤마다 배들이 길을 잃는다."},
-    {"x": 432, "y": 54, "icon": "star", "text": "그래서 나는 매일 밤 등대로 간다. 불을 켜러."},
+    {"x": 27, "y": 56, "icon": "steps", "title": "발자국",
+     "text": "발자국이 있다. 우리와 같은 크기, 같은 보폭.",
+     "guess": "이 세계에 온 건 우리가 처음이 아니다."},
+    {"x": 108, "y": 55, "icon": "tower", "title": "벽화",
+     "text": "바위에 그림이 새겨져 있다. 검은 탑, 걷는 사람 하나, 그 위에 떠 있는 작은 빛 하나.",
+     "guess": "먼저 온 누군가가 탑으로 가는 길을 그려 두었다. 지도일까?"},
+    {"x": 205, "y": 58, "icon": "shadow", "title": "단단한 그림자",
+     "text": "이 세계에서는 그림자가 땅처럼 단단하다. 떠 있는 돌들은 일부러 띄워 둔 것처럼 줄지어 있다.",
+     "guess": "누군가 빛과 그림자로 길을 설계했다. 우리 같은 탐사자를 위해."},
+    {"x": 285, "y": 47, "icon": "tally", "title": "412개의 표시",
+     "text": "바위에 긁힌 표시가 빼곡하다. 세어 보니 412개.",
+     "guess": "412명이 이 길을 걸었다. 아니면… 누군가 412번 걸었다."},
+    {"x": 352, "y": 56, "icon": "empty", "title": "빈 등불들",
+     "text": "작은 등불 껍데기가 수없이 쌓여 있다. 그을음이 없다. 타서 꺼진 게 아니라 빛만 빠져나간 것처럼.",
+     "guess": "빛들은 꺼진 게 아니다. 어딘가로 옮겨 갔다."},
+    {"x": 432, "y": 54, "icon": "writing", "title": "탑 아래의 글씨",
+     "text": "“413번째에게. 무서워하지 마. 이번엔 네가 빛이 될 차례야.” 탐사자의 글씨체와 똑같다.",
+     "guess": "……"},
 ]
 
 # 반딧불: 모을수록 등불이 커짐
@@ -76,21 +92,22 @@ fireflies = [{"x": x, "y": 60 + random.uniform(0, 4), "phase": random.uniform(0,
 
 # 아이가 특정 위치에 오면 한 번씩 나오는 말
 hints = [
-    (5, "아이가 걷기 시작했다. 오늘 밤도."),
-    (12, "어둠 속에 무언가 희미하게 빛난다. 등불을 가까이 대 보자."),
+    (5, "탐사자가 걷기 시작했다. 지도에 없는 세계, 기록 0장."),
+    (12, "어둠 속에 무언가 희미하게 빛난다. 등불을 대어 조사해 보자."),
     (32, "앞의 땅이 희미하다. 빛이 닿아야 단단해진다."),
     (68, "떠 있는 돌. 등불을 돌 위에 두면 그림자가 다리가 된다."),
     (100, "등불을 돌에 가까이 낮출수록 그림자가 길어진다."),
-    (126, "빛 다음엔 그림자. 아이가 작은 바위에 올라서면 등불을 옮기자."),
+    (126, "빛 다음엔 그림자. 탐사자가 작은 바위에 올라서면 등불을 옮기자."),
     (160, "반딧불을 모을수록 등불이 커진다. 앞이 안 보이면 메아리를 울려 보자."),
     (350, "저 돌은 흔들리고 있다. 그림자도 함께 흔들린다."),
-    (425, "저 멀리… 꺼진 등대."),
+    (425, "저 멀리… 꺼진 탑. 벽화 속의 그 탑이다."),
 ]
 
 playing = False
 ending = 0               # 0: 아직, 0보다 크면 등대 도착 후 흐른 시간
 dragging = False
 lantern = [12, 40]       # 등불 위치 (세계 기준)
+seed = [TOWER_X, 42.5]   # 결말에서 탑에서 내려가는 작은 빛
 child = {}
 echoes = []
 shown = []
@@ -99,6 +116,7 @@ clock = 0
 echo_cool = 0
 last_time = None
 story_timer = 0
+log_open = False
 
 
 # ---------- 2. 시작 ----------
@@ -111,6 +129,8 @@ def start(event=None):
     echo_cool = 0
     ending = 0
     clock = 0
+    seed[0] = TOWER_X
+    seed[1] = 42.5
     for m in memories:
         m["got"] = False
         m["prog"] = 0
@@ -196,7 +216,7 @@ def update(dt):
                 m["prog"] = m["prog"] + dt
                 if m["prog"] >= 0.7:
                     m["got"] = True
-                    show_story(m["text"])
+                    show_story(m)
                     memory_sound()
                     update_stat()
             else:
@@ -226,7 +246,7 @@ def update(dt):
             if child["grace"] <= 0:          # 발밑이 없으면 떨어짐
                 child["state"] = "fall"
                 child["vy"] = 0
-                say("아이가 어둠 속으로 떨어졌다…")
+                say("탐사자가 어둠 속으로 떨어졌다…")
                 fall_sound()
         if child["x"] >= HOME_X:
             child["state"] = "arrive"
@@ -239,7 +259,7 @@ def update(dt):
             reset_child(child["checkpoint"])
             child["timer"] = 1.8
             update_stat()
-            say("아이는 다시 일어나 걷는다. 이번엔 놓치지 말자.")
+            say("탐사자는 다시 일어나 걷는다. 이번엔 놓치지 말자.")
 
     for x, text in hints:
         if child["x"] >= x and x not in shown:
@@ -255,7 +275,7 @@ def update(dt):
 def arrive():
     global ending
     ending = 0.001
-    say("아이가 등대 문을 열고 계단을 오른다.")
+    say("탐사자가 탑의 문을 열고 계단을 오른다.")
 
 
 def update_ending(dt):
@@ -266,9 +286,12 @@ def update_ending(dt):
     lantern[0] = lantern[0] + (TOWER_X - lantern[0]) * min(1, dt * 1.2)
     lantern[1] = lantern[1] + (42.5 - lantern[1]) * min(1, dt * 1.2)
     if before <= 2.5 < ending:
-        say("등대에 불이 켜졌다.")
+        say("탑에 불이 켜졌다.")
         tower_sound()
-    if ending > 7 and playing:
+    if ending > 4:                           # 탑의 빛 한 조각이 처음 자리로 내려감 (다음 탐사자의 등불)
+        seed[0] = seed[0] - 22 * dt
+        seed[1] = min(64, seed[1] + 6 * dt)
+    if ending > 8 and playing:
         playing = False
         finish()
 
@@ -276,18 +299,42 @@ def update_ending(dt):
 def finish():
     got = len([m for m in memories if m["got"]])
     flies = len([f for f in fireflies if f["got"]])
-    record = f"기억 {got}/{len(memories)} · 반딧불 {flies}/{len(fireflies)} · 넘어진 횟수 {falls}"
+    record = f"흔적 {got}/{len(memories)} · 반딧불 {flies}/{len(fireflies)} · 넘어진 횟수 {falls}"
     if got == len(memories):
-        card_title.textContent = "“아빠, 오늘도 불 켰어요.”"
-        card_text.textContent = ("아이는 몰랐다.\n매일 밤 자기 앞을 비추던 작은 등불이 누구였는지.\n\n"
-                                 "작은 등불은 등대의 빛 속으로 조용히 들어갔다.\n\n" + record)
+        card_title.textContent = "이번엔 네가 빛이 될 차례"
+        card_text.textContent = ("탑에 닿은 빛은 하늘로 가지 않았다.\n"
+                                 "어둠을 따라 처음 그 자리로 내려가, 작은 등불 하나가 되었다.\n\n"
+                                 "같은 발자국. 같은 글씨. 412개의 표시.\n"
+                                 "이 길을 비춰 준 작은 빛은 412번째 탐사자였다.\n"
+                                 "그리고 지금, 어둠 속에서 414번째 탐사자가 눈을 뜬다.\n\n" + record)
     else:
-        card_title.textContent = "등대에 불이 켜졌다"
-        card_text.textContent = ("바다 위의 배들이 하나둘 길을 찾기 시작했다.\n"
-                                 "하지만 아직 모르는 이야기가 남아 있다.\n\n" + record +
-                                 "\n어둠 속 기억을 모두 비추면 진짜 결말을 볼 수 있다.")
-    card_btn.textContent = "다시 걷기"
+        card_title.textContent = "탑에 불이 켜졌다"
+        card_text.textContent = ("탑의 빛 한 조각이 어둠 속으로 내려갔다. 어디로, 왜?\n"
+                                 "이 세계에 대해 아직 모르는 것이 남아 있다.\n\n" + record +
+                                 "\n흔적을 모두 조사하면 이 세계의 정체를 알 수 있다.")
+    card_btn.textContent = "다시 탐사하기"
     card.hidden = False
+
+
+def open_log(event=None):
+    """탐사 기록: 찾은 흔적은 관찰과 추측을, 못 찾은 흔적은 ???로 보여 줌"""
+    global log_open
+    rows = []
+    for i, m in enumerate(memories):
+        if m["got"]:
+            rows.append(f'<li><b>{i + 1}. {m["title"]}</b>{m["text"]}<em>추측: {m["guess"]}</em></li>')
+        else:
+            rows.append(f'<li class="unknown"><b>{i + 1}. ???</b>아직 조사하지 못한 흔적</li>')
+    log_list.innerHTML = "".join(rows)
+    log_box.hidden = False
+    log_open = True
+
+
+def close_log(event=None):
+    global log_open, last_time
+    log_box.hidden = True
+    log_open = False
+    last_time = None
 
 
 def echo(event=None):
@@ -299,11 +346,13 @@ def echo(event=None):
     echo_sound()
 
 
-def show_story(text):
+def show_story(m):
     global story_timer
-    story.textContent = text
+    n = memories.index(m) + 1
+    story.innerHTML = (f'<small>흔적 {n} · {m["title"]}</small>{m["text"]}'
+                       f'<em>추측: {m["guess"]}</em>')
     story.classList.add("show")
-    story_timer = 5.5
+    story_timer = 7
 
 
 # ---------- 5. 소리 ----------
@@ -434,7 +483,7 @@ def camera_x():
 
 
 def visible(x, y):
-    """그 지점이 얼마나 보이는지 (0~1): 등불, 아이의 작은 빛, 메아리"""
+    """그 지점이 얼마나 보이는지 (0~1): 등불, 탐사자의 작은 빛, 메아리"""
     v = max(0, 1 - math.hypot(x - lantern[0], y - lantern[1]) / (light_radius() * 1.15))
     v = max(v, 0.55 * (1 - math.hypot(x - child["x"], y - child["y"]) / 9))
     for e in echoes:
@@ -455,12 +504,37 @@ def glow(x, y, r, color, alpha):
 
 
 def draw_icon(kind, x, y, r, alpha):
-    """기억 그림: 단순한 선으로 그린 작은 그림"""
+    """흔적 그림: 단순한 선으로 그린 작은 그림"""
     ctx.strokeStyle = f"rgba(255,226,170,{alpha})"
     ctx.fillStyle = f"rgba(255,226,170,{alpha})"
     ctx.lineWidth = max(1.2, r * 0.12)
     ctx.beginPath()
-    if kind == "lantern":                    # 손잡이 달린 등불
+    if kind == "steps":                      # 발자국 두 개
+        for dx, dy in ((-0.35, 0.35), (0.35, -0.35)):
+            ctx.beginPath()
+            ctx.ellipse(x + dx * r, y + dy * r, r * 0.2, r * 0.36, 0, 0, math.pi * 2)
+            ctx.fill()
+    elif kind == "tally":                    # 긁힌 표시
+        for i in range(4):
+            ctx.moveTo(x - r * 0.6 + i * r * 0.3, y - r * 0.6)
+            ctx.lineTo(x - r * 0.6 + i * r * 0.3, y + r * 0.6)
+        ctx.moveTo(x - r * 0.8, y + r * 0.4)
+        ctx.lineTo(x + r * 0.5, y - r * 0.4)
+        ctx.stroke()
+    elif kind == "empty":                    # 빈 등불 (안에 빛이 없음)
+        ctx.moveTo(x, y - r * 0.9)
+        ctx.lineTo(x, y - r * 0.5)
+        ctx.rect(x - r * 0.35, y - r * 0.5, r * 0.7, r * 0.9)
+        ctx.moveTo(x - r * 0.7, y + r * 0.6)
+        ctx.lineTo(x + r * 0.7, y + r * 0.6)
+        ctx.stroke()
+    elif kind == "writing":                  # 새긴 글씨 몇 줄
+        for i in range(3):
+            yy = y - r * 0.45 + i * r * 0.45
+            ctx.moveTo(x - r * 0.7, yy)
+            ctx.lineTo(x + r * (0.7 - i * 0.3), yy)
+        ctx.stroke()
+    elif kind == "lantern":                  # 손잡이 달린 등불
         ctx.moveTo(x, y - r * 0.9)
         ctx.lineTo(x, y - r * 0.5)
         ctx.rect(x - r * 0.35, y - r * 0.5, r * 0.7, r * 0.9)
@@ -697,7 +771,7 @@ def draw(dt):
             ctx.stroke()
             ctx.lineWidth = 1
 
-    # 아이 (등대에 들어가면 안 보임)
+    # 탐사자 (탑에 들어가면 안 보임)
     if child and not ending > 1.2:
         cxp = X(child["x"])
         cyp = Y(child["y"])
@@ -736,6 +810,15 @@ def draw(dt):
         if d < 1:
             ctx.fillStyle = f"rgba(255,235,190,{0.6 * (1 - d) * fade})"
             ctx.fillRect(px, py, m[3], m[3])
+
+    # 결말: 탑에서 내려가는 작은 빛
+    if ending > 4:
+        sa = min(1, (ending - 4) / 1.5)
+        glow(X(seed[0]), Y(seed[1]), 6 * s, "255,220,150", 0.8 * sa)
+        ctx.fillStyle = f"rgba(255,243,208,{sa})"
+        ctx.beginPath()
+        ctx.arc(X(seed[0]), Y(seed[1]), 0.8 * s, 0, math.pi * 2)
+        ctx.fill()
 
     # 등불 (살짝 일렁임)
     flick = 0.9 + 0.1 * math.sin(clock * 13) * math.sin(clock * 7)
@@ -788,7 +871,9 @@ def loop(now):
         last_time = now
     dt = min(0.05, (now - last_time) / 1000)
     last_time = now
-    if playing and not ending:
+    if log_open:
+        pass                                 # 기록을 읽는 동안은 멈춤
+    elif playing and not ending:
         update(dt)
     else:
         clock = clock + dt
@@ -800,7 +885,7 @@ def loop(now):
 
 def update_stat():
     got = len([m for m in memories if m.get("got")])
-    stat_text.textContent = f"기억 {got}/{len(memories)} · 넘어짐 {falls}"
+    stat_text.textContent = f"흔적 {got}/{len(memories)} · 넘어짐 {falls}"
 
 
 def say(text):
@@ -821,6 +906,8 @@ canvas.bind("pointercancel", on_up)
 echo_btn.bind("click", echo)
 sound_btn.bind("click", toggle_sound)
 card_btn.bind("click", start)
+log_btn.bind("click", open_log)
+log_close.bind("click", close_log)
 window.bind("resize", resize)
 
 resize()
