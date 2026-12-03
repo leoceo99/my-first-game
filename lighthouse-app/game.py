@@ -1,4 +1,4 @@
-# 등불 - 어둠 속을 걷는 아이를 빛과 그림자와 메아리로 집까지 데려다주기
+# 등불 - 어둠 속을 걷는 아이를 빛과 그림자와 메아리로 꺼진 등대까지 데려다주기
 import math
 import random
 from browser import document, window
@@ -7,23 +7,27 @@ from browser import document, window
 canvas = document.getElementById("sea")
 ctx = canvas.getContext("2d")
 msg = document.getElementById("msg")
-fall_text = document.getElementById("falls")
+stat_text = document.getElementById("stat")
+story = document.getElementById("story")
 echo_btn = document.getElementById("echo")
+sound_btn = document.getElementById("sound")
 card = document.getElementById("card")
 card_title = document.getElementById("cardTitle")
 card_text = document.getElementById("cardText")
 card_btn = document.getElementById("cardBtn")
 
-# ---------- 1. 세계 설정 (단위: 화면 높이 = 100) ----------
+# ---------- 1. 세계 설정 (단위: 땅 높이 = 70) ----------
 FLOOR = 70              # 땅의 높이
-LIGHT = 22              # 등불이 비추는 반지름
+LIGHT = 20              # 처음 등불이 비추는 반지름
 SPEED = 7               # 아이가 걷는 속도 (초당)
 ECHO_SPEED = 70         # 메아리가 퍼지는 속도
-HOME_X = 378            # 집의 위치
+TOWER_X = 470           # 등대 위치
+HOME_X = 462            # 아이가 도착하는 곳
 TOP = 18                # 화면에 보이는 가장 위 높이
 BOTTOM = 90             # 화면에 보이는 가장 아래 높이
 
 # 지형: rock(항상 단단함), ghost(빛이 닿아야 단단함), gap(낭떠러지 - 그림자만 다리가 됨)
+# 돌에 amp가 있으면 좌우로 흔들림
 level = [
     {"kind": "rock", "a": -60, "b": 40},
     {"kind": "ghost", "a": 40, "b": 60},
@@ -47,87 +51,124 @@ level = [
     {"kind": "ghost", "a": 296, "b": 322},
     {"kind": "rock", "a": 322, "b": 326},
     {"kind": "gap", "a": 326, "b": 344, "stone": {"a": 331, "b": 339, "y": 44}},
-    {"kind": "rock", "a": 344, "b": 440},
+    {"kind": "rock", "a": 344, "b": 360},
+    {"kind": "gap", "a": 360, "b": 378, "stone": {"a": 365, "b": 373, "y": 46, "amp": 5, "spd": 1.2}},
+    {"kind": "rock", "a": 378, "b": 384},
+    {"kind": "ghost", "a": 384, "b": 400},
+    {"kind": "gap", "a": 400, "b": 418, "stone": {"a": 404, "b": 412, "y": 48, "amp": 6, "spd": 1.6}},
+    {"kind": "rock", "a": 418, "b": 560},
 ]
+
+# 빛을 비춰야만 보이는 아이의 기억
+memories = [
+    {"x": 27, "y": 56, "icon": "lantern", "text": "아빠는 밤마다 등불을 들고 나를 데리러 왔다."},
+    {"x": 108, "y": 55, "icon": "tower", "text": "아빠는 등대지기였다. 길 잃은 배를 집으로 데려오는 사람."},
+    {"x": 205, "y": 58, "icon": "shadow", "text": "“어두우면 그림자를 밟고 와. 그림자도 빛이 있어야 생기는 거야.”"},
+    {"x": 285, "y": 47, "icon": "storm", "text": "폭풍이 치던 밤, 아빠는 등대에 갔다. 그리고 돌아오지 않았다."},
+    {"x": 352, "y": 56, "icon": "boat", "text": "그 뒤로 등대는 꺼져 있다. 밤마다 배들이 길을 잃는다."},
+    {"x": 432, "y": 54, "icon": "star", "text": "그래서 나는 매일 밤 등대로 간다. 불을 켜러."},
+]
+
+# 반딧불: 모을수록 등불이 커짐
+firefly_x = [12, 18, 30, 66, 74, 100, 106, 114, 158, 164, 168, 218, 222,
+             278, 284, 290, 348, 356, 380, 422, 428, 436]
+fireflies = [{"x": x, "y": 60 + random.uniform(0, 4), "phase": random.uniform(0, 6)} for x in firefly_x]
 
 # 아이가 특정 위치에 오면 한 번씩 나오는 말
 hints = [
-    (5, "아이가 걷기 시작했다. 사방이 어둠이다."),
-    (25, "앞의 땅이 희미하다. 등불로 비춰야 단단해진다."),
+    (5, "아이가 걷기 시작했다. 오늘 밤도."),
+    (12, "어둠 속에 무언가 희미하게 빛난다. 등불을 가까이 대 보자."),
+    (32, "앞의 땅이 희미하다. 빛이 닿아야 단단해진다."),
     (68, "떠 있는 돌. 등불을 돌 위에 두면 그림자가 다리가 된다."),
     (100, "등불을 돌에 가까이 낮출수록 그림자가 길어진다."),
-    (115, "빛 다음엔 그림자. 아이가 작은 바위에 올라서면 등불을 옮겨라."),
-    (160, "앞이 보이지 않으면 메아리를 울려 보자."),
-    (300, "저 멀리 불빛… 집이다."),
+    (126, "빛 다음엔 그림자. 아이가 작은 바위에 올라서면 등불을 옮기자."),
+    (160, "반딧불을 모을수록 등불이 커진다. 앞이 안 보이면 메아리를 울려 보자."),
+    (350, "저 돌은 흔들리고 있다. 그림자도 함께 흔들린다."),
+    (425, "저 멀리… 꺼진 등대."),
 ]
 
 playing = False
+ending = 0               # 0: 아직, 0보다 크면 등대 도착 후 흐른 시간
 dragging = False
-lantern = [0, 40]        # 등불 위치 (세계 기준 - 화면이 움직여도 제자리에 있음)
+lantern = [12, 40]       # 등불 위치 (세계 기준)
 child = {}
 echoes = []
 shown = []
 falls = 0
-start_time = 0
+clock = 0
 echo_cool = 0
 last_time = None
+story_timer = 0
 
 
-# ---------- 2. 시작과 다시 시작 ----------
+# ---------- 2. 시작 ----------
 def start(event=None):
-    global playing, falls, echoes, shown, start_time, echo_cool
-    child.clear()
-    child.update({"x": 0, "y": FLOOR, "vy": 0, "state": "wait", "timer": 1.5,
-                  "checkpoint": 0, "step": 0, "grace": 0.25})
+    global playing, falls, echoes, shown, echo_cool, ending, clock
+    reset_child(0)
     echoes = []
     shown = []
     falls = 0
     echo_cool = 0
-    start_time = window.performance.now()
+    ending = 0
+    clock = 0
+    for m in memories:
+        m["got"] = False
+        m["prog"] = 0
+    for f in fireflies:
+        f["got"] = False
     lantern[0] = 12
     lantern[1] = 40
     card.hidden = True
     playing = True
-    fall_text.textContent = "넘어진 횟수 0"
+    start_music()
+    update_stat()
+
+
+def reset_child(x):
+    child.clear()
+    child.update({"x": x, "y": FLOOR, "vy": 0, "state": "wait", "timer": 1.5,
+                  "checkpoint": x, "step": 0, "grace": 0.35})
 
 
 # ---------- 3. 빛과 그림자 계산 ----------
-def lantern_world():
-    """등불의 세계 좌표"""
-    return lantern[0], lantern[1]
+def light_radius():
+    got = len([f for f in fireflies if f.get("got")])
+    return LIGHT + got * 0.45                # 반딧불 하나마다 등불이 조금씩 커짐
 
 
 def lit(x, y):
-    lx, ly = lantern_world()
-    return math.hypot(x - lx, y - ly) <= LIGHT
+    return math.hypot(x - lantern[0], y - lantern[1]) <= light_radius()
 
 
-def shadow_of(stone):
+def stone_now(st):
+    """흔들리는 돌은 시간에 따라 위치가 바뀜"""
+    shift = st.get("amp", 0) * math.sin(clock * st.get("spd", 0))
+    return st["a"] + shift, st["b"] + shift
+
+
+def shadow_of(st):
     """돌의 그림자가 땅에 떨어지는 구간 (닮은 삼각형)"""
-    lx, ly = lantern_world()
-    if ly >= stone["y"] - 1:              # 등불이 돌보다 아래면 그림자가 위로 감
+    lx, ly = lantern
+    if ly >= st["y"] - 1:                    # 등불이 돌보다 아래면 그림자가 땅에 안 생김
         return None
-    k = (FLOOR - ly) / (stone["y"] - ly)  # 등불이 돌에 가까울수록 k가 커짐 = 그림자가 길어짐
-    a = lx + (stone["a"] - lx) * k
-    b = lx + (stone["b"] - lx) * k
-    return (a, b)
+    a, b = stone_now(st)
+    k = (FLOOR - ly) / (st["y"] - ly)        # 등불이 돌에 가까울수록 k가 커짐 = 그림자가 길어짐
+    return (lx + (a - lx) * k, lx + (b - lx) * k)
 
 
 def ground_at(x):
     """x 위치에 디딜 땅이 있는가"""
-    for seg in level:
-        if seg["a"] <= x < seg["b"]:
-            if seg["kind"] == "rock":
+    seg = segment_at(x)
+    if seg["kind"] == "rock":
+        return True
+    for other in level:                      # 그림자는 어디에 떨어지든 단단한 다리
+        if other["kind"] == "gap":
+            sh = shadow_of(other["stone"])
+            if sh and sh[0] <= x <= sh[1]:
                 return True
-            for other in level:           # 그림자는 어디에 떨어지든 단단한 다리가 됨
-                if other["kind"] == "gap":
-                    sh = shadow_of(other["stone"])
-                    if sh and sh[0] <= x <= sh[1]:
-                        return True
-            if seg["kind"] == "ghost":    # 희미한 땅은 빛이 닿아야 단단함
-                return lit(x, FLOOR)
-            return False
-    return True
+    if seg["kind"] == "ghost":               # 희미한 땅은 빛이 닿아야 단단함
+        return lit(x, FLOOR)
+    return False
 
 
 def segment_at(x):
@@ -137,19 +178,38 @@ def segment_at(x):
     return level[-1]
 
 
-# ---------- 4. 아이의 움직임 ----------
+# ---------- 4. 매 순간 일어나는 일 ----------
 def update(dt):
-    global falls, echo_cool, playing
+    global falls, echo_cool, clock, story_timer
+    clock = clock + dt
     echo_cool = max(0, echo_cool - dt)
+    lantern[0] = max(lantern[0], camera_x() + 3)     # 화면 왼쪽 밖으로 밀려나면 끌고 감
     for e in echoes[:]:
         e["t"] = e["t"] + dt
         if e["t"] > 5:
             echoes.remove(e)
 
-    lantern[0] = max(lantern[0], camera_x() + 3)   # 화면 왼쪽 밖으로 밀려나면 끌고 감
+    # 기억: 빛을 0.7초 비추면 떠오름
+    for m in memories:
+        if not m["got"]:
+            if lit(m["x"], m["y"]):
+                m["prog"] = m["prog"] + dt
+                if m["prog"] >= 0.7:
+                    m["got"] = True
+                    show_story(m["text"])
+                    memory_sound()
+                    update_stat()
+            else:
+                m["prog"] = max(0, m["prog"] - dt)
+
+    # 반딧불: 아이가 지나가면 모임
+    for f in fireflies:
+        if not f["got"] and abs(f["x"] - child["x"]) < 2.5 and child["state"] == "walk":
+            f["got"] = True
+            firefly_sound()
 
     state = child["state"]
-    if state == "wait":                   # 출발 전 잠깐 멈춤
+    if state == "wait":                      # 출발 전 잠깐 멈춤
         child["timer"] = child["timer"] - dt
         if child["timer"] <= 0:
             child["state"] = "walk"
@@ -157,66 +217,104 @@ def update(dt):
         child["x"] = child["x"] + SPEED * dt
         child["step"] = child["step"] + dt
         seg = segment_at(child["x"])
-        if seg["kind"] == "rock":         # 단단한 바위 위에서는 체크포인트 저장
-            child["checkpoint"] = max(child["checkpoint"], seg["a"] + 3 if seg["a"] > 0 else 0)
+        if seg["kind"] == "rock" and seg["a"] > 0:   # 바위 위에서는 체크포인트 저장
+            child["checkpoint"] = max(child["checkpoint"], seg["a"] + 3)
         if ground_at(child["x"]):
-            child["grace"] = 0.35         # 발밑이 잠깐 사라져도 0.35초는 버팀
+            child["grace"] = 0.35            # 발밑이 잠깐 사라져도 0.35초는 버팀
         else:
             child["grace"] = child["grace"] - dt
-            if child["grace"] <= 0:       # 발밑이 없으면 떨어짐
+            if child["grace"] <= 0:          # 발밑이 없으면 떨어짐
                 child["state"] = "fall"
                 child["vy"] = 0
                 say("아이가 어둠 속으로 떨어졌다…")
+                fall_sound()
         if child["x"] >= HOME_X:
-            child["state"] = "home"
-            finish()
+            child["state"] = "arrive"
+            arrive()
     elif state == "fall":
         child["vy"] = child["vy"] + 120 * dt
         child["y"] = child["y"] + child["vy"] * dt
-        if child["y"] > 115:              # 다시 마지막 바위에서 시작
+        if child["y"] > 105:                 # 마지막 바위에서 다시 시작
             falls = falls + 1
-            fall_text.textContent = f"넘어진 횟수 {falls}"
-            child.update({"x": child["checkpoint"], "y": FLOOR, "state": "wait", "timer": 1.8, "grace": 0.25})
-            say("다시 일어나 걷는다. 이번엔 놓치지 말자.")
+            reset_child(child["checkpoint"])
+            child["timer"] = 1.8
+            update_stat()
+            say("아이는 다시 일어나 걷는다. 이번엔 놓치지 말자.")
 
-    for x, text in hints:                 # 위치에 맞는 안내
+    for x, text in hints:
         if child["x"] >= x and x not in shown:
             shown.append(x)
             say(text)
 
+    if story_timer > 0:
+        story_timer = story_timer - dt
+        if story_timer <= 0:
+            story.classList.remove("show")
+
+
+def arrive():
+    global ending
+    ending = 0.001
+    say("아이가 등대 문을 열고 계단을 오른다.")
+
+
+def update_ending(dt):
+    global ending, playing
+    before = ending
+    ending = ending + dt
+    # 등불이 천천히 등대 꼭대기로 날아감
+    lantern[0] = lantern[0] + (TOWER_X - lantern[0]) * min(1, dt * 1.2)
+    lantern[1] = lantern[1] + (42.5 - lantern[1]) * min(1, dt * 1.2)
+    if before <= 2.5 < ending:
+        say("등대에 불이 켜졌다.")
+        tower_sound()
+    if ending > 7 and playing:
+        playing = False
+        finish()
+
 
 def finish():
-    global playing
-    playing = False
-    sec = (window.performance.now() - start_time) / 1000
-    card_title.textContent = "아이가 집에 도착했다"
-    if falls == 0:
-        card_text.textContent = f"한 번도 넘어지지 않았다. ({sec:.0f}초)\n문이 열리고, 따뜻한 빛이 쏟아져 나왔다."
+    got = len([m for m in memories if m["got"]])
+    flies = len([f for f in fireflies if f["got"]])
+    record = f"기억 {got}/{len(memories)} · 반딧불 {flies}/{len(fireflies)} · 넘어진 횟수 {falls}"
+    if got == len(memories):
+        card_title.textContent = "“아빠, 오늘도 불 켰어요.”"
+        card_text.textContent = ("아이는 몰랐다.\n매일 밤 자기 앞을 비추던 작은 등불이 누구였는지.\n\n"
+                                 "작은 등불은 등대의 빛 속으로 조용히 들어갔다.\n\n" + record)
     else:
-        card_text.textContent = f"{falls}번 넘어졌지만 끝까지 걸었다. ({sec:.0f}초)\n문이 열리고, 따뜻한 빛이 쏟아져 나왔다."
+        card_title.textContent = "등대에 불이 켜졌다"
+        card_text.textContent = ("바다 위의 배들이 하나둘 길을 찾기 시작했다.\n"
+                                 "하지만 아직 모르는 이야기가 남아 있다.\n\n" + record +
+                                 "\n어둠 속 기억을 모두 비추면 진짜 결말을 볼 수 있다.")
     card_btn.textContent = "다시 걷기"
-    window.setTimeout(show_card, 900)
-
-
-def show_card():
     card.hidden = False
 
 
 def echo(event=None):
     global echo_cool
-    if not playing or echo_cool > 0:
+    if not playing or ending or echo_cool > 0:
         return
     echoes.append({"x": child["x"], "y": FLOOR - 5, "t": 0})
     echo_cool = 1.5
-    ping()
+    echo_sound()
+
+
+def show_story(text):
+    global story_timer
+    story.textContent = text
+    story.classList.add("show")
+    story_timer = 5.5
 
 
 # ---------- 5. 소리 ----------
 audio = None
+master = None
+muted = False
+music_on = False
 
 
-def ping():
-    global audio
+def get_audio():
+    global audio, master
     if audio is None:
         try:
             audio = window.AudioContext.new()
@@ -225,25 +323,102 @@ def ping():
                 audio = window.webkitAudioContext.new()
             except Exception:
                 audio = False
-    if not audio:
+        if audio:
+            master = audio.createGain()
+            master.gain.value = 1
+            master.connect(audio.destination)
+    if audio:
+        audio.resume()
+    return audio
+
+
+def tone(freq, length, volume, delay=0, kind="sine", attack=0.02):
+    if not audio or muted:
         return
-    audio.resume()
-    t = audio.currentTime
-    for i in range(3):                    # 점점 작아지며 세 번 울리는 메아리
-        osc = audio.createOscillator()
-        gain = audio.createGain()
-        osc.frequency.value = 880
-        start_t = t + i * 0.35
-        gain.gain.setValueAtTime(0.0001, start_t)
-        gain.gain.exponentialRampToValueAtTime(0.15 / (i + 1), start_t + 0.02)
-        gain.gain.exponentialRampToValueAtTime(0.0001, start_t + 0.6)
-        osc.connect(gain)
-        gain.connect(audio.destination)
-        osc.start(start_t)
-        osc.stop(start_t + 0.65)
+    t = audio.currentTime + delay
+    osc = audio.createOscillator()
+    gain = audio.createGain()
+    osc.type = kind
+    osc.frequency.value = freq
+    gain.gain.setValueAtTime(0.0001, t)
+    gain.gain.exponentialRampToValueAtTime(volume, t + attack)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    osc.connect(gain)
+    gain.connect(master)
+    osc.start(t)
+    osc.stop(t + length + 0.05)
+
+
+def start_music():
+    global music_on
+    if not get_audio() or music_on:
+        return
+    music_on = True
+    drone = audio.createOscillator()            # 낮게 깔리는 소리
+    drone2 = audio.createOscillator()
+    g = audio.createGain()
+    f = audio.createBiquadFilter()
+    drone.frequency.value = 73.4
+    drone2.frequency.value = 110
+    drone.type = "triangle"
+    f.type = "lowpass"
+    f.frequency.value = 400
+    g.gain.value = 0.035
+    drone.connect(f)
+    drone2.connect(f)
+    f.connect(g)
+    g.connect(master)
+    drone.start()
+    drone2.start()
+    play_note()
+
+
+def play_note():                                 # 가끔씩 울리는 조용한 음 (5음계)
+    notes = [293.7, 329.6, 392.0, 440.0, 493.9, 587.3, 659.3]
+    tone(random.choice(notes), 4.5, 0.035, 0, "sine", 1.2)
+    window.setTimeout(play_note, random.randint(1800, 3800))
+
+
+def echo_sound():
+    for i in range(3):
+        tone(880, 0.6, 0.12 / (i + 1), i * 0.35)
+
+
+def firefly_sound():
+    tone(random.choice([1174.7, 1318.5, 1568.0]), 0.5, 0.05)
+
+
+def memory_sound():
+    for i, f in enumerate([392.0, 493.9, 587.3, 784.0]):
+        tone(f, 2.5, 0.06, i * 0.12)
+
+
+def fall_sound():
+    tone(220, 1.2, 0.08, 0, "triangle")
+    tone(164.8, 1.4, 0.06, 0.2, "triangle")
+
+
+def tower_sound():
+    for i, f in enumerate([293.7, 440.0, 587.3, 740.0, 880.0]):
+        tone(f, 4, 0.06, i * 0.25, "sine", 0.3)
+
+
+def toggle_sound(event=None):
+    global muted
+    muted = not muted
+    get_audio()
+    if master:
+        master.gain.value = 0 if muted else 1
+    sound_btn.textContent = "소리 끔" if muted else "소리 켬"
 
 
 # ---------- 6. 화면 그리기 ----------
+stars = [(random.random(), random.uniform(0, 0.45), random.uniform(0.2, 0.8)) for _ in range(70)]
+motes = [[random.random(), random.random(), random.uniform(0.004, 0.012), random.uniform(0.6, 1.6)] for _ in range(40)]
+ridge = [(x, 52 - 5 * math.sin(x * 0.021) - 4 * math.sin(x * 0.057 + 1) - 2 * math.sin(x * 0.13))
+         for x in range(-300, 900, 8)]
+
+
 def scale():
     return canvas.clientHeight / (BOTTOM - TOP)
 
@@ -255,13 +430,12 @@ def view_width():
 def camera_x():
     if not child:
         return -20
-    return child["x"] - view_width() * 0.3
+    return min(child["x"], HOME_X) - view_width() * 0.3
 
 
 def visible(x, y):
     """그 지점이 얼마나 보이는지 (0~1): 등불, 아이의 작은 빛, 메아리"""
-    lx, ly = lantern_world()
-    v = max(0, 1 - math.hypot(x - lx, y - ly) / (LIGHT * 1.15))
+    v = max(0, 1 - math.hypot(x - lantern[0], y - lantern[1]) / (light_radius() * 1.15))
     v = max(v, 0.55 * (1 - math.hypot(x - child["x"], y - child["y"]) / 9))
     for e in echoes:
         passed = (e["t"] * ECHO_SPEED - math.hypot(x - e["x"], y - e["y"])) / ECHO_SPEED
@@ -271,6 +445,8 @@ def visible(x, y):
 
 
 def glow(x, y, r, color, alpha):
+    if r <= 0:
+        return
     g = ctx.createRadialGradient(x, y, 0, x, y, r)
     g.addColorStop(0, f"rgba({color},{alpha})")
     g.addColorStop(1, f"rgba({color},0)")
@@ -278,65 +454,168 @@ def glow(x, y, r, color, alpha):
     ctx.fillRect(x - r, y - r, r * 2, r * 2)
 
 
-def draw():
+def draw_icon(kind, x, y, r, alpha):
+    """기억 그림: 단순한 선으로 그린 작은 그림"""
+    ctx.strokeStyle = f"rgba(255,226,170,{alpha})"
+    ctx.fillStyle = f"rgba(255,226,170,{alpha})"
+    ctx.lineWidth = max(1.2, r * 0.12)
+    ctx.beginPath()
+    if kind == "lantern":                    # 손잡이 달린 등불
+        ctx.moveTo(x, y - r * 0.9)
+        ctx.lineTo(x, y - r * 0.5)
+        ctx.rect(x - r * 0.35, y - r * 0.5, r * 0.7, r * 0.9)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(x, y - r * 0.05, r * 0.18, 0, math.pi * 2)
+        ctx.fill()
+    elif kind == "tower":                    # 등대
+        ctx.moveTo(x - r * 0.4, y + r * 0.8)
+        ctx.lineTo(x - r * 0.2, y - r * 0.5)
+        ctx.lineTo(x + r * 0.2, y - r * 0.5)
+        ctx.lineTo(x + r * 0.4, y + r * 0.8)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(x, y - r * 0.7, r * 0.18, 0, math.pi * 2)
+        ctx.fill()
+    elif kind == "shadow":                   # 빛과 돌과 그림자
+        ctx.arc(x - r * 0.5, y - r * 0.6, r * 0.18, 0, math.pi * 2)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.moveTo(x - r * 0.1, y - r * 0.15)
+        ctx.lineTo(x + r * 0.3, y - r * 0.15)
+        ctx.moveTo(x - r * 0.1, y + r * 0.7)
+        ctx.lineTo(x + r * 0.8, y + r * 0.7)
+        ctx.stroke()
+    elif kind == "storm":                    # 파도와 번개
+        for i in range(2):
+            yy = y + r * (0.3 + i * 0.35)
+            ctx.moveTo(x - r * 0.8, yy)
+            ctx.quadraticCurveTo(x - r * 0.4, yy - r * 0.3, x, yy)
+            ctx.quadraticCurveTo(x + r * 0.4, yy + r * 0.3, x + r * 0.8, yy)
+        ctx.moveTo(x + r * 0.1, y - r * 0.9)
+        ctx.lineTo(x - r * 0.15, y - r * 0.35)
+        ctx.lineTo(x + r * 0.15, y - r * 0.35)
+        ctx.lineTo(x - r * 0.1, y + r * 0.1)
+        ctx.stroke()
+    elif kind == "boat":                     # 배
+        ctx.moveTo(x - r * 0.7, y + r * 0.2)
+        ctx.lineTo(x + r * 0.7, y + r * 0.2)
+        ctx.lineTo(x + r * 0.45, y + r * 0.55)
+        ctx.lineTo(x - r * 0.45, y + r * 0.55)
+        ctx.closePath()
+        ctx.moveTo(x, y + r * 0.1)
+        ctx.lineTo(x, y - r * 0.8)
+        ctx.lineTo(x + r * 0.5, y + r * 0.05)
+        ctx.stroke()
+    else:                                    # 별
+        for i in range(5):
+            a = -math.pi / 2 + i * math.pi * 4 / 5
+            px, py = x + math.cos(a) * r * 0.75, y + math.sin(a) * r * 0.75
+            if i == 0:
+                ctx.moveTo(px, py)
+            else:
+                ctx.lineTo(px, py)
+        ctx.closePath()
+        ctx.stroke()
+    ctx.lineWidth = 1
+
+
+def draw(dt):
     w = canvas.clientWidth
     h = canvas.clientHeight
     s = scale()
     cam = camera_x()
-    lx, ly = lantern_world()
+    lx, ly = lantern
 
     def X(wx):
         return (wx - cam) * s
 
-    # 밤
+    def Y(wy):
+        return (wy - TOP) * s
+
+    # 밤하늘
     g = ctx.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, "#04030c")
-    g.addColorStop(0.7, "#0b0d22")
+    g.addColorStop(0, "#03020a")
+    g.addColorStop(0.62, "#0c0e26")
+    g.addColorStop(0.72, "#121634")
     g.addColorStop(1, "#000000")
     ctx.fillStyle = g
     ctx.fillRect(0, 0, w, h)
-    ctx.save()
-    ctx.translate(0, -TOP * s)            # 위쪽 빈 하늘은 잘라내고 세상을 크게 보여줌
+    for sx, sy, b in stars:
+        ctx.fillStyle = f"rgba(255,255,255,{b * (0.7 + 0.3 * math.sin(clock * 2 + sx * 40))})"
+        ctx.fillRect(sx * w, sy * h, 1.4, 1.4)
+
+    # 먼 산 (천천히 따라옴)
+    ctx.fillStyle = "#0a0b1d"
+    ctx.beginPath()
+    ctx.moveTo(0, h)
+    for rx, ry in ridge:
+        px = (rx - cam * 0.35) * s
+        if -60 < px < w + 60:
+            ctx.lineTo(px, Y(ry))
+    ctx.lineTo(w, h)
+    ctx.closePath()
+    ctx.fill()
 
     # 등불 빛
+    R = light_radius()
+    fade = max(0, 1 - max(0, ending - 3) / 2) if ending else 1
     ctx.globalCompositeOperation = "lighter"
-    glow(X(lx), ly * s, LIGHT * 1.2 * s, "255,196,110", 0.28)
-    glow(X(lx), ly * s, LIGHT * 0.5 * s, "255,226,160", 0.25)
+    glow(X(lx), Y(ly), R * 1.25 * s, "255,190,105", 0.3 * fade)
+    glow(X(lx), Y(ly), R * 0.5 * s, "255,226,160", 0.25 * fade)
     ctx.globalCompositeOperation = "source-over"
 
-    # 먼 곳의 집 (희망처럼 항상 희미하게 보임)
-    hx = X(HOME_X + 6)
-    if -60 < hx < w + 60:
-        ctx.fillStyle = "#07070d"
-        ctx.fillRect(hx - 6 * s, (FLOOR - 9) * s, 12 * s, 9 * s)
+    # 꺼진 등대 (끝에서 불이 켜짐)
+    tx = X(TOWER_X)
+    on = ending > 2.5
+    if -300 < tx < w + 300:
+        ctx.fillStyle = "#1c1b30" if on else "#0b0c1a"
         ctx.beginPath()
-        ctx.moveTo(hx - 8 * s, (FLOOR - 9) * s)
-        ctx.lineTo(hx, (FLOOR - 15) * s)
-        ctx.lineTo(hx + 8 * s, (FLOOR - 9) * s)
+        ctx.moveTo(tx - 4 * s, Y(FLOOR))
+        ctx.lineTo(tx - 2.4 * s, Y(44))
+        ctx.lineTo(tx + 2.4 * s, Y(44))
+        ctx.lineTo(tx + 4 * s, Y(FLOOR))
+        ctx.closePath()
         ctx.fill()
-        glow(hx, (FLOOR - 5) * s, 14 * s, "255,190,100", 0.45)
-        ctx.fillStyle = "#ffc76e"
-        ctx.fillRect(hx - 1.5 * s, (FLOOR - 6.5) * s, 3 * s, 3 * s)
+        ctx.strokeStyle = "rgba(150,150,190,0.35)"
+        ctx.stroke()
+        ctx.fillRect(tx - 3.2 * s, Y(41), 6.4 * s, 3 * s)
+        ctx.fillStyle = "#b8473d" if on else "#2a1418"
+        ctx.fillRect(tx - 3.3 * s, Y(56), 6.6 * s, 2 * s)
+    if on:                                   # 회전하는 등대 불빛
+        power = min(1, (ending - 2.5) / 1.5)
+        ang = (ending - 2.5) * 0.9
+        ctx.globalCompositeOperation = "lighter"
+        for side in (0, math.pi):
+            a = ang + side
+            ctx.fillStyle = f"rgba(255,225,150,{0.3 * power})"
+            ctx.beginPath()
+            ctx.moveTo(tx, Y(42.5))
+            ctx.lineTo(tx + math.cos(a - 0.12) * w * 1.5, Y(42.5) + math.sin(a - 0.12) * w * 0.35)
+            ctx.lineTo(tx + math.cos(a + 0.12) * w * 1.5, Y(42.5) + math.sin(a + 0.12) * w * 0.35)
+            ctx.closePath()
+            ctx.fill()
+        glow(tx, Y(42.5), 40 * s * power + 1, "255,225,150", 0.75)
+        ctx.globalCompositeOperation = "source-over"
 
     # 땅: 4칸씩 잘라서 보이는 만큼만 그림
-    left = int(cam // 4) * 4
-    x = left
+    x = int(cam // 4) * 4
     while x < cam + view_width() + 4:
         seg = segment_at(x + 2)
-        v = visible(x + 2, FLOOR)
+        v = 1 if on else visible(x + 2, FLOOR)
         if seg["kind"] == "rock" and v > 0.02:
-            ctx.fillStyle = f"rgba(58,54,72,{v})"
-            ctx.fillRect(X(x), FLOOR * s, 4 * s + 1, 30 * s)
-            ctx.fillStyle = f"rgba(170,160,190,{v})"
-            ctx.fillRect(X(x), FLOOR * s, 4 * s + 1, 0.6 * s)
+            ctx.fillStyle = f"rgba(52,48,66,{v})"
+            ctx.fillRect(X(x), Y(FLOOR), 4 * s + 1, 30 * s)
+            ctx.fillStyle = f"rgba(176,166,196,{v})"
+            ctx.fillRect(X(x), Y(FLOOR), 4 * s + 1, 0.6 * s)
         elif seg["kind"] == "ghost":
-            if lit(x + 2, FLOOR):         # 빛이 닿아 단단해진 땅
+            if lit(x + 2, FLOOR):            # 빛이 닿아 단단해진 땅
                 ctx.fillStyle = "rgba(190,240,255,0.9)"
-                ctx.fillRect(X(x), FLOOR * s, 4 * s + 1, 1.2 * s)
-                glow(X(x + 2), FLOOR * s, 4 * s, "150,220,255", 0.25)
-            else:                         # 아직 희미한 땅 (점선으로 항상 살짝 보임)
+                ctx.fillRect(X(x), Y(FLOOR), 4 * s + 1, 1.2 * s)
+                glow(X(x + 2), Y(FLOOR), 4 * s, "150,220,255", 0.25)
+            else:                            # 아직 희미한 땅 (점선)
                 ctx.fillStyle = f"rgba(150,210,255,{max(0.3, 0.7 * v)})"
-                ctx.fillRect(X(x) + 0.8 * s, FLOOR * s, 2.4 * s, 0.5 * s)
+                ctx.fillRect(X(x) + 0.8 * s, Y(FLOOR), 2.4 * s, 0.5 * s)
         x = x + 4
 
     # 떠 있는 돌과 그림자 다리
@@ -344,57 +623,94 @@ def draw():
         if seg["kind"] != "gap":
             continue
         st = seg["stone"]
-        if X(st["b"]) < -200 or X(st["a"]) > w + 200:
+        a, b = stone_now(st)
+        if X(b) < -300 or X(a) > w + 300:
             continue
-        sh = shadow_of(st)
+        sh = shadow_of(st) if not ending else None
         if sh:
-            # 빛줄기: 등불에서 돌 끝을 지나 땅까지
-            ctx.strokeStyle = "rgba(255,210,140,0.12)"
+            ctx.strokeStyle = "rgba(255,210,140,0.13)"   # 등불에서 돌 끝을 지나는 빛줄기
             ctx.beginPath()
-            ctx.moveTo(X(lx), ly * s)
-            ctx.lineTo(X(sh[0]), FLOOR * s)
-            ctx.moveTo(X(lx), ly * s)
-            ctx.lineTo(X(sh[1]), FLOOR * s)
+            ctx.moveTo(X(lx), Y(ly))
+            ctx.lineTo(X(sh[0]), Y(FLOOR))
+            ctx.moveTo(X(lx), Y(ly))
+            ctx.lineTo(X(sh[1]), Y(FLOOR))
             ctx.stroke()
-            # 그림자 다리
-            ctx.fillStyle = "rgba(10,6,20,0.95)"
-            ctx.fillRect(X(sh[0]), FLOOR * s, (sh[1] - sh[0]) * s, 1.6 * s)
+            ctx.fillStyle = "rgba(10,6,20,0.95)"          # 그림자 다리
+            ctx.fillRect(X(sh[0]), Y(FLOOR), (sh[1] - sh[0]) * s, 1.6 * s)
             ctx.fillStyle = "rgba(170,130,255,0.18)"
-            ctx.fillRect(X(sh[0]), FLOOR * s - 1.5 * s, (sh[1] - sh[0]) * s, 1.5 * s)
+            ctx.fillRect(X(sh[0]), Y(FLOOR) - 1.5 * s, (sh[1] - sh[0]) * s, 1.5 * s)
             ctx.fillStyle = "rgba(180,140,255,0.9)"
-            ctx.fillRect(X(sh[0]), FLOOR * s - 1.5, (sh[1] - sh[0]) * s, 2)
-        v = max(0.3, visible((st["a"] + st["b"]) / 2, st["y"]))
+            ctx.fillRect(X(sh[0]), Y(FLOOR) - 1.5, (sh[1] - sh[0]) * s, 2)
+        v = max(0.3, visible((a + b) / 2, st["y"]))
         ctx.fillStyle = f"rgba(120,112,140,{v})"
-        ctx.fillRect(X(st["a"]), st["y"] * s, (st["b"] - st["a"]) * s, 2.2 * s)
+        ctx.fillRect(X(a), Y(st["y"]), (b - a) * s, 2.2 * s)
         ctx.fillStyle = f"rgba(220,210,240,{v})"
-        ctx.fillRect(X(st["a"]), st["y"] * s, (st["b"] - st["a"]) * s, 0.4 * s)
+        ctx.fillRect(X(a), Y(st["y"]), (b - a) * s, 0.4 * s)
+
+    # 기억
+    for m in memories:
+        mx, my = X(m["x"]), Y(m["y"])
+        if mx < -50 or mx > w + 50:
+            continue
+        if m["got"]:
+            glow(mx, my, 6 * s, "255,210,140", 0.25)
+            draw_icon(m["icon"], mx, my, 2.6 * s, 0.75)
+        else:
+            v = visible(m["x"], m["y"])
+            if v > 0.03:
+                ctx.strokeStyle = f"rgba(255,220,160,{0.5 * v})"
+                ctx.beginPath()
+                ctx.arc(mx, my, 3.4 * s, 0, math.pi * 2)
+                ctx.stroke()
+                draw_icon(m["icon"], mx, my, 2.6 * s, 0.35 * v)
+            if m["prog"] > 0:                # 기억이 떠오르는 중
+                ctx.strokeStyle = "rgba(255,226,170,0.95)"
+                ctx.lineWidth = 2
+                ctx.beginPath()
+                ctx.arc(mx, my, 3.4 * s, -math.pi / 2, -math.pi / 2 + math.pi * 2 * m["prog"] / 0.7)
+                ctx.stroke()
+                ctx.lineWidth = 1
+
+    # 반딧불
+    ctx.globalCompositeOperation = "lighter"
+    for f in fireflies:
+        if f["got"]:
+            continue
+        fx = X(f["x"] + math.sin(clock * 0.9 + f["phase"]) * 0.8)
+        if fx < -20 or fx > w + 20:
+            continue
+        fy = Y(f["y"] + math.sin(clock * 1.7 + f["phase"]) * 0.8)
+        blink = 0.45 + 0.4 * math.sin(clock * 3 + f["phase"])
+        glow(fx, fy, 2.6 * s, "200,255,140", 0.5 * blink)
+        ctx.fillStyle = f"rgba(235,255,190,{0.5 + blink * 0.5})"
+        ctx.fillRect(fx - 1, fy - 1, 2, 2)
+    ctx.globalCompositeOperation = "source-over"
 
     # 메아리 고리
     for e in echoes:
-        r = e["t"] * ECHO_SPEED
         a = max(0, 0.5 * (1 - e["t"] / 2.2))
         if a > 0:
             ctx.strokeStyle = f"rgba(140,220,255,{a})"
             ctx.lineWidth = 1.5
             ctx.beginPath()
-            ctx.arc(X(e["x"]), e["y"] * s, r * s, 0, math.pi * 2)
+            ctx.arc(X(e["x"]), Y(e["y"]), e["t"] * ECHO_SPEED * s, 0, math.pi * 2)
             ctx.stroke()
             ctx.lineWidth = 1
 
-    # 아이
-    if child:
+    # 아이 (등대에 들어가면 안 보임)
+    if child and not ending > 1.2:
         cxp = X(child["x"])
-        cyp = child["y"] * s
+        cyp = Y(child["y"])
         glow(cxp, cyp - 3 * s, 7 * s, "255,240,220", 0.3)
         swing = math.sin(child["step"] * 9) * 1.2 if child["state"] == "walk" else 0
         ctx.strokeStyle = "#f3ece0"
         ctx.lineWidth = max(1.5, 0.5 * s)
         ctx.beginPath()
-        ctx.moveTo(cxp, cyp - 2.5 * s)            # 다리
+        ctx.moveTo(cxp, cyp - 2.5 * s)
         ctx.lineTo(cxp - swing * s, cyp)
         ctx.moveTo(cxp, cyp - 2.5 * s)
         ctx.lineTo(cxp + swing * s, cyp)
-        ctx.moveTo(cxp, cyp - 2.5 * s)            # 몸
+        ctx.moveTo(cxp, cyp - 2.5 * s)
         ctx.lineTo(cxp, cyp - 5.5 * s)
         ctx.stroke()
         ctx.lineWidth = 1
@@ -402,29 +718,45 @@ def draw():
         ctx.beginPath()
         ctx.arc(cxp, cyp - 6.8 * s, 1.3 * s, 0, math.pi * 2)
         ctx.fill()
-        ctx.fillStyle = "#d9534a"                 # 빨간 목도리
+        ctx.fillStyle = "#d9534a"            # 바람에 날리는 빨간 목도리
         ctx.fillRect(cxp - 1 * s, cyp - 5.6 * s, 2.6 * s, 0.7 * s)
+        flap = math.sin(child["step"] * 6) * 0.5
+        ctx.fillRect(cxp - 2.4 * s, cyp - (5.4 + flap) * s, 1.6 * s, 0.5 * s)
 
-    # 등불
-    lxp = X(lx)
-    lyp = ly * s
-    ctx.strokeStyle = "rgba(255,220,160,0.5)"
+    # 등불에 비치는 먼지
+    lxs, lys = X(lx), Y(ly)
+    for m in motes:
+        m[1] = m[1] + m[2] * dt
+        m[0] = m[0] + math.sin(clock * 0.5 + m[3] * 3) * 0.002 * dt * 60
+        if m[1] > 1:
+            m[1] = 0
+            m[0] = random.random()
+        px, py = (m[0] % 1) * w, m[1] * h
+        d = math.hypot(px - lxs, py - lys) / (R * s)
+        if d < 1:
+            ctx.fillStyle = f"rgba(255,235,190,{0.6 * (1 - d) * fade})"
+            ctx.fillRect(px, py, m[3], m[3])
+
+    # 등불 (살짝 일렁임)
+    flick = 0.9 + 0.1 * math.sin(clock * 13) * math.sin(clock * 7)
+    ctx.strokeStyle = f"rgba(255,220,160,{0.5 * fade})"
     ctx.beginPath()
-    ctx.moveTo(lxp, lyp - 3 * s)
-    ctx.lineTo(lxp, lyp - 5 * s)
+    ctx.moveTo(lxs, lys - 3 * s)
+    ctx.lineTo(lxs, lys - 5 * s)
     ctx.stroke()
-    ctx.fillStyle = "#3a2a18"
-    ctx.fillRect(lxp - 1.6 * s, lyp - 3 * s, 3.2 * s, 0.6 * s)
-    glow(lxp, lyp, 5 * s, "255,220,150", 0.9)
-    ctx.fillStyle = "#fff3d0"
+    ctx.fillStyle = f"rgba(58,42,24,{fade})"
+    ctx.fillRect(lxs - 1.6 * s, lys - 3 * s, 3.2 * s, 0.6 * s)
+    glow(lxs, lys, 5 * s * flick, "255,220,150", 0.9 * fade)
+    ctx.fillStyle = f"rgba(255,243,208,{fade})"
     ctx.beginPath()
-    ctx.arc(lxp, lyp, 1 * s, 0, math.pi * 2)
+    ctx.arc(lxs, lys, 1 * s, 0, math.pi * 2)
     ctx.fill()
-    ctx.restore()
 
 
 # ---------- 7. 터치 ----------
 def move_lantern(event):
+    if ending:
+        return
     rect = canvas.getBoundingClientRect()
     s = scale()
     lantern[0] = camera_x() + (event.clientX - rect.left) / s
@@ -435,6 +767,7 @@ def on_down(event):
     global dragging
     event.preventDefault()
     dragging = True
+    get_audio()
     move_lantern(event)
 
 
@@ -445,20 +778,29 @@ def on_move(event):
 
 def on_up(event):
     global dragging
-    dragging = False                      # 손을 떼도 등불은 그 자리에 머묾
+    dragging = False                         # 손을 떼도 등불은 그 자리에 머묾
 
 
 # ---------- 8. 매 순간 반복 ----------
 def loop(now):
-    global last_time
+    global last_time, clock
     if last_time is None:
         last_time = now
     dt = min(0.05, (now - last_time) / 1000)
     last_time = now
-    if playing:
+    if playing and not ending:
         update(dt)
-    draw()
+    else:
+        clock = clock + dt
+        if ending:
+            update_ending(dt)
+    draw(dt)
     window.requestAnimationFrame(loop)
+
+
+def update_stat():
+    got = len([m for m in memories if m.get("got")])
+    stat_text.textContent = f"기억 {got}/{len(memories)} · 넘어짐 {falls}"
 
 
 def say(text):
@@ -477,10 +819,18 @@ canvas.bind("pointermove", on_move)
 canvas.bind("pointerup", on_up)
 canvas.bind("pointercancel", on_up)
 echo_btn.bind("click", echo)
+sound_btn.bind("click", toggle_sound)
 card_btn.bind("click", start)
 window.bind("resize", resize)
 
 resize()
-child.update({"x": 0, "y": FLOOR, "vy": 0, "state": "wait", "timer": 0, "checkpoint": 0, "step": 0, "grace": 0.25})
+reset_child(0)
+child["timer"] = 0
+for m in memories:
+    m["got"] = False
+    m["prog"] = 0
+for f in fireflies:
+    f["got"] = False
+update_stat()
 window.requestAnimationFrame(loop)
 document.body.classList.add("ready")

@@ -8,59 +8,72 @@
 <style>
 /*
 VOICE: 말수 적은 동화, 조용하고 따뜻한 밤
-IDEA: 어둠 속을 걷는 아이와 그 앞을 비추는 등불 하나
-PICTURE: 화면을 가득 채운 어둠, 금빛 등불, 보랏빛 그림자 다리, 푸른 메아리
-COLOUR and TYPE: 먹색 밤, 등불의 금빛, 그림자의 보라 / 제목 Gowun Batang, 본문 Noto Sans KR
-LAYOUT: 위 제목과 넘어진 횟수, 가운데 세계, 아래 이야기 한 줄과 메아리 버튼
+IDEA: 꺼진 등대를 향해 걷는 아이와 그 앞을 비추는 작은 등불
+PICTURE: 화면을 가득 채운 어둠, 금빛 등불, 보랏빛 그림자 다리, 푸른 메아리, 연둣빛 반딧불
+COLOUR and TYPE: 먹색 밤과 등불의 금빛 / 제목과 이야기는 Gowun Batang, 조작은 Noto Sans KR
+LAYOUT: 위 제목과 기록, 가운데 세계(위쪽에 기억 문장), 아래 안내 한 줄과 메아리 버튼
 */
-:root{color-scheme:dark;--bg:#04030c;--ink:#ece6da;--dim:#8e8aa6;--gold:#ffd685;--echo:#8cdcff}
+:root{color-scheme:dark;--bg:#03020a;--ink:#ece6da;--dim:#8e8aa6;--gold:#ffd685;--echo:#8cdcff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .app{height:100dvh;display:flex;flex-direction:column}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 18px 8px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px 8px}
 h1{margin:0;font:700 26px/1.1 "Gowun Batang",serif}
-#falls{color:var(--dim);font-size:13px}
+.right{display:flex;align-items:center;gap:12px}
+#stat{color:var(--dim);font-size:13px;white-space:nowrap}
+#sound{height:34px;padding:0 12px;border-radius:17px;border:1px solid #3a3754;background:none;color:var(--dim);font:13px "Noto Sans KR",sans-serif}
 .stage{position:relative;flex:1}
 #sea{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#story{position:absolute;left:50%;top:16px;transform:translate(-50%,-6px);width:min(92%,560px);margin:0;text-align:center;
+  font:400 clamp(17px,2.4vw,22px)/1.55 "Gowun Batang",serif;color:#ffe9c4;text-shadow:0 0 18px #ffb45588;
+  opacity:0;transition:opacity 1.2s ease,transform 1.2s ease;pointer-events:none}
+#story.show{opacity:1;transform:translate(-50%,0)}
 .bar{display:flex;align-items:center;gap:14px;padding:10px 18px calc(12px + env(safe-area-inset-bottom))}
-#msg{flex:1;margin:0;min-height:3em;font:400 16px/1.5 "Gowun Batang",serif}
+#msg{flex:1;margin:0;min-height:3em;font:400 16px/1.5 "Gowun Batang",serif;color:#d9d3c6}
 #echo{flex:none;height:52px;padding:0 22px;border-radius:26px;border:1px solid var(--echo);background:#0c1a26;color:var(--echo);
   font:600 16px "Noto Sans KR",sans-serif;box-shadow:0 0 18px #8cdcff33}
 #echo:active{background:#123044}
-#card{position:absolute;inset:0;display:grid;place-items:center;background:#04030cdd;padding:24px;text-align:center}
+#card{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#03020a66,#03020ae6 45%,#03020ae6 70%,#03020a99);padding:24px;text-align:center;overflow:auto}
 #card[hidden]{display:none}
-.inner{max-width:380px}
-#cardTitle{font:700 30px/1.2 "Gowun Batang",serif;margin:0 0 14px}
-#cardText{color:#c9c4d8;margin:0 0 22px;white-space:pre-line}
+.inner{max-width:420px}
+#cardTitle{font:700 clamp(24px,4vw,32px)/1.25 "Gowun Batang",serif;margin:0 0 16px;text-wrap:balance}
+#cardText{color:#cfc9dc;margin:0 0 24px;white-space:pre-line;font:400 16px/1.7 "Gowun Batang",serif}
+.rules{margin:0 0 24px;padding:0;list-style:none;text-align:left;display:grid;gap:8px;font-size:14px;color:#b9b4c9}
+.rules b{color:var(--ink);font-weight:600}
 #cardBtn{height:52px;padding:0 34px;border-radius:26px;border:0;background:var(--gold);color:#1d1606;
   font:600 17px "Noto Sans KR",sans-serif;box-shadow:0 0 28px #ffd68566}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:14px}
 .ready #loading{display:none}
 .notready #cardBtn{visibility:hidden}
+.playing .rules{display:none}
+@media (prefers-reduced-motion:reduce){#story{transition:none}}
 </style>
 </head>
 <body class="notready">
 <div class="app">
-  <header><h1>등불</h1><span id="falls">넘어진 횟수 0</span></header>
+  <header><h1>등불</h1><div class="right"><span id="stat"></span><button id="sound">소리 켬</button></div></header>
   <div class="stage">
     <canvas id="sea" aria-label="어둠 속 세계. 손가락으로 등불을 옮깁니다"></canvas>
+    <p id="story" aria-live="polite"></p>
     <div id="loading">어둠을 준비하는 중…</div>
     <div id="card"><div class="inner">
-      <p id="cardTitle">아이는 멈추지 않는다</p>
-      <p id="cardText">어둠 속에서 아이가 집으로 걷는다.
-너는 아이의 등불이다. 손가락으로 옮길 수 있다.
-
-희미한 땅은 빛이 닿아야 단단해진다.
-떠 있는 돌의 그림자는 낭떠러지 위의 다리가 된다.
-등불을 돌에 가까이 낮출수록 그림자는 길어진다.
-앞이 보이지 않으면 메아리를 울려라.</p>
+      <p id="cardTitle">아이는 매일 밤 걷는다</p>
+      <p id="cardText">어디로 가는지는 아이만 안다.
+너는 아이 앞을 비추는 작은 등불이다.</p>
+      <ul class="rules" id="rules">
+        <li><b>손가락으로 등불을 옮긴다.</b> 손을 떼도 그 자리에 머문다.</li>
+        <li><b>푸른 점선 땅</b>은 빛이 닿아야 단단해진다.</li>
+        <li><b>떠 있는 돌의 그림자</b>는 다리가 된다. 등불을 돌에 가까이 낮출수록 길어진다.</li>
+        <li><b>어둠 속 기억</b>은 빛을 비춰야 떠오른다.</li>
+        <li><b>반딧불</b>을 모으면 등불이 커진다. <b>메아리</b>로 앞을 살필 수 있다.</li>
+      </ul>
       <button id="cardBtn">걷기 시작</button>
     </div></div>
   </div>
-  <div class="bar"><p id="msg" aria-live="polite"></p><button id="echo">메아리</button></div>
+  <div class="bar"><p id="msg" aria-live="polite">이어폰을 끼면 더 좋아요.</p><button id="echo">메아리</button></div>
 </div>
 <script src="brython/brython.min.js"></script>
 <script src="brython/brython_stdlib.js"></script>
@@ -69,10 +82,11 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </script>
 <script>
 {
-  const loading = document.getElementById("loading");
+  const body = document.body, loading = document.getElementById("loading");
   window.addEventListener("error", () => { loading.textContent = "불러오지 못했어요. 새로고침해 주세요."; });
-  new MutationObserver(() => { if (document.body.classList.contains("ready") && document.body.classList.contains("notready")) document.body.classList.remove("notready"); })
-    .observe(document.body, {attributes: true});
+  new MutationObserver(() => { if (body.classList.contains("ready") && body.classList.contains("notready")) body.classList.remove("notready"); })
+    .observe(body, {attributes: true});
+  document.getElementById("cardBtn").addEventListener("click", () => { if (!body.classList.contains("playing")) body.classList.add("playing"); });
   // Brython은 페이지가 열리면 파이썬 코드를 자동으로 한 번 실행함 (직접 부르면 두 번 실행됨)
 }
 </script>
