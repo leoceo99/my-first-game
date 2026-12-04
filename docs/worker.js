@@ -8,6 +8,7 @@
  */
 let pyodide = null;
 let runFn = null;
+let convertFn = null; // 파이썬 → C++ 변환기 (py/convert.py)
 
 // input()은 "다시 실행" 방식으로 처리해요: 답이 필요하면 실행을 멈추고 질문을 보내고,
 // 답을 받으면 지금까지의 답을 모두 넣어 처음부터 다시 실행해요 (이미 본 출력은 숨겨요).
@@ -62,6 +63,15 @@ async function init({ bases, runnerUrls }) {
     const source = await fetchRunner(runnerUrls);
     pyodide.runPython(source);
     runFn = pyodide.globals.get("run");
+    try {
+      // 변환기는 실행기와 이름이 섞이지 않게 따로 된 이름 공간에서 불러와요
+      const convertSource = await fetchRunner(runnerUrls.map((u) => u.replace("runner.", "convert.")));
+      const ns = pyodide.globals.get("dict")();
+      pyodide.runPython(convertSource, { globals: ns });
+      convertFn = ns.get("convert_json");
+    } catch {
+      convertFn = null; // 변환기를 못 받아도 실행은 할 수 있어요
+    }
     const python = pyodide.runPython("import sys; sys.version.split()[0]");
     postMessage({ type: "ready", python });
   } catch (err) {
@@ -103,8 +113,20 @@ async function run({ runId, code, answers, seed, files }) {
   postMessage({ type: "done", runId, result });
 }
 
+function convert({ id, code }) {
+  let result;
+  try {
+    if (!convertFn) throw new Error("변환기를 불러오지 못했어요");
+    result = JSON.parse(convertFn(code));
+  } catch (err) {
+    result = { ok: false, code: "", notes: [`변환 중에 문제가 생겼어요: ${err && err.message ? err.message : err}`] };
+  }
+  postMessage({ type: "converted", id, result });
+}
+
 self.onmessage = (event) => {
   const msg = event.data;
   if (msg.type === "init") init(msg);
   else if (msg.type === "run") run(msg);
+  else if (msg.type === "convert") convert(msg);
 };

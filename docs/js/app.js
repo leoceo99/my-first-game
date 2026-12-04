@@ -121,6 +121,7 @@ function openFile(file) {
   const e = cur();
   if (e.state === "off") e.start();
   else updateChip(e);
+  $("#btn-convert").hidden = file.lang !== "python";
   renderFileList();
 }
 
@@ -480,6 +481,38 @@ function stopCode() {
   append(el("div", "run-end stopped", "멈췄어요"));
 }
 
+// ---------- 파이썬 → C++ 바꾸기 ----------
+async function convertToCpp() {
+  const file = store.current();
+  if (file.lang !== "python") return;
+  const py = engines.python;
+  if (py.busy) {
+    toast("실행이 끝난 뒤에 바꿀 수 있어요");
+    return;
+  }
+  const button = $("#btn-convert");
+  button.disabled = true;
+  toast("C++로 바꾸는 중이에요…");
+  try {
+    const result = await py.convert(editor.value);
+    if (!result.ok) {
+      await dialog({ title: "C++로 바꾸지 못했어요", message: result.notes.join("\n") });
+      return;
+    }
+    openFile(store.create(`${file.name} (C++)`, result.code, "cpp"));
+    if (result.notes.length) {
+      await dialog({ title: "C++로 바꿨어요. 확인해 볼 것", message: `${result.notes.join("\n")}\n\n[실행]을 눌러 파이썬과 같은 결과가 나오는지 확인해 보세요.` });
+    } else {
+      toast("C++로 바꿨어요! [실행]을 눌러 같은 결과가 나오는지 보세요");
+    }
+  } catch (err) {
+    toast(`바꾸지 못했어요: ${err && err.message ? err.message : err}`);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("#btn-convert").addEventListener("click", convertToCpp);
 $("#btn-run").addEventListener("click", runCode);
 $("#btn-stop").addEventListener("click", stopCode);
 $("#tab-console").addEventListener("click", () => switchTab("console"));

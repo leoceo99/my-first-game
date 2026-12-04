@@ -421,3 +421,38 @@ test("C++: string과 vector 예제 (getline, 입력 끝), 변수 탭", { skip: !
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test("파이썬 → C++ 바꾸기: 버튼 하나로 새 C++ 파일이 생기고 같은 결과가 나와요", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  await page.waitForFunction(() => window.pybridge.engine.state === "ready", null, { timeout: 60000 });
+  await setCode(page, [
+    "def total(nums):",
+    "    s = 0",
+    "    for x in nums:",
+    "        s += x",
+    "    return s",
+    "",
+    "name = input(\"이름? \")",
+    "scores = [90, 85, 77]",
+    "scores.append(int(input(\"점수? \")))",
+    "print(f\"{name}님의 합계: {total(scores)}\")",
+    "print(\"평균\", total(scores) / len(scores), -7 // 2)",
+  ].join("\n"));
+  assert.equal(await page.locator("#btn-convert").isVisible(), true);
+  await page.click("#btn-convert");
+  await page.waitForFunction(() => window.pybridge.engine.lang === "cpp", null, { timeout: 30000 });
+  assert.equal(await page.locator("#lang-badge").innerText(), "C++");
+  assert.match(await page.evaluate(() => window.pybridge.editor.value), /int total\(const vector<int> &nums\)/);
+  assert.equal(await page.locator("#btn-convert").isVisible(), false);
+  await page.waitForFunction(() => window.pybridge.engine.state === "ready", null, { timeout: 10000 });
+  await page.click("#btn-run");
+  await answer(page, "민지");
+  await answer(page, "100");
+  await waitIdle(page);
+  const out = await consoleText(page);
+  assert.match(out, /민지님의 합계: 352/);
+  assert.match(out, /평균 88\.0 -4/);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/11-convert.png` });
+  assert.deepEqual(errors, []);
+  await context.close();
+});

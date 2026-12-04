@@ -1341,7 +1341,7 @@ class Parser {
         return { k: "construct", type, args, line: tok.line };
       }
     }
-    if (this.cpp && ["string", "vector", "pair"].includes(this.stdTypeName(tok)) && !this.is("::", this.peek())) {
+    if (this.cpp && ["string", "vector", "pair", "map", "unordered_map", "set", "unordered_set"].includes(this.stdTypeName(tok)) && !this.is("::", this.peek())) {
       // string("abc"), vector<int>(3, 0), vector<int>{1, 2}
       const type = this.objType();
       if (this.is("{")) return { k: "construct", type, list: this.initializer(), line: tok.line };

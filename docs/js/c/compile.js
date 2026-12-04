@@ -1275,6 +1275,22 @@ export class Compiler {
     return inst;
   }
 
+  /** 템플릿 매개변수 모양이 실제 타입과 맞나요? (맞으면 T도 정해 둬요) */
+  shapeFits(p, a, map) {
+    if (!p || !a) return true;
+    if (p.k === "tparam") {
+      if (!map.has(p.name)) map.set(p.name, a);
+      return true;
+    }
+    if (p.k === "ref") return this.shapeFits(p.to, a, map);
+    if (p.k === "vector" || p.k === "set") return a.k === p.k && this.shapeFits(p.of, a.of, map);
+    if (p.k === "map") return a.k === "map" && this.shapeFits(p.key, a.key, map) && this.shapeFits(p.val, a.val, map);
+    if (p.k === "pair") return Boolean(a.isPair) && this.shapeFits(p.a, a.fields[0].type, map) && this.shapeFits(p.b, a.fields[1].type, map);
+    if (p.k === "ptr") return (isPtr(a) || isArr(a)) && this.shapeFits(p.to, isPtr(a) ? a.to : a.of, map);
+    if (p.k === "tinst") return Boolean(a.tmplInst) && a.tmplInst.tmpl === p.tmpl;
+    return true;
+  }
+
   /** 템플릿 매개변수 모양(p)과 실제 타입(a)을 맞춰 보며 T를 정해요 */
   unify(p, a, map, line, who) {
     if (!p || !a) return;
@@ -1300,6 +1316,12 @@ export class Compiler {
       return;
     }
     if (p.k === "vector" && a.k === "vector") return this.unify(p.of, a.of, map, line, who);
+    if (p.k === "map" && a.k === "map") {
+      this.unify(p.key, a.key, map, line, who);
+      this.unify(p.val, a.val, map, line, who);
+      return;
+    }
+    if (p.k === a.k && ["set", "stack", "queue", "pq"].includes(p.k)) return this.unify(p.of, a.of, map, line, who);
     if (p.k === "pair" && a.isPair) {
       this.unify(p.a, a.fields[0].type, map, line, who);
       this.unify(p.b, a.fields[1].type, map, line, who);
@@ -1330,8 +1352,20 @@ export class Compiler {
   /** biggest(2.5, 1.5): 넣은 값의 타입으로 T를 정하고 그 함수를 불러요 */
   callTemplate(list, node, targs) {
     const { line } = node;
-    const tmpl = list.find((t) => t.type.params.length >= node.args.length) || list[0];
     const raws = node.args.map((a) => (a.k === "initlist" ? null : this.expr(a)));
+    // 같은 이름의 템플릿이 여럿이면, 넣은 값의 모양(vector, map …)에 맞는 것을 골라요
+    const fits = (t) => {
+      if (t.type.params.length < node.args.length) return false;
+      const m = new Map();
+      try {
+        return t.type.params.every((p, i) => !raws[i] || this.shapeFits(p.type, p.type.k === "ref" ? raws[i].t : this.value(raws[i], line).t, m)) &&
+          t.params.every((q) => m.has(q.name) || targs);
+      } catch (e) {
+        if (e instanceof CError) return false;
+        throw e;
+      }
+    };
+    const tmpl = list.find(fits) || list.find((t) => t.type.params.length >= node.args.length) || list[0];
     const map = new Map();
     if (targs) {
       if (targs.length > tmpl.params.length) throw compileError(line, `${tmpl.name}에는 타입을 ${tmpl.params.length}개까지 넣어요`);
@@ -3821,8 +3855,15 @@ export class Compiler {
       }
       if (!info) {
         const user = this.funcs.get(name);
-        if (user && !node.callee.targs) return this.callUser(user, node);
         const tl = this.cpp ? this.templates.get(name) : null;
+        if (user && !node.callee.targs) {
+          // 보통 함수가 맞지 않으면 같은 이름의 함수 템플릿을 써 봐요 (py_str(int) 와 py_str(vector<T>))
+          if (tl && tl[0].kind === "func" && user.overloads.length) {
+            const pre = node.args.map((a) => (a.k === "initlist" ? { t: { k: "initlist" }, initlist: true } : this.expr(a)));
+            if (!this.tryPick(user.overloads, pre, node.line, name)) return this.callTemplate(tl, node, null);
+          }
+          return this.callUser(user, node);
+        }
         if (tl && tl[0].kind === "func") return this.callTemplate(tl, node, node.callee.targs);
         const b = BUILTINS[name];
         if (b) return this.callBuiltin(name, b, node);

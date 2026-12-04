@@ -56,6 +56,12 @@ C 실행기 위에 C++을 6단계로 쌓았어요. **새 C++ 코드** 버튼이�
 
 만든 순서와 자세한 내용은 [`design/cpp-plan.md`](design/cpp-plan.md)에 있어요.
 
+### 파이썬 → C++ 바꾸기
+
+파이썬 코드를 연 채로 위쪽의 **C++로** 버튼을 누르면 C++ 코드로 바꿔서 새 파일로 열어요.
+`//`와 `%`(음수), 실수 출력, `round` 같은 다른 점은 작은 도우미 함수로 맞춰서 **실행 결과가 파이썬과 같아요**.
+무엇을 바꿀 수 있는지는 [`design/convert.md`](design/convert.md)에 있어요.
+
 ### 이 앱만의 특징
 
 - **기호 키 바**: 아이패드 화면 키보드에서 찾기 힘든 `( ) [ ] : " = #` 같은 기호와
@@ -102,7 +108,7 @@ C 실행기 위에 C++을 6단계로 쌓았어요. **새 C++ 코드** 버튼이�
 ### 테스트
 
 ```bash
-python3 -m unittest discover -s tests       # 파이썬 실행기 (runner.py)
+python3 -m unittest discover -s tests       # 파이썬 실행기 (runner.py), 파이썬 → C++ 변환기 (결과 비교)
 node --test tests/highlight.test.mjs        # 문법 색칠, 오류 설명
 node --test tests/c.test.mjs                # C 실행기 (표준 전수 검토 포함)
 node --test tests/cpp.test.mjs              # C++ 모드 (앞으로 만들 단계는 todo)

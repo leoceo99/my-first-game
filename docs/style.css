@@ -202,6 +202,9 @@ svg { width: 20px; height: 20px; flex: none; }
 .btn-run { background: var(--run); color: var(--run-ink); padding: 0 22px; font-size: 16px; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12); }
 .btn-run:active { transform: translateY(1px); }
 .btn-stop { background: var(--surface-2); border-color: var(--line); color: var(--danger); }
+.btn-convert { background: var(--surface-2); border-color: var(--line); color: var(--ink); }
+.btn-convert svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#modal-message { white-space: pre-line; }
 .btn-primary { background: var(--accent); color: var(--surface); }
 .btn-ghost { background: var(--surface); border-color: var(--line); }
 .btn-danger { color: var(--danger); }

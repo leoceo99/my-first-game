@@ -31,6 +31,25 @@ export class Engine {
     this.current = null;
     this.pendingCode = null;
     this.runCounter = 0;
+    this.readyWaiters = [];
+    this.converts = new Map();
+  }
+
+  /** 엔진이 준비될 때까지 기다려요 (꺼져 있으면 켜요) */
+  whenReady() {
+    if (this.state === "ready") return Promise.resolve();
+    if (this.state === "off" || this.state === "failed") this.start();
+    return new Promise((resolve, reject) => this.readyWaiters.push({ resolve, reject }));
+  }
+
+  /** 파이썬 코드를 C++ 코드로 바꿔요 → {ok, code, notes} */
+  async convert(code) {
+    await this.whenReady();
+    const id = ++this.runCounter;
+    return new Promise((resolve) => {
+      this.converts.set(id, resolve);
+      this.worker.postMessage({ type: "convert", id, code });
+    });
   }
 
   get busy() {
@@ -39,6 +58,11 @@ export class Engine {
 
   setState(state) {
     this.state = state;
+    if (state === "ready" || state === "failed") {
+      const waiters = this.readyWaiters;
+      this.readyWaiters = [];
+      for (const w of waiters) (state === "ready" ? w.resolve() : w.reject(new Error("엔진을 시작하지 못했어요")));
+    }
     this.handlers.onState?.(state);
   }
 
@@ -94,6 +118,12 @@ export class Engine {
         this.setState("waiting");
         this.handlers.onInput?.(msg.prompt);
         break;
+      case "converted": {
+        const resolve = this.converts.get(msg.id);
+        this.converts.delete(msg.id);
+        resolve?.(msg.result);
+        break;
+      }
       case "done": {
         if (!this.current || msg.runId !== this.current.runId) return;
         if (msg.result.status === "waiting") return; // replay 방식: 답을 기다리는 중
