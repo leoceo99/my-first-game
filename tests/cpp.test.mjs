@@ -515,3 +515,63 @@ for (const [name, code, want, exitCode] of LIFE) {
     assert.equal(r.exitCode, exitCode);
   });
 }
+
+// ---------- 변환기가 쓰는 C++ 모양 (design/roadmap.md F3) ----------
+test("C++의 true/false는 bool이라서 f(bool)을 골라요", () => {
+  ok(`#include <iostream>
+#include <string>
+using namespace std;
+string f(int x) { return "int"; }
+string f(bool b) { return "bool"; }
+int main() { cout << f(true) << f(1) << f([&]() { return false; }()) << endl; }`, "boolintbool\n");
+});
+
+test("vector, set에 범위를 통째로 넣기 (insert(위치, 처음, 끝))", () => {
+  ok(`#include <iostream>
+#include <vector>
+#include <set>
+#include <string>
+using namespace std;
+int main() {
+  vector<int> a = {1, 2}, b = {3, 4};
+  a.insert(a.end(), b.begin(), b.end());
+  a.insert(a.begin() + 1, b.begin(), b.begin() + 1);
+  for (int x : a) cout << x;
+  set<string> s = {"b"}; vector<string> w = {"c", "a"};
+  s.insert(w.begin(), w.end());
+  for (auto &x : s) cout << x;
+  cout << endl;
+}`, "13234abc\n");
+});
+
+test("string의 find_first_of, find_first_not_of, find_last_of, find_last_not_of", () => {
+  ok(`#include <iostream>
+#include <string>
+using namespace std;
+int main() {
+  string s = "  12.5kg ";
+  cout << s.find_first_not_of(" ") << s.find_first_of(".") << s.find_last_of("0123456789") << s.find_last_not_of(" ") << endl;
+  cout << (s.find_first_of("xyz") == string::npos) << endl;
+}`, "2457\n1\n");
+});
+
+test("함수 템플릿을 미리 알려 두고 아래에서 만들기, 람다마다 따로 만드는 템플릿", () => {
+  ok(`#include <iostream>
+#include <vector>
+#include <string>
+using namespace std;
+template <typename T> string show(const vector<T> &v);
+template <typename T> string show(const T &x) { return to_string(x); }
+template <typename T> string show(const vector<T> &v) { string o = "["; for (const T &x : v) o += show(x) + ";"; return o + "]"; }
+template <typename R, typename T, typename F> vector<R> mapv(const vector<T> &v, F f) { vector<R> out; for (const T &x : v) out.push_back(f(x)); return out; }
+int main() {
+  vector<vector<int>> m = {{1, 2}, {3}};
+  cout << show(m) << endl;
+  vector<int> a = mapv<int>(vector<int>{1, 2}, [&](int x) { return x * 10; });
+  vector<string> b = mapv<string>(vector<int>{1, 2}, [&](int x) { return to_string(x) + "!"; });
+  cout << a[1] << b[1] << endl;
+}`, "[[1;2;];[3;];]\n202!\n");
+  const r = run("template <typename T> T f(T x);\nint main() { return f(1); }");
+  assert.equal(r.status, "error");
+  assert.match(r.error.title, /몸통/);
+});

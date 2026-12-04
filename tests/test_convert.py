@@ -656,6 +656,161 @@ PROGRAMS += [
     """, []),
 ]
 
+# R3 2차
+PROGRAMS += [
+    ('a, b = map(int, input().split())', """
+        a, b = map(int, input().split())
+        print(a + b)
+        nums = list(map(int, input().split()))
+        print(sum(nums), max(nums))
+    """, ['3 4', '1 2 3']),
+    ('% 형식 (옛날 방식)', """
+        name = "민지"
+        print("%s는 %d살, 키 %.1f" % (name, 15, 160.55))
+        print("점수: %5d|" % 42)
+    """, []),
+    ('리스트를 가진 객체', """
+        class Classroom:
+            def __init__(self, name):
+                self.name = name
+                self.students = []
+            def add(self, s):
+                self.students.append(s)
+            def count(self):
+                return len(self.students)
+        c = Classroom("1반")
+        c.add("민지")
+        c.add("철수")
+        print(c.name, c.count(), c.students)
+    """, []),
+    ('글자 세기 (dict.get, sorted(딕셔너리))', """
+        s = input("문장: ")
+        counts = {}
+        for ch in s:
+            if ch != " ":
+                counts[ch] = counts.get(ch, 0) + 1
+        for ch in sorted(counts):
+            print(ch, counts[ch])
+    """, ['hello world']),
+    ('while로 리스트 만들기, 생성기 식', """
+        nums = []
+        n = 1
+        while n <= 100:
+            nums.append(n)
+            n *= 2
+        print(nums, len(nums))
+        evens = [x for x in nums if x % 4 == 0]
+        print(evens)
+        print(sum(x * x for x in range(5)))
+    """, []),
+    ('글자의 min/max, key=len', """
+        words = ["pear", "apple", "fig"]
+        print(min(words), max(words), min(words, key=len), sorted(words, key=lambda w: w[-1]))
+        print("apple" < "banana", "a" * 3, "-".join(sorted(words)))
+    """, []),
+    ('행렬 합, join(str(x) for …)', """
+        m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+        total = 0
+        for row in m:
+            for x in row:
+                total += x
+        print(total)
+        print([sum(row) for row in m])
+        print([m[i][i] for i in range(3)])
+        for row in m:
+            print(" ".join(str(x) for x in row))
+    """, []),
+    ('재귀와 이진 탐색', """
+        def flatten_sum(nums, i=0):
+            if i == len(nums):
+                return 0
+            return nums[i] + flatten_sum(nums, i + 1)
+        def binary_search(a, t):
+            lo, hi = 0, len(a) - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                if a[mid] == t:
+                    return mid
+                elif a[mid] < t:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return -1
+        print(flatten_sum([1, 2, 3, 4]))
+        print(binary_search([1, 3, 5, 7, 9], 7), binary_search([1, 3], 4))
+    """, []),
+    ('글자 슬라이스와 index, isupper, title, swapcase', """
+        s = "Hello, World"
+        print(s[:5], s[7:], s[-5:], s[::2], len(s))
+        print(s.lower().count("o"), s.index("W"), s.split(","))
+        print(s.isupper(), s.title(), s.swapcase())
+        words = s.split()
+        print(words[-1][::-1])
+    """, []),
+    ('튜플 리스트 정렬, max/min(key=)', """
+        data = [(3, "c"), (1, "a"), (2, "b")]
+        data.sort()
+        print(data)
+        print(max(data), min(data, key=lambda p: p[1]))
+        best = sorted(data, key=lambda p: -p[0])[0]
+        print(best[1])
+    """, []),
+    ('sort(reverse), copy, extend, del', """
+        a = [5, 3, 8, 1]
+        a.sort(reverse=True)
+        print(a)
+        b = a.copy()
+        b.append(10)
+        print(a, b, a.count(3), b.index(10))
+        a.extend([7, 7])
+        print(a, len(a))
+        del a[0]
+        print(a)
+        print(a[1:-1])
+    """, []),
+    ('and/or/not 조건', """
+        age = int(input("나이: "))
+        member = input("회원(y/n): ") == "y"
+        if age < 13 or age >= 65:
+            price = 5000
+        elif member and age < 20:
+            price = 7000
+        else:
+            price = 10000
+        print("가격:", price)
+        print(not member, age >= 18 and member)
+    """, ['15', 'y']),
+    ('% 형식 모두', """
+        name = "민지"
+        print("%s는 %d살, 키 %.1f" % (name, 15, 160.55))
+        print("점수: %5d|%-5d|%05d|%+d|%x|%5s|%-5s|%.2s|%%|%f|%e|%5.1f%%" % (42, 42, 42, 42, 255, "ab", "ab", "xyz", 3.5, 12345.678, 99.44))
+        print("%d개" % 3, "%s" % 2.5, "%d" % 7.9)
+    """, []),
+    ('enumerate(딕셔너리.items()), for i, (x, y), del', """
+        menu = {"김밥": 3000, "라면": 4000}
+        for i, (food, price) in enumerate(menu.items(), 1):
+            print(f"{i}. {food}: {price}원")
+        for i, k in enumerate(menu):
+            print(i, k)
+        pts = [(1, 2), (3, 4)]
+        for i, (x, y) in enumerate(pts):
+            if i == 0:
+                continue
+            print(i, x + y)
+        for i, ch in enumerate("ab"):
+            print(i, ch)
+        a = [5, 3, 8, 1, 9, 2]
+        del a[0]
+        del a[-1]
+        print(a)
+        del a[1:3]
+        print(a)
+        d = {"x": 1, "y": 2}
+        del d["x"]
+        print(d)
+    """, []),
+]
+
 class ConvertTest(unittest.TestCase):
     def test_programs_give_the_same_output(self):
         for name, code, inputs in PROGRAMS:

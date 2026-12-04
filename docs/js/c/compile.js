@@ -213,6 +213,9 @@ function rv(E) {
   return E;
 }
 
+const lambdaIds = new WeakMap(); // 람다 자리 → 번호 (템플릿을 람다마다 따로 만들 때)
+let lambdaCount = 0;
+
 export class Compiler {
   constructor(rt, includes, { dialect = "c" } = {}) {
     this.rt = rt;
@@ -1373,8 +1376,15 @@ export class Compiler {
 
   /** 함수 템플릿 biggest<double> 을 실제 함수로 만들어요 (같은 타입이면 한 번만) */
   instantiateFunc(tmpl, args, line) {
+    // 람다는 모두 이름이 "람다"라서, 만든 자리마다 다른 열쇠를 붙여요 (다른 람다면 따로 만들어요)
+    const keyOf = (t) => {
+      if (!t || t.k !== "lambda") return typeName(t);
+      if (!lambdaIds.has(t.node)) lambdaIds.set(t.node, ++lambdaCount);
+      return `람다#${lambdaIds.get(t.node)}`;
+    };
+    const instKey = args.map(keyOf).join(", ");
     const key = args.map(typeName).join(", ");
-    if (tmpl.insts.has(key)) return tmpl.insts.get(key);
+    if (tmpl.insts.has(instKey)) return tmpl.insts.get(instKey);
     const tsubst = new Map(tmpl.params.map((q, i) => [q.name, args[i]]));
     return this.inContext({ tsubst, ns: tmpl.ns }, () => {
       const type = this.resolveType(tmpl.type, { line });
@@ -1384,7 +1394,7 @@ export class Compiler {
       };
       fi.ref = new FnRef(fi);
       fi.overloads = [fi];
-      tmpl.insts.set(key, fi);
+      tmpl.insts.set(instKey, fi);
       this.compileFunction(fi);
       return fi;
     });
@@ -1406,7 +1416,18 @@ export class Compiler {
         throw e;
       }
     };
-    const tmpl = list.find(fits) || list.find((t) => t.type.params.length >= node.args.length) || list[0];
+    // 여럿이 맞으면 더 구체적인 것(vector<T>가 T보다)을 골라요 (C++의 부분 순서와 비슷하게)
+    const shape = (t) => {
+      if (!t || typeof t !== "object") return 0;
+      if (t.k === "tparam") return 0;
+      let n = 1;
+      for (const v of [t.to, t.of, t.key, t.val, ...(t.args || []), ...(t.targs || [])]) n += shape(v);
+      return n;
+    };
+    const specific = (t) => t.type.params.slice(0, node.args.length).reduce((n, p) => n + shape(p.type.k === "ref" ? p.type.to : p.type), 0);
+    const exact = (t) => (t.type.params.length === node.args.length ? 1 : 0);
+    const fitting = list.filter(fits).sort((a, b) => exact(b) - exact(a) || specific(b) - specific(a));
+    const tmpl = fitting[0] || list.find((t) => t.type.params.length >= node.args.length) || list[0];
     const map = new Map();
     if (targs) {
       if (targs.length > tmpl.params.length) throw compileError(line, `${tmpl.name}에는 타입을 ${tmpl.params.length}개까지 넣어요`);
