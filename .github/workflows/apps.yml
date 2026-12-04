@@ -64,3 +64,20 @@ jobs:
           xcodebuild build -scheme PyBridge -destination "generic/platform=iOS Simulator" \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO | tail -40
           test "${PIPESTATUS[0]}" -eq 0
+      - name: 아이패드 시뮬레이터에서 켜 보고 화면 찍기
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name "*.app" | head -1)
+          echo "앱: $APP"; ls "$APP" | head -30
+          test -f "$APP"/*/Web/index.html -o -f "$APP/Web/index.html" || find "$APP" -name index.html
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if 'iPad' in x['name']))")
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl launch "$DEV" com.pybridge.app
+          sleep 60
+          mkdir -p shots
+          xcrun simctl io "$DEV" screenshot shots/ipad.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PyBridge-ipad-screenshot
+          path: apps/ios/PyBridge.swiftpm/shots/ipad.png
