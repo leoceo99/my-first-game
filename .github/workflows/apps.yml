@@ -61,7 +61,7 @@ jobs:
         working-directory: apps/ios/Bulssi.swiftpm
         run: |
           xcodebuild -list
-          xcodebuild build -scheme "불씨" -destination "generic/platform=iOS Simulator" \
+          xcodebuild build -scheme Bulssi -destination "generic/platform=iOS Simulator" \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO | tail -40
           test "${PIPESTATUS[0]}" -eq 0
       - name: 아이패드 시뮬레이터에서 켜 보고 화면 찍기
@@ -74,13 +74,13 @@ jobs:
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" "$APP"
           xcrun simctl launch "$DEV" com.bulssi.app
-          # 앱 안의 파이썬 엔진이 켜졌다는 기록(BULSSI engine python ready …)이 나올 때까지 기다려요
+          # 앱 안의 파이썬 엔진이 켜지면 앱이 임시 폴더에 engine-status.txt 를 적어요. 그걸 기다려요
+          DATA=$(xcrun simctl get_app_container "$DEV" com.bulssi.app data)
           ok=""
           for i in $(seq 1 36); do
             sleep 5
-            line=$(xcrun simctl spawn "$DEV" log show --last 5m --style compact \
-              --predicate 'eventMessage CONTAINS "BULSSI engine"' 2>/dev/null | grep "BULSSI engine" | tail -1 || true)
-            if [ -n "$line" ]; then echo "$line"; ok="$line"; break; fi
+            ok=$(cat "$DATA/tmp/engine-status.txt" 2>/dev/null || true)
+            if [ -n "$ok" ]; then echo "앱 기록: $ok"; break; fi
           done
           sleep 3
           mkdir -p shots

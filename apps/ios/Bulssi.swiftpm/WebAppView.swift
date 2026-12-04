@@ -53,8 +53,11 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUI
             share(name: name, text: body["text"] as? String ?? "")
         case "engine":
             // 엔진 상태를 기기 기록(콘솔)에 남겨요. 자동 시험(CI)에서 이 줄을 찾아요
-            NSLog("BULSSI engine %@ %@ %@", body["lang"] as? String ?? "", body["state"] as? String ?? "",
-                  body["label"] as? String ?? "")
+            let line = "engine \(body["lang"] as? String ?? "") \(body["state"] as? String ?? "") \(body["label"] as? String ?? "")"
+            NSLog("BULSSI %@", line)
+            // 자동 시험(CI)이 읽을 수 있게 앱의 임시 폴더에도 적어 둬요
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("engine-status.txt")
+            try? (line + "\n").write(to: file, atomically: true, encoding: .utf8)
         case "haptic":
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         default:
