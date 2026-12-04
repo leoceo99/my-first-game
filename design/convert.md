@@ -30,10 +30,49 @@
 | `a, b = b, a` | `swap(a, b)` |
 | `try`/`except ValueError` | `try`/`catch (const invalid_argument &e)` |
 | `import math`(`sqrt`, `floor`, `pi` …), `random.randint` | `<cmath>`, `rand()` |
+| `raise ValueError("…")` | `throw invalid_argument("…")` |
+| `f(a, b=2)` (이름 붙여 넘기기) | 순서대로 늘어놓기 `f(a, 2)` |
+
+## 클래스
+
+| 파이썬 | C++ |
+|---|---|
+| `class Dog:` | `class Dog { public: … };` |
+| `__init__` 의 `self.name = name` | 생성자와 초기화 목록 `Dog(const string &name) : name(name) {}` |
+| `self.x` (메서드 안) | `x` (매개변수와 이름이 겹치면 `this->x`) |
+| 클래스 변수 `count = 0`, `Dog.count` | `static int count;` + `int Dog::count = 0;`, `Dog::count` |
+| 속성을 바꾸지 않는 메서드 | `const` 메서드 (const 객체로도 부를 수 있어요) |
+| `__str__` / `__repr__`, `print(d)`, `str(d)`, `f"{d}"` | `string str() const`, `d.str()` |
+| `__eq__` `__lt__` `__add__` `__sub__` `__mul__` …, `__len__` | `operator==` `operator<` `operator+` …, `size()` (`!=`는 `__eq__`의 반대, `>`는 뒤집은 `<`) |
+| `class Dog(Animal):`, `super().__init__(name)` | `class Dog : public Animal`, `: Animal(name)` |
+| 자식이 다시 만드는 메서드 | `virtual` / `override` |
+| `raise NotImplementedError` 만 있는 메서드 | 순수 가상 함수 `= 0` |
+| `super().speak()` | `Animal::speak()` |
+| `@staticmethod`, `Circle.unit()` | `static` 메서드, `Circle::unit()` |
+| `@property` (`c.area`) | 메서드 `c.area()` |
+| `return self` (`p.move(1, 2).move(3, 4)`) | 참조를 돌려줘요 `Point &move(…) { …; return *this; }` |
+
+### 값 객체와 포인터 객체
+
+파이썬의 변수는 모두 객체를 **가리키기만** 해요. `b = a` 나 `[a, b]` 를 해도 같은 객체를 함께 써요.
+C++의 객체 값은 넣을 때마다 **복사**돼요. 그래서 변환기가 클래스마다 고르는 방법이 달라요.
+
+- **값 객체** (`Dog d("바둑이"); d.speak();`): 보통의 클래스. C++답고 읽기 쉬워요.
+  반복은 `for (Dog &d : dogs)` 처럼 참조로 돌아서, 고치면 원래 객체가 바뀌어요.
+- **포인터 객체** (`Animal *a = new Dog("바둑이"); a->speak();`): 이럴 때 골라요.
+  - 부모나 자식 클래스가 있을 때: `vector<Animal *>` 에 `Dog`, `Cat` 을 함께 넣고 가상 함수로 부르려면 포인터가 필요해요.
+  - 객체를 다른 변수·리스트·속성에 넣어 **함께 쓰면서**, 그 객체를 **바꾸는** 클래스일 때
+    (예: `room.add(kim)` 다음 `kim.score += 10` 이 `room` 안의 학생에게도 보여야 해요).
+  - 바뀌지 않는 객체(모든 메서드가 `const`)는 복사해도 결과가 같아서 값 객체로 둬요.
+
+### 클래스에서 아직 못 바꾸는 것
+
+`isinstance`, `@classmethod`, `@x.setter`, 여러 부모(첫 부모만 써요), 객체가 든 리스트 출력, `__str__` 없는 객체 출력,
+메서드 안의 함수. 포인터 객체는 `delete` 하지 않아요(파이썬처럼 프로그램이 끝날 때 정리돼요).
 
 ## 아직 못 바꾸는 것
 
-클래스, 함수 안의 함수, 튜플 값, `None`, `*args`/`**kwargs`, 이름을 붙여 넘기는 값(`f(a=1)`), 리스트 + 리스트, 간격이 있는 슬라이스,
+함수 안의 함수, 람다, 튜플 값, `None`, `*args`/`**kwargs`, 리스트 + 리스트, 간격이 있는 슬라이스,
 `while`/`for`의 `else`, 대부분의 모듈. 이런 줄은 `// [바꾸지 못한 줄]`로 남기고 무엇을 못 바꿨는지 알려 줘요.
 타입을 알 수 없으면 `int`로 두고 알려 줘요.
 
@@ -47,3 +86,17 @@
 
 `tests/test_convert.py`는 여러 예제 프로그램을 **진짜 파이썬으로 돌린 출력**과
 **바꾼 C++ 코드를 이 앱의 C++ 실행기로 돌린 출력**이 한 글자도 다르지 않은지 확인해요.
+
+## 앞으로: 그래픽
+
+나중에는 **그림 그리기와 게임 화면**도 되게 할 거예요. 계획:
+
+1. **그림판 패널**: 실행 창 옆에 캔버스(`<canvas>`)를 하나 더 둬요. 아이패드에서 손가락으로 누른 위치도 프로그램이 읽을 수 있게 해요.
+2. **파이썬 `turtle`**: 거북이 그래픽(`forward`, `left`, `color`, `circle` …)을 이 앱의 캔버스에 그리게 만들어요.
+   지금은 "아직 없음" 안내가 나오는 모듈이에요. 이어서 간단한 그리기 모듈(사각형, 원, 글자, 색, `onclick`, 매 프레임 그리기)을 더해요.
+3. **C/C++ 그리기 함수**: 같은 캔버스를 쓰는 작은 그래픽 라이브러리(예: `<pybridge/graphics.h>`의 `line`, `circle`, `fill`,
+   `delay`, `key_pressed`)를 C 실행기에 넣어요. 파이썬과 C/C++이 **같은 그림 명령**을 쓰게 해서,
+4. **변환도 이어지게**: 파이썬 `turtle` 코드를 C++로 바꾸면 같은 그림이 그려지게 해요.
+
+그림 명령은 실행기(Pyodide 워커, C 워커)에서 "그리기 명령 묶음"으로 화면 쪽에 보내고, 화면 쪽은 한 프레임마다 그려요.
+(워커는 화면에 직접 그릴 수 없기 때문이에요. `OffscreenCanvas`를 쓰는 방법도 함께 살펴볼 거예요.)

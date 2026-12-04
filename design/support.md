@@ -26,7 +26,7 @@
 | 표준 모듈 | `math` `random` `statistics` `collections` `itertools` `functools` `re` `json` `datetime` `time` `fractions` `decimal` `heapq` `bisect` `copy` `dataclasses` `enum` `sqlite3` 등 | ✅ |
 | 외부 패키지 | `numpy`, `pandas` 같은 패키지는 `import`하면 처음 한 번 인터넷으로 받아 와요 | 🟡 처음 한 번 인터넷 필요 |
 | 스레드 | `threading` | ❌ 브라우저 속 파이썬은 스레드를 만들 수 없어요 (asyncio를 쓰라고 안내) |
-| 그림·창 | `turtle`, `tkinter` | ❌ 아직 없음 (안내 메시지) |
+| 그림·창 | `turtle`, `tkinter` | ❌ 아직 없음 (안내 메시지). `turtle`과 그림판은 만들 계획이에요 ([`convert.md`](convert.md)의 "앞으로: 그래픽") |
 
 ## C
 

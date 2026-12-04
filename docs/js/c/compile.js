@@ -3109,6 +3109,11 @@ export class Compiler {
           return { t: type, ev: (f) => { const st = new Store(n, "임시 객체", type); st.cells = zeros.slice(); if (c) c(f, new Ptr(st, 0)); return st.cells; } };
         }
         if (!isObj(type)) {
+          const empty = node.args ? node.args.length === 0 : !node.list || !node.list.items || node.list.items.length === 0;
+          if (empty) {
+            // int(), double{}: 0으로 시작하는 값 (템플릿의 T() 에서 자주 써요)
+            return this.cast({ k: "cast", type: node.type, e: { k: "num", value: 0, type: T.int, text: "0", line }, line });
+          }
           if (!node.args || node.args.length !== 1) throw compileError(line, `${typeName(type)}(…)에는 값 하나를 넣어요`);
           return this.cast({ k: "cast", type: node.type, e: node.args[0], line });
         }

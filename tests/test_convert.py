@@ -197,6 +197,239 @@ PROGRAMS = [
         print(math.sqrt(16), math.floor(3.7), math.ceil(3.2), round(math.pi, 4))
         print(abs(-5), abs(-2.5), max(3, 7), min(2.5, 1.5))
     """, []),
+    ("클래스: 계수기 (값 객체, 클래스 변수)", """
+        class Counter:
+            '''숫자를 세는 계수기'''
+            total = 0
+
+            def __init__(self, name, start=0):
+                self.name = name
+                self.count = start
+                self.history = []
+                Counter.total += 1
+
+            def add(self, n=1):
+                self.count += n
+                self.history.append(n)
+
+            def get(self):
+                return self.count
+
+            def __str__(self):
+                return f"{self.name}: {self.count}"
+
+        c = Counter("사과")
+        c.add()
+        c.add(5)
+        d = Counter("배", 10)
+        d.add(2)
+        print(c)
+        print(str(d), c.get() + d.get())
+        print(f"계수기 {Counter.total}개, 기록 {c.history}")
+        counters = [c, d]
+        for x in counters:
+            x.add(100)
+        for x in counters:
+            print(x)
+    """, []),
+    ("클래스: 상속과 가상 함수", """
+        class Animal:
+            def __init__(self, name):
+                self.name = name
+
+            def sound(self):
+                raise NotImplementedError
+
+            def speak(self):
+                return f"{self.name}: {self.sound()}"
+
+        class Dog(Animal):
+            def __init__(self, name, tricks):
+                super().__init__(name)
+                self.tricks = tricks
+
+            def sound(self):
+                return "멍멍"
+
+        class Cat(Animal):
+            def sound(self):
+                return "야옹"
+
+            def speak(self):
+                return super().speak() + "!"
+
+        animals = [Dog("바둑이", 3), Cat("나비")]
+        for a in animals:
+            print(a.speak())
+        d = animals[0]
+        print(d.name, len(animals))
+    """, []),
+    ("클래스: 연산자 (__add__, __eq__, __lt__)", """
+        class Vec:
+            def __init__(self, x, y):
+                self.x = x
+                self.y = y
+
+            def __add__(self, other):
+                return Vec(self.x + other.x, self.y + other.y)
+
+            def __eq__(self, other):
+                return self.x == other.x and self.y == other.y
+
+            def __lt__(self, other):
+                return self.length() < other.length()
+
+            def length(self):
+                return (self.x ** 2 + self.y ** 2) ** 0.5
+
+            def __str__(self):
+                return f"({self.x}, {self.y})"
+
+        def total(vs):
+            s = Vec(0, 0)
+            for v in vs:
+                s = s + v
+            return s
+
+        a = Vec(1, 2)
+        b = Vec(3, 4)
+        print(a + b, a == b, a == Vec(1, 2), a < b)
+        print(total([a, b, Vec(10, 10)]))
+        print(b.length())
+    """, []),
+    ("클래스: 스택과 예외", """
+        class Stack:
+            def __init__(self):
+                self.items = []
+
+            def push(self, x):
+                self.items.append(x)
+
+            def pop(self):
+                return self.items.pop()
+
+            def is_empty(self):
+                return len(self.items) == 0
+
+            def __len__(self):
+                return len(self.items)
+
+        class BankAccount:
+            def __init__(self, owner, balance=0):
+                self.owner = owner
+                self.balance = balance
+
+            def withdraw(self, amount):
+                if amount > self.balance:
+                    raise ValueError("잔액이 부족해요")
+                self.balance -= amount
+
+        s = Stack()
+        for i in range(5):
+            s.push(i * i)
+        print(len(s), s.pop(), s.pop(), s.is_empty())
+        acc = BankAccount("민지", 1000)
+        try:
+            acc.withdraw(300)
+            acc.withdraw(5000)
+        except ValueError as e:
+            print("오류:", e)
+        print(acc.owner, acc.balance)
+    """, []),
+    ("클래스: 객체를 담는 객체 (함께 쓰는 객체는 포인터)", """
+        class Student:
+            def __init__(self, name, score):
+                self.name = name
+                self.score = score
+
+            def __repr__(self):
+                return f"Student({self.name}, {self.score})"
+
+        class Classroom:
+            def __init__(self):
+                self.students = []
+
+            def add(self, s):
+                self.students.append(s)
+
+            def best(self):
+                top = self.students[0]
+                for s in self.students:
+                    if s.score > top.score:
+                        top = s
+                return top
+
+            def average(self):
+                return sum([s.score for s in self.students]) / len(self.students)
+
+        def bonus(room, points):
+            for s in room.students:
+                s.score += points
+
+        room = Classroom()
+        room.add(Student("민지", 90))
+        room.add(Student("철수", 75))
+        kim = Student("영희", 88)
+        room.add(kim)
+        bonus(room, 5)
+        kim.score += 10
+        print(room.best())
+        print(f"평균 {room.average():.1f}")
+        print(kim)
+    """, []),
+    ("클래스: @staticmethod, @property", """
+        class Circle:
+            PI = 3.14
+
+            def __init__(self, r):
+                self.r = r
+
+            @property
+            def area(self):
+                return Circle.PI * self.r * self.r
+
+            @staticmethod
+            def unit():
+                return Circle(1)
+
+            def grow(self, k):
+                self.r *= k
+
+        c = Circle.unit()
+        print(c.area)
+        c.grow(3)
+        print(c.area, c.r)
+    """, []),
+    ("클래스: 속성 없는 클래스, return self", """
+        class Greeter:
+            def hello(self, name):
+                return "안녕, " + name
+
+            def twice(self, name):
+                return self.hello(name) + " / " + self.hello(name)
+
+        g = Greeter()
+        print(g.twice("민지"))
+
+        class Point:
+            def __init__(self, x=0, y=0):
+                self.x = x
+                self.y = y
+
+            def move(self, dx, dy):
+                self.x += dx
+                self.y += dy
+                return self
+
+            def __str__(self):
+                return f"Point({self.x}, {self.y})"
+
+        p = Point()
+        p.move(1, 2).move(3, 4)
+        print(p)
+        q = Point(5)
+        print(q, p.x + q.x)
+    """, []),
 ]
 
 
@@ -214,9 +447,17 @@ class ConvertTest(unittest.TestCase):
                 self.assertEqual(got["out"], want, result["code"])
 
     def test_unsupported_lines_are_reported(self):
-        result = convert.convert("class Dog:\n    pass\nprint(1)\n")
+        result = convert.convert("import os\nx = lambda a: a\nprint(1)\n")
         self.assertTrue(result["ok"])
-        self.assertTrue(any("클래스" in n for n in result["notes"]))
+        self.assertTrue(any("os" in n for n in result["notes"]))
+        self.assertTrue(any("Lambda" in n or "람다" in n for n in result["notes"]))
+        self.assertIn("// [바꾸지 못한 줄] x = lambda a: a", result["code"])
+
+    def test_class_notes(self):
+        # 객체를 출력하려면 __str__ 이 있어야 해요
+        result = convert.convert("class Dog:\n    pass\nd = Dog()\nprint(d)\n")
+        self.assertTrue(any("__str__" in n for n in result["notes"]))
+        self.assertIn("class Dog {", result["code"])
 
     def test_syntax_error(self):
         result = convert.convert("if True print(1)")

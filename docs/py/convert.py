@@ -18,6 +18,7 @@ FLOAT = ("float",)
 STR = ("str",)
 BOOL = ("bool",)
 NONE = ("none",)
+EXC = ("exc",)  # except … as e 의 e
 UNKNOWN = ("unknown",)
 
 
@@ -31,6 +32,31 @@ def dict_of(k, v):
 
 def set_of(t):
     return ("set", t)
+
+
+def obj_of(name):
+    return ("obj", name)
+
+
+def is_obj(t):
+    return bool(t) and t[0] == "obj"
+
+
+# 클래스 정보 (변환할 때마다 다시 채워요): 이름 → 부모 이름, 포인터로 다룰 클래스들
+_class_bases = {}
+_ptr_classes = set()
+
+
+def is_ptr_obj(t):
+    return is_obj(t) and t[1] in _ptr_classes
+
+
+def ancestors(name):
+    out = []
+    while name:
+        out.append(name)
+        name = _class_bases.get(name)
+    return out
 
 
 def is_num(t):
@@ -61,6 +87,12 @@ def merge(a, b):
         return (a[0], merge(a[1], b[1]))
     if a[0] == b[0] == "dict":
         return dict_of(merge(a[1], b[1]), merge(a[2], b[2]))
+    if a[0] == b[0] == "obj":
+        # 서로 다른 클래스: 둘의 공통 부모 클래스
+        mine = ancestors(a[1])
+        for n in ancestors(b[1]):
+            if n in mine:
+                return obj_of(n)
     return a
 
 
@@ -81,6 +113,8 @@ def cpp_type(t):
         return f"set<{cpp_type(t[1])}>"
     if t[0] == "dict":
         return f"map<{cpp_type(t[1])}, {cpp_type(t[2])}>"
+    if t[0] == "obj":
+        return f"{t[1]} *" if t[1] in _ptr_classes else t[1]
     return "int"
 
 
@@ -93,6 +127,8 @@ def default_value(t):
         return "false"
     if t == STR:
         return '""'
+    if is_ptr_obj(t):
+        return "nullptr"
     return None  # 컨테이너는 비어 있는 채로 시작해요
 
 
@@ -293,6 +329,14 @@ template <typename T> vector<T> py_sorted(vector<T> v, bool rev = false) {
     if (rev) reverse(v.begin(), v.end());
     return v;
 }"""),
+    "py_sum": ("", """// sum(…), min(…), max(…): 바로 만든 리스트에도 쓸 수 있게
+template <typename T> T py_sum(const vector<T> &v) {
+    T s = T();
+    for (const T &x : v) s += x;
+    return s;
+}
+template <typename T> T py_min(const vector<T> &v) { return *min_element(v.begin(), v.end()); }
+template <typename T> T py_max(const vector<T> &v) { return *max_element(v.begin(), v.end()); }"""),
     "py_upper": ("", """string py_upper(string s) {
     for (char &c : s) c = toupper(c);
     return s;
@@ -410,19 +454,61 @@ class Unsupported(Exception):
 
 
 class FuncInfo:
-    def __init__(self, node):
+    def __init__(self, node, cls=None, static=False):
         self.node = node
         self.name = node.name
-        self.params = [a.arg for a in node.args.args]
+        self.cls = cls  # 메서드면 그 클래스
+        self.static = static  # @staticmethod
+        self.prop = False  # @property
+        args = node.args.args[1:] if cls is not None and not static else node.args.args  # 메서드의 첫 매개변수 self는 빼요
+        self.self_name = node.args.args[0].arg if cls is not None and node.args.args and not static else None
+        self.params = [a.arg for a in args]
         self.param_types = [None] * len(self.params)
         self.defaults = node.args.defaults
         self.ret = None
         self.locals = {}
-        for i, a in enumerate(node.args.args):
+        self.is_const = False
+        for i, a in enumerate(args):
             if a.annotation is not None:
                 self.param_types[i] = annotation_type(a.annotation)
         if node.returns is not None:
             self.ret = annotation_type(node.returns)
+
+
+class ClassInfo:
+    """파이썬 클래스 하나: 속성(필드), 메서드, 부모 클래스."""
+
+    def __init__(self, node, conv):
+        self.node = node
+        self.name = node.name
+        self.base = None
+        if node.bases:
+            b = node.bases[0]
+            if isinstance(b, ast.Name) and b.id != "object":
+                self.base = b.id
+            if len(node.bases) > 1:
+                conv.note(node, "여러 부모 클래스(다중 상속)는 첫 번째 부모만 바꿨어요")
+        self.fields = {}  # 이름 → 타입 (처음 나온 순서)
+        self.methods = {}
+        self.class_attrs = []
+        self.subclasses = []
+        for st in node.body:
+            if isinstance(st, ast.FunctionDef):
+                decos = [d.id if isinstance(d, ast.Name) else ast.unparse(d) for d in st.decorator_list]
+                if st.name in self.methods and decos:
+                    conv.note(st, f"{decos[0]} 메서드 {st.name}는 C++로 바꾸지 못했어요 (속성 값 바꾸기는 메서드로 만들어 주세요)")
+                    continue
+                if any(d not in ("staticmethod", "property") for d in decos):
+                    conv.note(st, f"@{decos[0]} 는 아직 C++로 바꾸지 못해서 보통 메서드로 바꿨어요")
+                info = FuncInfo(st, self, static="staticmethod" in decos)
+                info.prop = "property" in decos
+                self.methods[st.name] = info
+            elif isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name):
+                self.class_attrs.append((st.targets[0].id, st.value))
+            elif isinstance(st, ast.Pass) or (isinstance(st, ast.Expr) and isinstance(st.value, ast.Constant)):
+                continue
+            else:
+                conv.note(st, "클래스 안의 이런 문장은 바꾸지 못했어요")
 
 
 def annotation_type(a):
@@ -486,6 +572,11 @@ class Converter:
         self.funcs = {}
         self.globals = {}  # 함수 안에서도 쓰는 모듈 변수: 이름 → 타입
         self.tmp = 0
+        self.classes = {}
+        self.cur_class = None
+        self.cur = None
+        self.env = {}
+        self.ret_type = NONE
 
     # ---------- 안내 ----------
     def note(self, node, text):
@@ -504,7 +595,7 @@ class Converter:
             self.includes.add("cmath")
             self.includes.add("cstdio")
             self.includes.add("cstdlib")
-        if helper in ("py_contains", "py_remove", "py_index", "py_sorted"):
+        if helper in ("py_contains", "py_remove", "py_index", "py_sorted", "py_sum"):
             self.includes.add("algorithm")
         if helper == "py_str":
             self.includes.update({"map", "set"})
@@ -512,6 +603,39 @@ class Converter:
             self.includes.update({"cstdlib", "ctime"})
         if helper in ("py_upper", "py_strip", "py_split", "py_isdigit"):
             self.includes.add("cctype")
+
+    # ---------- 클래스 도우미 ----------
+    def find_field(self, cname_, attr):
+        c = self.classes.get(cname_)
+        while c:
+            if attr in c.fields:
+                return c.fields[attr], c
+            c = self.classes.get(c.base)
+        return None, None
+
+    def find_method(self, cname_, name):
+        c = self.classes.get(cname_)
+        while c:
+            if name in c.methods:
+                return c.methods[name]
+            c = self.classes.get(c.base)
+        return None
+
+    def class_attr(self, cname_, attr):
+        c = self.classes.get(cname_)
+        while c:
+            for n, v in c.class_attrs:
+                if n == attr:
+                    return c, v
+            c = self.classes.get(c.base)
+        return None, None
+
+    def ctor_of(self, cname_):
+        return self.find_method(cname_, "__init__")
+
+    def is_self(self, e):
+        return (isinstance(e, ast.Name) and self.cur is not None and self.cur.cls is not None and self.cur.self_name is not None
+                and e.id == self.cur.self_name)
 
     # ---------- 타입 짐작 ----------
     def type_of(self, e, env):
@@ -541,6 +665,10 @@ class Converter:
         if isinstance(e, ast.BinOp):
             a = self.type_of(e.left, env)
             b = self.type_of(e.right, env)
+            if is_obj(a):
+                dunder = {ast.Add: "__add__", ast.Sub: "__sub__", ast.Mult: "__mul__"}.get(type(e.op))
+                meth = self.find_method(a[1], dunder) if dunder else None
+                return (meth.ret or UNKNOWN) if meth else UNKNOWN
             if isinstance(e.op, ast.Div):
                 return FLOAT
             if isinstance(e.op, ast.Add) and a == STR:
@@ -608,6 +736,19 @@ class Converter:
         if isinstance(e, ast.Attribute):
             if isinstance(e.value, ast.Name) and e.value.id == "math":
                 return FLOAT
+            if isinstance(e.value, ast.Name) and e.value.id in self.classes:
+                owner, v = self.class_attr(e.value.id, e.attr)
+                return self.type_of(v, {}) if owner else UNKNOWN
+            t = self.type_of(e.value, env)
+            if is_obj(t):
+                ft, _ = self.find_field(t[1], e.attr)
+                if ft:
+                    return ft
+                meth = self.find_method(t[1], e.attr)
+                if meth is not None and meth.prop:
+                    return meth.ret or UNKNOWN
+                owner, v = self.class_attr(t[1], e.attr)
+                return self.type_of(v, {}) if owner else UNKNOWN
             return UNKNOWN
         return UNKNOWN
 
@@ -615,6 +756,8 @@ class Converter:
         f = e.func
         if isinstance(f, ast.Name):
             n = f.id
+            if n in self.classes:
+                return obj_of(n)
             if n in self.funcs:
                 return self.funcs[n].ret or UNKNOWN
             if n == "abs" and e.args:
@@ -651,8 +794,17 @@ class Converter:
                 return dict_of(UNKNOWN, UNKNOWN)
             return BUILTIN_RESULT.get(n) or UNKNOWN
         if isinstance(f, ast.Attribute):
+            if isinstance(f.value, ast.Name) and f.value.id in self.classes and f.value.id not in env:
+                meth = self.find_method(f.value.id, f.attr)
+                return (meth.ret or UNKNOWN) if meth else UNKNOWN
+            if self.is_super(f.value) and self.cur_class_info(env):
+                meth = self.find_method(self.cur_class_info(env).base, f.attr)
+                return meth.ret or UNKNOWN if meth else UNKNOWN
             obj = self.type_of(f.value, env)
             m = f.attr
+            if is_obj(obj):
+                meth = self.find_method(obj[1], m)
+                return (meth.ret or UNKNOWN) if meth else UNKNOWN
             if isinstance(f.value, ast.Name) and f.value.id == "math":
                 return INT if m in ("floor", "ceil", "gcd", "factorial") else FLOAT
             if isinstance(f.value, ast.Name) and f.value.id == "random":
@@ -681,6 +833,13 @@ class Converter:
                 if m == "pop":
                     return obj[2]
         return UNKNOWN
+
+    def is_super(self, e):
+        return isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "super" and not e.args
+
+    def cur_class_info(self, env):
+        t = env.get(" class")
+        return self.classes.get(t) if t else None
 
     def iter_elem_type(self, it, env):
         if isinstance(it, ast.Call) and isinstance(it.func, ast.Name) and it.func.id == "range":
@@ -741,6 +900,8 @@ class Converter:
         elif isinstance(s, ast.Try):
             self.infer_block(s.body, env, fn)
             for h in s.handlers:
+                if h.name:
+                    env[h.name] = EXC
                 self.infer_block(h.body, env, fn)
         elif isinstance(s, ast.Return) and fn is not None:
             fn.ret = merge(fn.ret, self.type_of(s.value, env) if s.value is not None else NONE)
@@ -751,10 +912,25 @@ class Converter:
             self.infer_effects_shallow(s, env)
         # 사용자 함수를 부르는 곳에서 매개변수 타입 알아내기
         for node in ast.walk(s):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in self.funcs:
-                f = self.funcs[node.func.id]
-                for i, a in enumerate(node.args[:len(f.params)]):
-                    f.param_types[i] = merge(f.param_types[i], self.type_of(a, env))
+            if not isinstance(node, ast.Call):
+                continue
+            target = None
+            if isinstance(node.func, ast.Name) and node.func.id in self.funcs:
+                target = self.funcs[node.func.id]
+            elif isinstance(node.func, ast.Name) and node.func.id in self.classes:
+                target = self.ctor_of(node.func.id)
+            elif isinstance(node.func, ast.Attribute):
+                if isinstance(node.func.value, ast.Name) and node.func.value.id in self.classes:
+                    target = self.find_method(node.func.value.id, node.func.attr)
+                elif self.is_super(node.func.value) and self.cur_class_info(env):
+                    target = self.find_method(self.cur_class_info(env).base, node.func.attr)
+                else:
+                    ot = self.type_of(node.func.value, env)
+                    if is_obj(ot):
+                        target = self.find_method(ot[1], node.func.attr)
+            if target is not None:
+                for i, a in enumerate(node.args[:len(target.params)]):
+                    target.param_types[i] = merge(target.param_types[i], self.type_of(a, env))
 
     def infer_effects_shallow(self, s, env):
         test = getattr(s, "test", None) or getattr(s, "iter", None)
@@ -763,6 +939,14 @@ class Converter:
                 self.infer_effects(node, env)
 
     def infer_effects(self, node, env):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Attribute)
+                and node.func.attr in ("append", "insert", "add") and node.args):
+            # self.items.append(x): 속성 리스트의 원소 타입
+            ot = self.type_of(node.func.value.value, env)
+            if is_obj(ot):
+                ft, owner = self.find_field(ot[1], node.func.value.attr)
+                if owner and ft and ft[0] in ("list", "set"):
+                    owner.fields[node.func.value.attr] = (ft[0], merge(ft[1], self.type_of(node.args[-1], env)))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
             name = node.func.value.id
             cur = env.get(name, self.globals.get(name))
@@ -783,6 +967,12 @@ class Converter:
         elif isinstance(tg, (ast.Tuple, ast.List)) and isinstance(value, (ast.Tuple, ast.List)):
             for x, v in zip(tg.elts, value.elts):
                 self.infer_target(x, v, self.type_of(v, env), env)
+        elif isinstance(tg, ast.Attribute):
+            ot = self.type_of(tg.value, env)
+            if is_obj(ot) and ot[1] in self.classes:
+                ft, owner = self.find_field(ot[1], tg.attr)
+                c = owner or self.classes[ot[1]]
+                c.fields[tg.attr] = merge(c.fields.get(tg.attr), t)
         elif isinstance(tg, ast.Subscript) and isinstance(tg.value, ast.Name):
             name = tg.value.id
             cur = env.get(name, self.globals.get(name))
@@ -809,10 +999,23 @@ class Converter:
             elif isinstance(s, (ast.Import, ast.ImportFrom)):
                 self.handle_import(s)
             elif isinstance(s, ast.ClassDef):
-                self.note(s, "클래스(class)는 아직 C++로 바꾸지 못해요")
+                self.classes[s.name] = ClassInfo(s, self)
             else:
                 main_stmts.append(s)
         self.main_stmts = main_stmts
+        _class_bases.clear()
+        _ptr_classes.clear()
+        for c in self.classes.values():
+            if c.base and c.base not in self.classes:
+                self.note(c.node, f"부모 클래스 {c.base}를 찾을 수 없어서 상속을 뺐어요")
+                c.base = None
+            if c.base:
+                _class_bases[c.name] = c.base
+                self.classes[c.base].subclasses.append(c.name)
+        for c in self.classes.values():
+            # 부모나 자식이 있는 클래스는 포인터로 다뤄요 (파이썬처럼 같은 객체를 함께 쓰고, 다형성이 돼요)
+            if c.base or c.subclasses:
+                _ptr_classes.add(c.name)
         # 함수 안에서 쓰는 모듈 변수는 C++의 전역 변수가 돼요
         module_names = set(assigned_names(main_stmts))
         used_in_funcs = set()
@@ -838,17 +1041,63 @@ class Converter:
                     env[f.params[idx]] = f.param_types[idx]
                 self.infer_block(f.node.body, env, f)
                 f.locals = env
+            for c in self.classes.values():
+                for meth in c.methods.values():
+                    if meth.name in self.OPERATORS and meth.params and meth.param_types[0] is None:
+                        meth.param_types[0] = obj_of(c.name)  # other: 보통 같은 클래스
+                    env = {" class": c.name}
+                    if meth.self_name:
+                        env[meth.self_name] = obj_of(c.name)
+                    env.update({p: t for p, t in zip(meth.params, meth.param_types) if t})
+                    for i, d in enumerate(meth.defaults):
+                        idx = len(meth.params) - len(meth.defaults) + i
+                        meth.param_types[idx] = merge(meth.param_types[idx], self.type_of(d, {}))
+                        env[meth.params[idx]] = meth.param_types[idx]
+                    self.infer_block(meth.node.body, env, meth)
+                    meth.locals = env
+                    if meth.name in ("__str__", "__repr__"):
+                        meth.ret = STR
+                    if meth.name in ("__eq__", "__lt__", "__le__", "__gt__", "__ge__", "__ne__"):
+                        meth.ret = BOOL
+                    if meth.name == "__len__":
+                        meth.ret = INT
+            # 부모와 자식의 같은 이름 메서드는 모양(매개변수, 돌려주는 값)이 같아야 해요
+            for c in self.classes.values():
+                for meth in c.methods.values():
+                    base_m = self.find_method(c.base, meth.name) if c.base else None
+                    if base_m is None or meth.name == "__init__":
+                        continue
+                    base_m.ret = meth.ret = merge(base_m.ret if base_m.ret != NONE or meth.ret is None else None, meth.ret) or base_m.ret
+                    for i in range(min(len(base_m.params), len(meth.params))):
+                        base_m.param_types[i] = meth.param_types[i] = merge(base_m.param_types[i], meth.param_types[i])
         self.main_env = main_env
         for f in self.funcs.values():
             if f.ret is None:
                 f.ret = NONE
+        for c in self.classes.values():
+            for meth in c.methods.values():
+                if meth.ret is None:
+                    meth.ret = NONE
+        self.mark_const_methods()
+        self.choose_pointer_classes()
         # C++ 코드 만들기
         parts = []
         try:
+            class_code = [self.emit_class(c) for c in self.class_order()]
             func_code = [self.emit_function(f) for f in self.funcs.values()]
             main_code = self.emit_main(main_stmts)
         except Unsupported:
             return {"ok": False, "code": "", "notes": self.notes}
+        if class_code and func_code:
+            # 클래스의 메서드가 아래쪽 함수를 부를 수 있게, 함수 모양(선언)을 먼저 알려 줘요
+            funcs = list(self.funcs.values())
+            protos = [f.sig + ";" for f in funcs]
+            # 기본값은 미리 알려 주는 곳에만 적어요 (C++ 규칙)
+            func_code = [code.replace(f.sig, f.sig_plain, 1) for f, code in zip(funcs, func_code)]
+            fwd = [f"class {c.name};" for c in self.class_order()]
+            func_code = ["// 함수 모양 미리 알려 주기\n" + "\n".join(protos)] + func_code
+            class_code = ["\n".join(fwd)] + class_code
+        func_code = class_code + func_code
         globals_code = []
         for n in self.global_names:
             t = self.globals.get(n) or UNKNOWN
@@ -881,7 +1130,11 @@ class Converter:
         if helper_code and not mine:
             main_code = "// ======== 여기부터 내 코드 ========\n\n" + main_code
         parts.append(main_code)
-        return {"ok": True, "code": "\n\n".join(parts) + "\n", "notes": self.notes}
+        code = "\n\n".join(parts) + "\n"
+        if _ptr_classes:
+            import re
+            code = re.sub(r"\b(" + "|".join(sorted(_ptr_classes)) + r") \* (?=\w)", r"\1 *", code)
+        return {"ok": True, "code": code, "notes": self.notes}
 
     def handle_import(self, s):
         names = [a.name for a in s.names] if isinstance(s, ast.Import) else [s.module]
@@ -905,24 +1158,349 @@ class Converter:
                 t = INT
                 f.param_types[i] = t
             self.env[p] = t
-            pt = cpp_type(t)
-            if t[0] in ("list", "dict", "set") or t == STR:
-                pt = f"const {pt} &" if not self.mutated(f, p) else f"{pt} &"
+            pt = self.param_cpp_type(f, p, t)
             default = ""
             di = i - (len(f.params) - len(f.defaults))
             if di >= 0:
                 default = " = " + self.expr(f.defaults[di], t)[0]
-            params.append(f"{pt}{'' if pt.endswith('&') else ' '}{cname(p)}{default}")
+            params.append((f"{pt}{'' if pt.endswith(('&', '*')) else ' '}{cname(p)}", default))
         ret = f.ret if known(f.ret) else (NONE if f.ret in (None, NONE) else INT)
         if not known(f.ret) and f.ret not in (None, NONE):
             self.note(f.node, f"함수 {f.name}가 돌려주는 값의 타입을 알 수 없어서 int로 두었어요")
         self.ret_type = ret
         declared = set(f.params)
         body = self.block(f.node.body, 1, declared, hoist=True)
-        sig = f"{cpp_type(ret)} {cname(f.name)}({', '.join(params)})"
+        sig = f"{cpp_type(ret)} {cname(f.name)}({', '.join(a + d for a, d in params)})"
+        f.sig = sig
+        f.sig_plain = f"{cpp_type(ret)} {cname(f.name)}({', '.join(a for a, d in params)})"
         doc = ast.get_docstring(f.node)
         comment = f"// {doc.splitlines()[0]}\n" if doc else ""
         return f"{comment}{sig} {{\n{body}}}"
+
+    def param_cpp_type(self, f, p, t):
+        """매개변수 타입: 큰 값은 참조(&)로, 바꾸지 않으면 const & 로."""
+        pt = cpp_type(t)
+        if is_ptr_obj(t):
+            return pt
+        if is_obj(t):
+            return f"const {pt} &" if not self.obj_mutated(f, p, t) else f"{pt} &"
+        if t[0] in ("list", "dict", "set") or t == STR:
+            return f"const {pt} &" if not self.mutated(f, p) else f"{pt} &"
+        return pt
+
+    def obj_mutated(self, f, name, t):
+        """함수 안에서 이 객체의 속성을 바꾸거나, 바꾸는 메서드를 부르나요?"""
+        for node in ast.walk(f.node):
+            if isinstance(node, (ast.Assign, ast.AugAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for tg in targets:
+                    root = tg
+                    while isinstance(root, (ast.Attribute, ast.Subscript)):
+                        root = root.value
+                    if isinstance(root, ast.Name) and root.id == name and tg is not root:
+                        return True
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                root = node.func.value
+                while isinstance(root, (ast.Attribute, ast.Subscript)):
+                    root = root.value
+                if isinstance(root, ast.Name) and root.id == name:
+                    if isinstance(node.func.value, ast.Name):
+                        meth = self.find_method(t[1], node.func.attr)
+                        if meth is None or not meth.is_const:
+                            return True
+                    else:
+                        return True
+        return False
+
+    def class_order(self):
+        """부모 클래스를 먼저 써요."""
+        out = []
+        def add(c):
+            if c.name in [x.name for x in out]:
+                return
+            if c.base:
+                add(self.classes[c.base])
+            out.append(c)
+        for c in self.classes.values():
+            add(c)
+        return out
+
+    def mark_const_methods(self):
+        """속성을 바꾸지 않는 메서드는 const를 붙여요 (const 객체로도 부를 수 있게)."""
+        for c in self.classes.values():
+            for m in c.methods.values():
+                m.is_const = m.name not in ("__init__",) and not m.static
+        changed = True
+        while changed:
+            changed = False
+            for c in self.classes.values():
+                for m in c.methods.values():
+                    if not m.is_const:
+                        continue
+                    if self.method_mutates(c, m):
+                        m.is_const = False
+                        changed = True
+        # 부모의 가상 함수와 const가 같아야 해요: 자식이 바꾸면 부모도 const를 빼요
+        for c in self.classes.values():
+            for m in c.methods.values():
+                base_m = self.find_method(c.base, m.name) if c.base else None
+                if base_m and base_m.is_const != m.is_const:
+                    base_m.is_const = m.is_const = False
+
+    def choose_pointer_classes(self):
+        """파이썬의 객체는 여러 변수·리스트가 '같은 객체'를 함께 가리켜요.
+        C++의 객체 값은 넣을 때마다 복사되니까, 함께 쓰면서 바꾸는 클래스는 포인터(new)로 바꿔요."""
+        shared = set()
+        changed_outside = set()
+        scopes = [(self.main_stmts, self.main_env, None)]
+        scopes += [(f.node.body, f.locals, f) for f in self.funcs.values()]
+        scopes += [(m.node.body, m.locals, m) for c in self.classes.values() for m in c.methods.values()]
+
+        def obj_name(e, env):
+            if isinstance(e, (ast.Name, ast.Subscript, ast.Attribute)):
+                t = self.type_of(e, env)
+                if is_obj(t):
+                    return t[1]
+            return None
+        for stmts, env, fn in scopes:
+            for node in ast.walk(ast.Module(body=stmts, type_ignores=[])):
+                vals = []
+                if isinstance(node, ast.Assign):
+                    vals = [node.value]
+                    for tg in node.targets:
+                        if isinstance(tg, ast.Attribute):
+                            n = obj_name(tg.value, env)
+                            if n and not (fn is not None and fn.cls is not None and self.is_self_of(tg.value, fn)):
+                                changed_outside.add(n)
+                elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Attribute):
+                    n = obj_name(node.target.value, env)
+                    if n and not (fn is not None and fn.cls is not None and self.is_self_of(node.target.value, fn)):
+                        changed_outside.add(n)
+                elif isinstance(node, (ast.List, ast.Set, ast.Tuple)):
+                    vals = node.elts
+                elif isinstance(node, ast.Dict):
+                    vals = node.values
+                elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("append", "insert", "add"):
+                    vals = node.args[-1:]
+                elif isinstance(node, ast.Return) and node.value is not None and fn is not None and fn.cls is not None:
+                    # 메서드가 속성 객체를 돌려줘요: 밖에서 고치면 안의 객체도 바뀌어야 해요
+                    if isinstance(node.value, ast.Attribute) and self.is_self_of(node.value.value, fn):
+                        vals = [node.value]
+                for v in vals:
+                    n = obj_name(v, env)
+                    if n:
+                        shared.add(n)
+        for name in shared:
+            c = self.classes[name]
+            mutable = name in changed_outside or any(not m.is_const for m in c.methods.values() if m.name != "__init__")
+            if mutable:
+                # 가족(부모·자식) 모두 같은 방식으로
+                root = ancestors(name)[-1]
+                family = [root] + self.all_subclasses(root)
+                _ptr_classes.update(family)
+
+    def is_self_of(self, e, fn):
+        return isinstance(e, ast.Name) and e.id == fn.self_name
+
+    def method_mutates(self, c, m):
+        me = m.self_name
+        for node in ast.walk(m.node):
+            if isinstance(node, (ast.Assign, ast.AugAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for tg in targets:
+                    root = tg
+                    while isinstance(root, (ast.Attribute, ast.Subscript)):
+                        root = root.value
+                    if isinstance(root, ast.Name) and root.id == me and tg is not root:
+                        return True
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                v = node.func.value
+                if isinstance(v, ast.Name) and v.id == me:
+                    other = self.find_method(c.name, node.func.attr)
+                    if other is not None and not other.is_const:
+                        return True
+                elif isinstance(v, ast.Attribute) and isinstance(v.value, ast.Name) and v.value.id == me:
+                    if node.func.attr in ("append", "insert", "pop", "remove", "sort", "reverse", "clear", "extend", "add"):
+                        return True
+                elif self.is_super(v):
+                    other = self.find_method(c.base, node.func.attr) if c.base else None
+                    if other is not None and not other.is_const:
+                        return True
+        return False
+
+    OPERATORS = {"__eq__": "==", "__ne__": "!=", "__lt__": "<", "__le__": "<=", "__gt__": ">", "__ge__": ">=",
+                 "__add__": "+", "__sub__": "-", "__mul__": "*"}
+
+    def emit_class(self, c):
+        ptr = c.name in _ptr_classes
+        head = f"class {c.name}" + (f" : public {c.base}" if c.base else "") + " {\npublic:"
+        lines = [head]
+        doc = ast.get_docstring(c.node)
+        if doc:
+            lines.insert(0, f"// {doc.splitlines()[0]}")
+        after = []
+        for name, v in c.class_attrs:
+            t = self.type_of(v, {})
+            if not known(t):
+                self.note(c.node, f"클래스 변수 {name}의 타입을 알 수 없어요")
+                continue
+            self.cur = None
+            self.env = {}
+            # 클래스 변수 = static 멤버: 클래스 밖에서 처음 값을 정해요
+            lines.append(f"    static {cpp_type(t)} {cname(name)};")
+            after.append(f"{cpp_type(t)} {c.name}::{cname(name)} = {self.expr(v, t)[0]};")
+            if name in c.fields or any(self.find_field(x, name)[0] for x in ancestors(c.name)):
+                self.note(c.node, f"{c.name}의 {name}는 클래스 변수이면서 객체 속성이에요. C++에서는 둘 중 하나만 돼요 (Dog.{name} 처럼 써 주세요)")
+        init = c.methods.get("__init__")
+        order = []
+        if init is not None:
+            for node in ast.walk(init.node):
+                if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store) and isinstance(node.value, ast.Name) \
+                        and node.value.id == init.self_name and node.attr not in order:
+                    order.append(node.attr)
+        names = [n for n in order if n in c.fields] + [n for n in c.fields if n not in order]
+        for name in names:
+            t = c.fields[name]
+            if c.base and self.find_field(c.base, name)[0] is not None:
+                continue  # 부모에게서 물려받은 속성
+            if not known(t):
+                self.note(c.node, f"{c.name}의 속성 {name}의 타입을 알 수 없어서 int로 두었어요")
+                t = INT
+                c.fields[name] = t
+            lines.append(f"    {cpp_type(t)} {cname(name)};")
+        if c.fields or c.class_attrs:
+            lines.append("")
+        ctor = c.methods.get("__init__")
+        if ctor is None and c.base:
+            # __init__이 없으면 부모의 생성자를 그대로 써요
+            base_ctor = self.ctor_of(c.base)
+            if base_ctor and base_ctor.params:
+                ps = [f"{self.param_cpp_type(base_ctor, p, t)}{'' if self.param_cpp_type(base_ctor, p, t).endswith(('&', '*')) else ' '}{cname(p)}"
+                      for p, t in zip(base_ctor.params, base_ctor.param_types)]
+                lines.append(f"    {c.name}({', '.join(ps)}) : {c.base}({', '.join(cname(p) for p in base_ctor.params)}) {{}}")
+        for m in c.methods.values():
+            lines.append(self.emit_method(c, m))
+        if ptr and not c.base and c.subclasses:
+            lines.append(f"    virtual ~{c.name}() {{}}")
+        lines.append("};")
+        if after:
+            lines.append("\n".join(after))
+        return "\n".join(x for x in lines if x)
+
+    def emit_method(self, c, m):
+        self.cur = m
+        self.cur_class = c
+        self.env = dict(m.locals)
+        params = []
+        for i, (p, t) in enumerate(zip(m.params, m.param_types)):
+            if not known(t):
+                self.note(m.node, f"{c.name}.{m.name}의 매개변수 {p}의 타입을 알 수 없어서 int로 두었어요")
+                t = INT
+                m.param_types[i] = t
+            self.env[p] = t
+            pt = self.param_cpp_type(m, p, t)
+            default = ""
+            di = i - (len(m.params) - len(m.defaults))
+            if di >= 0:
+                default = " = " + self.expr(m.defaults[di], t)[0]
+            params.append(f"{pt}{'' if pt.endswith(('&', '*')) else ' '}{cname(p)}{default}")
+        ret = m.ret if known(m.ret) else NONE
+        if not known(m.ret) and m.ret not in (None, NONE):
+            self.note(m.node, f"{c.name}.{m.name}가 돌려주는 값의 타입을 알 수 없어서 int로 두었어요")
+            ret = INT
+        self.ret_type = ret
+        declared = set(m.params)
+        body_stmts = m.node.body
+        if ast.get_docstring(m.node):
+            body_stmts = body_stmts[1:]
+        init_list = ""
+        if m.name == "__init__":
+            # super().__init__(…) 은 C++에서 : 부모(…) 로 써요
+            rest = []
+            inits = []
+            leading = True
+            for st in body_stmts:
+                if (isinstance(st, ast.Expr) and isinstance(st.value, ast.Call) and isinstance(st.value.func, ast.Attribute)
+                        and st.value.func.attr == "__init__" and self.is_super(st.value.func.value) and c.base):
+                    base_ctor = self.ctor_of(c.base)
+                    inits.insert(0, f"{c.base}({self.call_args(base_ctor, st.value)})")
+                    continue
+                if (leading and isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Attribute)
+                        and self.is_self(st.targets[0].value) and st.targets[0].attr in c.fields
+                        and m.self_name not in names_in(st.value)):
+                    # self.name = name  →  : name(name)  (초기화 목록)
+                    attr = st.targets[0].attr
+                    ft = c.fields[attr]
+                    if not ((isinstance(st.value, (ast.List, ast.Dict, ast.Set)) and not getattr(st.value, "elts", getattr(st.value, "keys", None)))):
+                        inits.append(f"{cname(attr)}({self.expr(st.value, ft)[0]})")
+                    continue
+                leading = False
+                rest.append(st)
+            if inits:
+                init_list = " : " + ", ".join(inits)
+            body = self.block(rest, 2, declared, hoist=True)
+            self.cur = None
+            self.cur_class = None
+            text = f"    {c.name}({', '.join(params)}){init_list} {{\n{body}    }}"
+            return text if body.strip() else f"    {c.name}({', '.join(params)}){init_list} {{}}"
+        const = " const" if m.is_const else ""
+        pure = (len(body_stmts) == 1 and isinstance(body_stmts[0], ast.Raise) and body_stmts[0].exc is not None
+                and "NotImplementedError" in names_in(body_stmts[0].exc))
+        if pure or (len(body_stmts) == 1 and isinstance(body_stmts[0], ast.Pass) and ret != NONE):
+            body = ""
+        else:
+            body = self.block(body_stmts, 2, declared, hoist=True)
+        base_m = self.find_method(c.base, m.name) if c.base else None
+        overridden = any(self.find_method(sc, m.name) is not None and self.classes[sc].methods.get(m.name)
+                         for sc in self.all_subclasses(c.name))
+        doc = ast.get_docstring(m.node)
+        comment = f"    // {doc.splitlines()[0]}\n" if doc else ""
+        if m.name in ("__str__", "__repr__"):
+            if m.name == "__repr__" and "__str__" in c.methods:
+                return ""
+            sig = f"string str(){const}"
+        elif m.name == "__len__":
+            sig = f"int size(){const}"
+        elif m.name in self.OPERATORS:
+            sig = f"{cpp_type(ret)} operator{self.OPERATORS[m.name]}({', '.join(params)}){const}"
+        else:
+            rt = cpp_type(ret)
+            if is_obj(ret) and not is_ptr_obj(ret) and any(
+                    isinstance(n, ast.Return) and n.value is not None and isinstance(n.value, ast.Name) and n.value.id == m.self_name
+                    for n in ast.walk(m.node)):
+                # return self: 복사하지 않고 자기 자신을 돌려줘요 (p.move(1, 2).move(3, 4) 가 되게)
+                rt = f"{'const ' if m.is_const else ''}{rt} &"
+            sig = f"{rt}{'' if rt.endswith(('&', '*')) else ' '}{cname(m.name)}({', '.join(params)}){const}"
+            if m.static:
+                sig = "static " + sig
+        if base_m is not None:
+            sig += " override"
+        elif overridden or pure or (c.subclasses and m.name in ("__str__", "__repr__")):
+            sig = "virtual " + sig
+        self.cur = None
+        self.cur_class = None
+        if pure:
+            # 자식 클래스가 꼭 만들어야 하는 메서드 (순수 가상 함수)
+            return f"{comment}    {sig.replace(' override', '')} = 0;"
+        if not body:
+            return f"{comment}    {sig} {{ return {{}}; }}"
+        return f"{comment}    {sig} {{\n{body}    }}"
+
+    def method_cpp_name(self, meth):
+        if meth.name in ("__str__", "__repr__"):
+            return "str"
+        if meth.name == "__len__":
+            return "size"
+        if meth.name in self.OPERATORS:
+            return f"operator{self.OPERATORS[meth.name]}"
+        return cname(meth.name)
+
+    def all_subclasses(self, name):
+        out = []
+        for sc in self.classes[name].subclasses:
+            out.append(sc)
+            out.extend(self.all_subclasses(sc))
+        return out
 
     def mutated(self, f, name):
         """함수 안에서 이 리스트/딕셔너리를 바꾸나요? (그러면 참조로 받아서 밖에서도 바뀌게 해요)"""
@@ -977,6 +1555,10 @@ class Converter:
                     self.note(None, f"변수 '{name}'의 타입을 알 수 없어서 int로 두었어요")
                     t = INT
                     self.env[name] = t
+                if is_obj(t) and not is_ptr_obj(t):
+                    ctor = self.ctor_of(t[1])
+                    if ctor is not None and len(ctor.params) > len(ctor.defaults):
+                        self.note(None, f"객체 변수 '{name}'는 블록 안에서 처음 만들어져서 미리 만들 수 없어요. 블록 밖에서 먼저 만들어 주세요")
                 dv = default_value(t)
                 out.append(f"{ind}{cpp_type(t)} {cname(name)}{(' = ' + dv) if dv else ''};")
                 declared.add(name)
@@ -1086,7 +1668,9 @@ class Converter:
         if isinstance(s, ast.FunctionDef):
             self.unsupported(s, "함수 안의 함수")
         if isinstance(s, ast.ClassDef):
-            self.unsupported(s, "클래스(class)")
+            self.unsupported(s, "함수 안의 클래스")
+        if isinstance(s, ast.Raise):
+            return ind + self.raise_stmt(s) + ";"
         self.unsupported(s, type(s).__name__)
 
     def declare(self, name, t, value_code, declared, ind):
@@ -1111,8 +1695,16 @@ class Converter:
             if isinstance(tg, ast.Name):
                 t = self.env.get(tg.id) or self.globals.get(tg.id) or self.type_of(s.value, self.env)
                 vt = self.type_of(s.value, self.env)
-                if known(t) and known(vt) and t != vt and not (is_num(t) and is_num(vt)) and t[0] == vt[0] == "list" is False:
+                if known(t) and known(vt) and t != vt and not (is_num(t) and is_num(vt)) and not (t[0] == vt[0] == "list") and not (is_obj(t) and is_obj(vt)):
                     self.note(s, f"변수 '{tg.id}'에 다른 종류의 값을 넣어요. C++에서는 변수의 타입이 바뀌지 않아요")
+                if (is_obj(t) and not is_ptr_obj(t) and isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Name)
+                        and s.value.func.id == t[1] and tg.id not in declared and tg.id not in self.global_names_for_scope()):
+                    # d = Dog("바둑이")  →  Dog d("바둑이");
+                    declared.add(tg.id)
+                    self.env[tg.id] = t
+                    args = self.call_args(self.ctor_of(t[1]), s.value)
+                    out.append(f"{ind}{t[1]} {cname(tg.id)}{'(' + args + ')' if args else ''};")
+                    continue
                 out.append(self.declare(tg.id, t, self.expr(s.value, t)[0], declared, ind))
             elif isinstance(tg, (ast.Tuple, ast.List)):
                 if not isinstance(s.value, (ast.Tuple, ast.List)) or len(s.value.elts) != len(tg.elts):
@@ -1135,6 +1727,9 @@ class Converter:
                         out.append(self.declare(x.id, self.env.get(x.id) or vt, tn, declared, ind))
                     else:
                         out.append(f"{ind}{self.expr(x)[0]} = {tn};")
+            elif isinstance(tg, ast.Attribute):
+                ft = self.type_of(tg, self.env)
+                out.append(f"{ind}{self.expr(tg)[0]} = {self.expr(s.value, ft)[0]};")
             elif isinstance(tg, ast.Subscript):
                 base_t = self.type_of(tg.value, self.env)
                 target = self.subscript(tg, store=True)
@@ -1151,6 +1746,9 @@ class Converter:
             t = self.env.get(tg.id) or self.globals.get(tg.id) or UNKNOWN
         elif isinstance(tg, ast.Subscript):
             name = self.subscript(tg, store=True)
+            t = self.type_of(tg, self.env)
+        elif isinstance(tg, ast.Attribute):
+            name = self.expr(tg)[0]
             t = self.type_of(tg, self.env)
         else:
             self.unsupported(s, "이런 곳에 값 넣기")
@@ -1292,7 +1890,13 @@ class Converter:
             self.tmp += 1
             item = f"item{self.tmp}"
             return f"{ind}for ({cpp_type(et)} {item} : {self.expr(it)[0]}) {{\n{ind}    {name} = {item};\n{body}{ind}}}"
-        return f"{ind}for ({cpp_type(et)} {name} : {self.expr(it)[0]}) {{\n{body}{ind}}}"
+        vt = cpp_type(et)
+        if is_obj(et) and not is_ptr_obj(et):
+            # 객체는 복사하지 않고 그대로 써요 (파이썬처럼 고치면 원래 객체가 바뀌어요)
+            const = isinstance(it, ast.Name) and self.cur is not None and it.id in self.cur.params and \
+                self.param_cpp_type(self.cur, it.id, self.env.get(it.id)).startswith("const")
+            vt = f"{'const ' if const else ''}{vt} &"
+        return f"{ind}for ({vt}{'' if vt.endswith(('&', '*')) else ' '}{name} : {self.expr(it)[0]}) {{\n{body}{ind}}}"
 
     def reindent(self, text, delta):
         if delta >= 0:
@@ -1305,6 +1909,8 @@ class Converter:
         body = self.block(s.body, depth + 1, set(declared))
         out = f"{ind}try {{\n{body}{ind}}}"
         for h in s.handlers:
+            if h.name:
+                self.env[h.name] = EXC
             hb = self.block(h.body, depth + 1, set(declared))
             name = h.type.id if isinstance(h.type, ast.Name) else None
             if h.type is None or name in ("Exception", "BaseException"):
@@ -1316,10 +1922,29 @@ class Converter:
             else:
                 self.note(h, f"except {name}은(는) C++에서 같은 예외가 없어서 catch (...)로 바꿨어요")
                 catch = "..."
+            if h.name and catch == "...":
+                catch = "const exception &" + cname(h.name)
+            elif h.name:
+                catch = catch[:-1] + cname(h.name)
             out += f" catch ({catch}) {{\n{hb}{ind}}}"
         if s.orelse or s.finalbody:
             self.unsupported(s, "try의 else/finally")
         return out
+
+    def raise_stmt(self, s):
+        """raise ValueError("…")  →  throw invalid_argument("…")"""
+        self.includes.add("stdexcept")
+        exc = s.exc
+        if exc is None:
+            return "throw"
+        name = exc.func.id if isinstance(exc, ast.Call) and isinstance(exc.func, ast.Name) else exc.id if isinstance(exc, ast.Name) else None
+        cpp = {"ValueError": "invalid_argument", "IndexError": "out_of_range", "KeyError": "out_of_range",
+               "Exception": "runtime_error", "RuntimeError": "runtime_error", "ZeroDivisionError": "runtime_error",
+               "NotImplementedError": "logic_error", "TypeError": "invalid_argument"}.get(name)
+        if cpp is None:
+            self.unsupported(s, f"raise {name}")
+        msg = self.to_str(exc.args[0]) if isinstance(exc, ast.Call) and exc.args else '""'
+        return f"throw {cpp}({msg})"
 
     def const_int(self, e):
         if isinstance(e, ast.Constant) and isinstance(e.value, int):
@@ -1378,10 +2003,22 @@ class Converter:
     def out_expr(self, e):
         """cout으로 내보낼 모양 (실수, 참/거짓, 리스트는 파이썬처럼)."""
         t = self.type_of(e, self.env)
+        if is_obj(t):
+            return self.obj_str(e, t)
+        if t == EXC:
+            return f"{self.expr_paren(e, 16)}.what()"
         if t in (FLOAT, BOOL) or (t and t[0] in ("list", "dict", "set")):
+            if t[0] in ("list", "set", "dict") and any(is_obj(x) for x in t[1:]):
+                self.unsupported(e, "객체가 든 리스트 출력")
             self.need("py_str")
             return f"py_str({self.expr(e, t)[0]})"
         return self.expr_paren(e, 11)
+
+    def obj_str(self, e, t):
+        """print(객체), str(객체): __str__ 이 바뀐 str() 메서드를 불러요."""
+        if self.find_method(t[1], "__str__") is None and self.find_method(t[1], "__repr__") is None:
+            self.unsupported(e, f"__str__이 없는 {t[1]} 객체 출력")
+        return f"{self.expr_paren(e, 16)}{'->' if is_ptr_obj(t) else '.'}str()"
 
     # ---------- 식 ----------
     def cond(self, e):
@@ -1408,6 +2045,10 @@ class Converter:
             return self.expr(e, STR)[0]
         if t == INT:
             return f"to_string({self.expr(e)[0]})"
+        if is_obj(t):
+            return self.obj_str(e, t)
+        if t == EXC:
+            return f"string({self.expr_paren(e, 16)}.what())"
         self.need("py_str")
         return f"py_str({self.expr(e)[0]})"
 
@@ -1432,6 +2073,8 @@ class Converter:
         if isinstance(e, ast.Name):
             if e.id in ("True", "False"):
                 return ("true" if e.id == "True" else "false"), 17
+            if self.is_self(e):
+                return ("this", 17) if self.cur.cls.name in _ptr_classes else ("*this", 15)
             return cname(e.id), 17
         if isinstance(e, ast.JoinedStr):
             return self.fstring(e), 12
@@ -1486,10 +2129,71 @@ class Converter:
                     return "M_E", 17
                 if e.attr == "inf":
                     return "INFINITY", 17
-            self.unsupported(e, f".{e.attr}")
+            return self.attribute(e), 16
         if isinstance(e, ast.Tuple):
             self.unsupported(e, "튜플")
         self.unsupported(e, type(e).__name__)
+
+    def attribute(self, e):
+        """self.x → x (또는 this->x), 객체.x → 객체.x / 객체->x, 클래스.x → 클래스::x"""
+        if isinstance(e.value, ast.Name) and e.value.id in self.classes:
+            owner, _ = self.class_attr(e.value.id, e.attr)
+            if owner is None:
+                self.unsupported(e, f"{e.value.id}.{e.attr}")
+            return f"{owner.name}::{cname(e.attr)}"
+        t = self.type_of(e.value, self.env)
+        if not is_obj(t):
+            self.unsupported(e, f".{e.attr}")
+        ft, owner = self.find_field(t[1], e.attr)
+        meth = self.find_method(t[1], e.attr) if ft is None else None
+        if meth is not None and meth.prop:
+            # @property: 괄호 없이 읽지만 C++에서는 메서드를 불러요
+            call = f"{cname(e.attr)}()"
+            return call if self.is_self(e.value) else f"{self.expr_paren(e.value, 16)}{'->' if is_ptr_obj(t) else '.'}{call}"
+        if ft is None:
+            owner, _ = self.class_attr(t[1], e.attr)
+            if owner is None:
+                self.unsupported(e, f"{t[1]}에 없는 속성 .{e.attr}")
+            if self.is_self(e.value):
+                return f"{owner.name}::{cname(e.attr)}"
+        if self.is_self(e.value):
+            return f"this->{cname(e.attr)}" if e.attr in self.env else cname(e.attr)
+        return f"{self.expr_paren(e.value, 16)}{'->' if is_ptr_obj(t) else '.'}{cname(e.attr)}"
+
+    def is_simple(self, e):
+        """두 번 써도 되는 식 (이름, 속성, 상수)."""
+        while isinstance(e, ast.Attribute):
+            e = e.value
+        return isinstance(e, (ast.Name, ast.Constant))
+
+    def call_args(self, fi, call):
+        """사용자 함수/메서드에 넘길 값들 (매개변수 타입에 맞춰서)."""
+        if call.keywords:
+            if fi is None:
+                self.unsupported(call, "이름을 붙여 넘기는 값(a=1)")
+            # 이름 붙인 값은 순서대로 늘어놓아요: f(a, b=2) → f(a, 2)
+            by_name = {kw.arg: kw.value for kw in call.keywords}
+            if None in by_name or any(k not in fi.params for k in by_name):
+                self.unsupported(call, "이런 이름 붙인 값")
+            vals = list(call.args)
+            for p_i in range(len(call.args), len(fi.params)):
+                p = fi.params[p_i]
+                if p in by_name:
+                    vals.append(by_name.pop(p))
+                elif by_name:
+                    di = p_i - (len(fi.params) - len(fi.defaults))
+                    if di < 0:
+                        self.unsupported(call, "이런 이름 붙인 값")
+                    vals.append(fi.defaults[di])
+                else:
+                    break
+            args = vals
+        else:
+            args = call.args
+        out = []
+        for i, a in enumerate(args):
+            out.append(self.expr(a, fi.param_types[i] if fi is not None and i < len(fi.param_types) else None)[0])
+        return ", ".join(out)
 
     def cond_paren(self, e, need=15):
         code = self.cond(e)
@@ -1526,6 +2230,12 @@ class Converter:
         a = self.type_of(e.left, self.env)
         b = self.type_of(e.right, self.env)
         op = e.op
+        if is_obj(a):
+            sym, prec = {ast.Add: ("+", 12), ast.Sub: ("-", 12), ast.Mult: ("*", 13)}.get(type(op), (None, 0))
+            if sym is None or self.find_method(a[1], {"+": "__add__", "-": "__sub__", "*": "__mul__"}[sym]) is None:
+                self.unsupported(e, f"{a[1]} 객체의 이 계산 (__add__ 같은 메서드가 필요해요)")
+            left = f"*{self.expr_paren(e.left, 15)}" if is_ptr_obj(a) else self.expr_paren(e.left, prec)
+            return f"{left} {sym} {self.expr_paren(e.right, prec + 1, a)}", prec
         if isinstance(op, ast.Add):
             if a == STR or b == STR:
                 left = self.expr_paren(e.left, 12, STR)
@@ -1609,6 +2319,24 @@ class Converter:
                      ast.Gt: (">", 10), ast.GtE: (">=", 10)}[type(op)]
         ta = self.type_of(a, self.env)
         tb = self.type_of(b, self.env)
+        if is_obj(ta):
+            dunder = {v: k for k, v in self.OPERATORS.items()}[sym]
+            has = lambda d: self.find_method(ta[1], d) is not None
+            star = "*" if is_ptr_obj(ta) else ""
+            if not has(dunder):
+                if sym == "!=" and has("__eq__"):
+                    # 파이썬은 __eq__ 의 반대로 != 를 해요
+                    return f"!({star}{self.expr_paren(a, 15)} == {self.expr_paren(b, 10)})", 15
+                if sym in (">", "<") and has({">": "__lt__", "<": "__gt__"}[sym]) and is_obj(tb):
+                    # a > b  →  b < a  (파이썬도 이렇게 해요)
+                    other = "*" if is_ptr_obj(tb) else ""
+                    return f"{other}{self.expr_paren(b, 15)} {'<' if sym == '>' else '>'} {self.expr_paren(a, prec + 1)}", prec
+                if sym in ("==", "!=") and is_ptr_obj(ta):
+                    pass  # 같은 객체인지 비교 (파이썬의 기본 == 과 같아요)
+                else:
+                    self.unsupported(a, f"{ta[1]} 객체의 {sym} 비교 ({dunder} 메서드가 필요해요)")
+            elif star:
+                return f"*{self.expr_paren(a, 15)} {sym} {self.expr_paren(b, prec + 1)}", prec
         la = self.expr_paren(a, prec + 1)
         rb = self.expr_paren(b, prec + 1)
         if ta == STR and tb == STR and isinstance(a, ast.Constant) and isinstance(b, ast.Constant):
@@ -1676,13 +2404,13 @@ class Converter:
         if isinstance(f, ast.Name):
             n = f.id
             if n in self.funcs:
-                fi = self.funcs[n]
-                out = []
-                for i, a in enumerate(args):
-                    out.append(self.expr(a, fi.param_types[i] if i < len(fi.param_types) else None)[0])
-                if e.keywords:
-                    self.unsupported(e, "이름을 붙여 넘기는 값(a=1)")
-                return f"{cname(n)}({', '.join(out)})", 16
+                return f"{cname(n)}({self.call_args(self.funcs[n], e)})", 16
+            if n in self.classes:
+                ctor = self.ctor_of(n)
+                if ctor is None and args:
+                    self.unsupported(e, f"__init__이 없는 {n}에 값 넘기기")
+                code = f"{n}({self.call_args(ctor, e)})"
+                return (f"new {code}", 15) if n in _ptr_classes else (code, 16)
             return self.builtin_call(e, n, args, want)
         if isinstance(f, ast.Attribute):
             return self.method_call(e, f, args)
@@ -1694,7 +2422,13 @@ class Converter:
             self.need("py_input")
             return f"input({self.expr(args[0], STR)[0] if args else ''})", 16
         if n == "len":
+            if is_obj(t0):
+                if self.find_method(t0[1], "__len__") is None:
+                    self.unsupported(e, f"__len__이 없는 {t0[1]}의 len()")
+                return f"{self.expr_paren(args[0], 16)}{'->' if is_ptr_obj(t0) else '.'}size()", 16
             return f"(int){self.expr_paren(args[0], 15)}.size()", 15
+        if n == "isinstance":
+            self.unsupported(e, "isinstance")
         if n == "int":
             if t0 == STR:
                 return f"stoi({self.expr(args[0])[0]})", 16
@@ -1720,6 +2454,9 @@ class Converter:
             if len(args) == 1:
                 if not (t0 and t0[0] in ("list", "set")):
                     self.unsupported(e, f"{n}(…)")
+                if not self.is_simple(args[0]) and t0[0] == "list":
+                    self.need("py_sum")
+                    return f"py_{n}({self.expr(args[0])[0]})", 16
                 seq = self.expr_paren(args[0], 15)
                 return f"*{n}_element({seq}.begin(), {seq}.end())", 15
             t = self.type_of(e, self.env)
@@ -1730,6 +2467,9 @@ class Converter:
             for v in vals[1:]:
                 code = f"{n}({code}, {v})"
             return code, 16
+        if n == "sum" and not self.is_simple(args[0]) and t0 and t0[0] == "list":
+            self.need("py_sum")
+            return f"py_sum({self.expr(args[0])[0]})", 16
         if n == "sum":
             self.includes.add("numeric")
             seq = self.expr_paren(args[0], 15)
@@ -1791,7 +2531,27 @@ class Converter:
                 self.need("py_randint")
                 return f"py_randint({self.expr(args[0])[0]}, {self.expr(args[1])[0]})", 16
             self.unsupported(e, f"random.{m}")
+        if isinstance(obj, ast.Name) and obj.id in self.classes and obj.id not in self.env:
+            meth = self.find_method(obj.id, m)
+            if meth is None or not meth.static:
+                self.unsupported(e, f"{obj.id}.{m}() (@staticmethod 가 아닌 메서드)")
+            return f"{obj.id}::{cname(m)}({self.call_args(meth, e)})", 16
+        if self.is_super(obj):
+            c = self.cur_class
+            meth = self.find_method(c.base, m) if c and c.base else None
+            if meth is None:
+                self.unsupported(e, f"super().{m}()")
+            owner = next(x for x in ancestors(c.base) if m in self.classes[x].methods)
+            return f"{owner}::{self.method_cpp_name(meth)}({self.call_args(meth, e)})", 16
         t = self.type_of(obj, self.env)
+        if is_obj(t):
+            meth = self.find_method(t[1], m)
+            if meth is None:
+                self.unsupported(e, f"{t[1]}에 없는 메서드 .{m}()")
+            call = f"{self.method_cpp_name(meth)}({self.call_args(meth, e)})"
+            if self.is_self(obj):
+                return call, 16
+            return f"{self.expr_paren(obj, 16)}{'->' if is_ptr_obj(t) else '.'}{call}", 16
         o = self.expr_paren(obj, 16)
         a = [self.expr(x)[0] for x in args]
         if isinstance(obj, ast.Constant) and isinstance(obj.value, str) and m == "join":

@@ -1307,6 +1307,19 @@ class Parser {
   primary() {
     const tok = this.cur;
     if (this.cpp && this.is("[")) return this.lambda();
+    if (this.cpp && ["int", "double", "float", "char", "bool", "long", "short", "unsigned"].includes(tok.v) && tok.k === "id" &&
+        (this.is("(", this.peek()) || this.is("{", this.peek()))) {
+      // int(3.7), double(n), int() : 함수 모양 형 변환 (값이 없으면 0)
+      const specs = this.declSpecs();
+      if (this.is("{")) return { k: "construct", type: specs.type, list: this.initializer(), line: tok.line };
+      this.expect("(");
+      const args = [];
+      if (!this.is(")")) {
+        do args.push(this.assignment()); while (this.accept(","));
+      }
+      this.expect(")");
+      return { k: "construct", type: specs.type, args, line: tok.line };
+    }
     if (this.cpp && tok.k === "id" && this.is("<", this.peek())) {
       const base = tok.v.startsWith("std::") ? tok.v.slice(5) : tok.v;
       if ((base === "greater" || base === "less") && (tok.v.startsWith("std::") || this.usingStd)) {

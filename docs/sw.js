@@ -4,7 +4,7 @@
  */
 "use strict";
 
-const CACHE = "pybridge-v11";
+const CACHE = "pybridge-v12";
 const APP_FILES = [
   "./", "./index.html", "./style.css", "./worker.js", "./py/runner.py", "./py/convert.py",
   "./js/app.js", "./js/editor.js", "./js/engine.js", "./js/store.js",

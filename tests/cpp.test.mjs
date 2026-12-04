@@ -455,3 +455,9 @@ for (const [name, code, want, inputs] of STAGE6) {
     else ok(code, want, inputs);
   });
 }
+
+test("C++: 함수 모양 형 변환 int(x), double(n), 값 없는 T()", () => {
+  ok("#include <iostream>\n#include <string>\nusing namespace std;\ntemplate <typename T> T zero() { T s = T(); return s; }\n" +
+    "int main() { cout << int() << \" \" << double() << \" \" << int(3.7) << \" \" << double(7) / 2 << \" \" << int{} << \" \" << char(65) << \" \" << zero<int>() + 5 << zero<string>() + \"x\" << endl; }",
+  "0 0 3 3.5 0 A 5x\n");
+});
