@@ -5,7 +5,7 @@ export const EXAMPLES = [
     lang: "python",
     name: "첫 만남",
     about: "input()으로 이름과 나이를 묻고 답하기",
-    code: `# 파이브릿지에 온 걸 환영해요!
+    code: `# 불씨에 온 걸 환영해요!
 # 오른쪽 위 [실행]을 누르면 이 코드가 실행돼요.
 
 name = input("이름이 뭐예요? ")

@@ -1,4 +1,4 @@
-package com.pybridge.app
+package com.bulssi.app
 
 import android.content.Context
 import android.webkit.WebResourceResponse

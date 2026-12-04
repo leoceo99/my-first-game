@@ -1,4 +1,4 @@
-// 파이브릿지 화면을 움직이는 메인 코드.
+// 불씨 화면을 움직이는 메인 코드.
 
 import { CodeEditor } from "./editor.js";
 import { Engine } from "./engine.js";
@@ -112,7 +112,7 @@ function openFile(file) {
   $("#file-name-text").textContent = file.name;
   $("#lang-badge").textContent = LANGS[file.lang].name;
   $("#lang-badge").dataset.lang = file.lang;
-  document.title = `${file.name} · 파이브릿지`;
+  document.title = `${file.name} · 불씨`;
   resetOutput(true);
   $("#answer-form").hidden = true;
   if (shownLang !== file.lang) {
@@ -686,7 +686,7 @@ $("#btn-rename").addEventListener("click", async () => {
 function openFileName() {
   const file = store.current();
   $("#file-name-text").textContent = file.name;
-  document.title = `${file.name} · 파이브릿지`;
+  document.title = `${file.name} · 불씨`;
   renderFileList();
 }
 
@@ -745,4 +745,4 @@ fitViewport();
 registerServiceWorker();
 
 // 테스트에서 상태를 살펴볼 수 있게 열어 둬요.
-window.pybridge = { engines, editor, store, get engine() { return cur(); } };
+window.bulssi = { engines, editor, store, get engine() { return cur(); } };

@@ -14,7 +14,7 @@ const square = readFileSync(join(root, "docs/icons/icon-square.svg"), "utf8");
 const rounded = readFileSync(join(root, "docs/icons/icon.svg"), "utf8");
 
 const targets = [
-  ["apps/ios/PyBridge.swiftpm/Assets.xcassets/AppIcon.appiconset/icon-1024.png", 1024, square],
+  ["apps/ios/Bulssi.swiftpm/Assets.xcassets/AppIcon.appiconset/icon-1024.png", 1024, square],
   ...[["mdpi", 48], ["hdpi", 72], ["xhdpi", 96], ["xxhdpi", 144], ["xxxhdpi", 192]].map(([d, s]) => [
     `apps/android/app/src/main/res/mipmap-${d}/ic_launcher.png`, s, square,
   ]),

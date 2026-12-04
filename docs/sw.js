@@ -1,10 +1,10 @@
-/* 파이브릿지 서비스 워커.
+/* 불씨 서비스 워커.
  *
  * 앱과 파이썬 엔진 파일을 저장해 두어서, 한 번 열고 나면 인터넷 없이도 실행돼요.
  */
 "use strict";
 
-const CACHE = "pybridge-v18";
+const CACHE = "bulssi-v19";
 const APP_FILES = [
   "./", "./index.html", "./style.css", "./worker.js", "./py/runner.py", "./py/convert.py",
   "./js/app.js", "./js/editor.js", "./js/engine.js", "./js/store.js",

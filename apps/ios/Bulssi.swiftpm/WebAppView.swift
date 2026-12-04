@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// 파이브릿지 웹 엔진을 보여 주는 화면.
-/// 웹 쪽에서 window.webkit.messageHandlers.pybridge.postMessage({type, ...}) 로 기기 기능을 부탁할 수 있어요.
+/// 불씨 웹 엔진을 보여 주는 화면.
+/// 웹 쪽에서 window.webkit.messageHandlers.bulssi.postMessage({type, ...}) 로 기기 기능을 부탁할 수 있어요.
 struct WebAppView: UIViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge() }
 
@@ -15,10 +15,10 @@ struct WebAppView: UIViewRepresentable {
 
         // 웹 쪽이 "앱 안에서 돌고 있다"는 걸 알 수 있게, 페이지보다 먼저 표시를 넣어 둬요
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        let flag = "window.PYBRIDGE_NATIVE = { platform: 'ios', version: '\(version)' };"
+        let flag = "window.BULSSI_NATIVE = { platform: 'ios', version: '\(version)' };"
         config.userContentController.addUserScript(
             WKUserScript(source: flag, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        config.userContentController.add(context.coordinator, name: "pybridge")
+        config.userContentController.add(context.coordinator, name: "bulssi")
 
         let web = WKWebView(frame: .zero, configuration: config)
         web.isOpaque = false
@@ -53,7 +53,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUI
             share(name: name, text: body["text"] as? String ?? "")
         case "engine":
             // 엔진 상태를 기기 기록(콘솔)에 남겨요. 자동 시험(CI)에서 이 줄을 찾아요
-            NSLog("PYBRIDGE engine %@ %@ %@", body["lang"] as? String ?? "", body["state"] as? String ?? "",
+            NSLog("BULSSI engine %@ %@ %@", body["lang"] as? String ?? "", body["state"] as? String ?? "",
                   body["label"] as? String ?? "")
         case "haptic":
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()

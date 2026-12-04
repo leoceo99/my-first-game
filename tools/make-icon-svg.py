@@ -1,10 +1,9 @@
 """앱 아이콘 그림(SVG) 만들기.
 
-뜻: 파이브릿지 = 파이썬(Py)과 C/C++ 를 잇는 다리.
-  - 'Py' 와 'C' 가 강 양쪽 기슭에 서 있고, 금빛 아치 다리가 둘을 이어요.
-  - 다리 한가운데에 등불이 매달려 있어요. 물에 다리와 글자가 비쳐요.
-  - 색은 게임 「등불」의 밤하늘(#03020a → #0c0e26 → #121634 → 검정, 별)과 등불 빛(따뜻한 금빛).
-  - 글자는 JetBrains Mono(SIL OFL) 글꼴의 모양을 선(path)으로 바꿔 넣어서, SVG 만으로 어디서나 똑같이 보여요.
+뜻: 불씨 = 코드 한 줄에서 피어나는 작은 불씨가 큰 게임이 돼요.
+  - 코드 입력 자리(프롬프트 '>')와 깜빡이는 커서 '_', 그 커서에서 불꽃이 피어올라요. 불티가 위로 날려요.
+  - 색은 게임 「등불」의 밤하늘(#03020a → #0c0e26 → #121634 → 검정, 별)과 등불 빛(따뜻한 금빛·주황).
+  - '>' 는 JetBrains Mono(SIL OFL) 글꼴의 모양을 선(path)으로 바꿔 넣어서, SVG 만으로 어디서나 똑같이 보여요.
 
 사용법: python3 tools/make-icon-svg.py   (fonttools 필요: pip install fonttools, 인터넷으로 글꼴을 받아요)
 결과: docs/icons/icon.svg (둥근 모서리, 웹용), docs/icons/icon-square.svg (모서리 없음, 앱 아이콘용)
@@ -53,69 +52,71 @@ def text_path(font, text, height, center_x, baseline):
     return f'<path transform="translate({center_x - (lo + hi) / 2:.1f} {baseline})" d="{" ".join(cmds)}"/>'
 
 
-def arch_y(x, x0, x1, y_end, y_peak):
-    t = (x - x0) / (x1 - x0)
-    return y_end - 4 * t * (1 - t) * (y_end - y_peak)
+def flame(cx, bottom, h, w):
+    """위가 뾰족하고 아래가 둥근 불꽃 (왼쪽에 작은 혀가 하나 있어요)"""
+    t, s = bottom - h, w / 2
+    return (f"M{cx} {t} C{cx + s * .35} {t + h * .22} {cx + s} {t + h * .40} {cx + s} {t + h * .66} "
+            f"C{cx + s} {bottom - h * .12} {cx + s * .55} {bottom} {cx} {bottom} "
+            f"C{cx - s * .55} {bottom} {cx - s} {bottom - h * .12} {cx - s} {t + h * .66} "
+            f"C{cx - s} {t + h * .48} {cx - s * .72} {t + h * .38} {cx - s * .6} {t + h * .22} "
+            f"C{cx - s * .42} {t + h * .36} {cx - s * .22} {t + h * .42} {cx - s * .12} {t + h * .48} "
+            f"C{cx - s * .18} {t + h * .28} {cx - s * .08} {t + h * .12} {cx} {t} Z")
 
 
 def build(rounded):
-    font = load_font("JetBrains Mono", 800, "PyC")
-    base, deck_y = 636, 730
-    words = text_path(font, "Py", 330, 290, base) + text_path(font, "C", 330, 750, base)
-
-    x0, x1, y_end, y_peak = 262, 778, 420, 228
-    points = " ".join(f"{x},{arch_y(x, x0, x1, y_end, y_peak):.1f}" for x in range(x0, x1 + 1, 4))
-    arch = f'<polyline points="{points}" fill="none" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>'
-    deck = f'<rect x="130" y="{deck_y}" width="764" height="30" rx="15" stroke="none"/>'
-    lantern = ('<line x1="520" y1="236" x2="520" y2="318" stroke-width="8"/>'
-               '<rect x="490" y="300" width="60" height="22" rx="8" stroke="none"/>'
-               '<rect x="494" y="318" width="52" height="74" rx="18" stroke="none"/>'
-               '<rect x="500" y="388" width="40" height="14" rx="6" stroke="none"/>')
-    shape = words + arch + deck + lantern
+    font = load_font("JetBrains Mono", 800, ">")
+    prompt = text_path(font, ">", 470, 340, 780)
+    fx, cursor_y = 670, 720  # 불꽃(커서) 자리
+    outer = flame(fx, cursor_y - 8, 440, 262)
+    inner = flame(fx, cursor_y - 18, 230, 120)
+    cursor = f'<rect x="{fx - 105}" y="{cursor_y}" width="210" height="58" rx="17" fill="url(#gold)"/>'
 
     stars = []
-    for i in range(34):
+    for i in range(30):
         def r(n):
             v = math.sin(i * 127.1 + n * 311.7) * 43758.5453
             return v - math.floor(v)
-        stars.append(f'<circle cx="{r(1) * SIZE:.0f}" cy="{r(2) * 520:.0f}" r="{1.2 + r(3) * 2.4:.1f}" '
-                     f'fill="#fff" opacity="{0.2 + r(4) * 0.55:.2f}"/>')
-    ripples = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="5" rx="2.5" fill="#ffd685" opacity=".3"/>'
-                      for x, y, w in ((310, 790, 120), (560, 812, 170), (400, 850, 90), (640, 880, 60)))
+        stars.append(f'<circle cx="{r(1) * SIZE:.0f}" cy="{r(2) * 560:.0f}" r="{1.2 + r(3) * 2.2:.1f}" '
+                     f'fill="#fff" opacity="{0.18 + r(4) * 0.5:.2f}"/>')
+    sparks = "".join(
+        f'<rect x="{x - z / 2}" y="{y - z / 2}" width="{z}" height="{z}" rx="{z / 4}" fill="#ffd685" '
+        f'opacity="{o}" transform="rotate(45 {x} {y})"/>'
+        for x, y, z, o in ((800, 260, 18, .9), (852, 368, 11, .7), (578, 230, 13, .8), (735, 160, 10, .6), (900, 220, 8, .5)))
 
     clip = f'<clipPath id="round"><rect width="{SIZE}" height="{SIZE}" rx="230"/></clipPath>' if rounded else ""
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}">
-<!-- 파이브릿지 아이콘: Py 와 C 를 잇는 등불 다리, 게임 「등불」의 밤하늘. tools/make-icon-svg.py 로 만들어요 -->
+<!-- 불씨 아이콘: 코드 프롬프트의 커서에서 피어나는 불씨, 게임 「등불」의 밤하늘. tools/make-icon-svg.py 로 만들어요 -->
 <defs>
   <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#03020a"/><stop offset=".62" stop-color="#0c0e26"/>
     <stop offset=".72" stop-color="#121634"/><stop offset="1" stop-color="#000"/>
   </linearGradient>
-  <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="220" x2="0" y2="760">
-    <stop offset="0" stop-color="#fff3d6"/><stop offset="1" stop-color="#ffc35e"/>
+  <linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="0" y1="{cursor_y - 450}" x2="0" y2="{cursor_y}">
+    <stop offset="0" stop-color="#ff9a3c"/><stop offset=".45" stop-color="#ffc35e"/><stop offset="1" stop-color="#ffe2aa"/>
+  </linearGradient>
+  <linearGradient id="core" gradientUnits="userSpaceOnUse" x1="0" y1="{cursor_y - 250}" x2="0" y2="{cursor_y}">
+    <stop offset="0" stop-color="#ffe9b8"/><stop offset="1" stop-color="#fffaf0"/>
+  </linearGradient>
+  <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="360" x2="0" y2="800">
+    <stop offset="0" stop-color="#ffe2aa"/><stop offset="1" stop-color="#ffb04a"/>
   </linearGradient>
   <radialGradient id="lamp">
-    <stop offset="0" stop-color="#ffe2aa" stop-opacity=".55"/><stop offset=".35" stop-color="#ffc878" stop-opacity=".16"/>
-    <stop offset="1" stop-color="#ffc878" stop-opacity="0"/>
+    <stop offset="0" stop-color="#ffd08a" stop-opacity=".6"/><stop offset=".35" stop-color="#ffb060" stop-opacity=".18"/>
+    <stop offset="1" stop-color="#ffb060" stop-opacity="0"/>
   </radialGradient>
-  <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/>
-  </linearGradient>
-  <mask id="water"><rect x="0" y="{deck_y + 30}" width="{SIZE}" height="400" fill="url(#fade)"/></mask>
-  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
   {clip}
 </defs>
 <g{' clip-path="url(#round)"' if rounded else ''}>
   <rect width="{SIZE}" height="{SIZE}" fill="url(#sky)"/>
   {"".join(stars)}
-  <circle cx="520" cy="350" r="330" fill="url(#lamp)"/>
-  <circle cx="520" cy="355" r="120" fill="url(#lamp)"/>
-  <g mask="url(#water)" opacity=".28">
-    <g transform="translate(0 {2 * deck_y + 60}) scale(1 -1)" fill="url(#gold)" stroke="url(#gold)">{words + arch + lantern}</g>
-  </g>
-  {ripples}
-  <g fill="#ffb455" stroke="#ffb455" opacity=".7" filter="url(#glow)">{shape}</g>
-  <g fill="url(#gold)" stroke="url(#gold)">{shape}</g>
+  <circle cx="{fx - 40}" cy="560" r="440" fill="url(#lamp)"/>
+  <g filter="url(#glow)" opacity=".85"><path d="{outer}" fill="#ff9a3c"/><g fill="#ffb455">{prompt}</g></g>
+  <g fill="url(#gold)">{prompt}</g>
+  {cursor}
+  <path d="{outer}" fill="url(#fire)"/>
+  <path d="{inner}" fill="url(#core)"/>
+  {sparks}
 </g>
 </svg>
 '''

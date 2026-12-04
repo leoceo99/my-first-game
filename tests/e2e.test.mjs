@@ -42,13 +42,13 @@ async function openApp(options = {}) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(URL_);
-  await page.waitForFunction(() => window.pybridge?.engine.state === "ready", null, { timeout: 60000 });
+  await page.waitForFunction(() => window.bulssi?.engine.state === "ready", null, { timeout: 60000 });
   return { context, page, errors };
 }
 
 async function setCode(page, code) {
   await page.evaluate((c) => {
-    const { editor } = window.pybridge;
+    const { editor } = window.bulssi;
     editor.ta.value = c;
     editor.ta.dispatchEvent(new Event("input", { bubbles: true }));
   }, code);
@@ -56,10 +56,10 @@ async function setCode(page, code) {
 
 const consoleText = (page) => page.locator("#console").innerText();
 const waitIdle = (page) => page.waitForFunction(() => {
-  const s = window.pybridge.engine.state;
+  const s = window.bulssi.engine.state;
   return s === "ready" || s === "failed";
 }, null, { timeout: 30000 });
-const waitAsk = (page) => page.waitForFunction(() => window.pybridge.engine.state === "waiting", null, { timeout: 30000 });
+const waitAsk = (page) => page.waitForFunction(() => window.bulssi.engine.state === "waiting", null, { timeout: 30000 });
 
 async function answer(page, text) {
   await waitAsk(page);
@@ -100,7 +100,7 @@ test("서비스 워커가 켜진 앱에서도 반복문 속 input이 잘 돼요"
   // 서비스 워커가 페이지를 맡은 상태(홈 화면 앱과 같은 상태)로 다시 열어요.
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
   await page.reload();
-  await page.waitForFunction(() => window.pybridge?.engine.state === "ready", null, { timeout: 60000 });
+  await page.waitForFunction(() => window.bulssi?.engine.state === "ready", null, { timeout: 60000 });
 
   await setCode(page, [
     "import random",
@@ -159,7 +159,7 @@ test("무한 반복을 멈추고 다시 실행할 수 있어요", { skip: !haveE
   assert.equal(await page.isDisabled("#btn-stop"), false);
   await page.click("#btn-stop");
   assert.match(await consoleText(page), /멈췄어요/);
-  await page.waitForFunction(() => window.pybridge.engine.state === "ready", null, { timeout: 60000 });
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 60000 });
   await setCode(page, "print(6 * 7)");
   await page.click("#btn-run");
   await waitIdle(page);
@@ -178,12 +178,12 @@ test("기호 키, 자동 들여쓰기, 스마트 따옴표 고치기", { skip: !
   await page.click(".keybar .key:text-is(':')");
   await page.keyboard.press("Enter");
   await page.keyboard.type("print(i)");
-  assert.equal(await page.evaluate(() => window.pybridge.editor.value), "for i in range(3):\n    print(i)");
+  assert.equal(await page.evaluate(() => window.bulssi.editor.value), "for i in range(3):\n    print(i)");
 
   await page.keyboard.press("Enter");
   await page.keyboard.press("Backspace");
   await page.keyboard.insertText("print(“끝”)");
-  assert.equal(await page.evaluate(() => window.pybridge.editor.value), 'for i in range(3):\n    print(i)\nprint("끝")');
+  assert.equal(await page.evaluate(() => window.bulssi.editor.value), 'for i in range(3):\n    print(i)\nprint("끝")');
 
   await page.click("#btn-run");
   await waitIdle(page);
@@ -199,7 +199,7 @@ test("코드는 이 기기에 저장되고 예제로 새 코드를 만들 수 �
   assert.match(await page.locator("#file-name-text").innerText(), /구구단/);
   await page.waitForTimeout(500);
   await page.reload();
-  await page.waitForFunction(() => window.pybridge?.engine, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.bulssi?.engine, null, { timeout: 30000 });
   assert.match(await page.locator("#file-name-text").innerText(), /구구단/);
   await page.click("#btn-drawer");
   await page.locator("#file-list .item-name").first().waitFor({ state: "visible" });
@@ -207,7 +207,7 @@ test("코드는 이 기기에 저장되고 예제로 새 코드를 만들 수 �
   assert.deepEqual(names, ["구구단", "첫 만남"]);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-drawer.png` });
   await page.click("#file-list button:has-text('첫 만남')");
-  assert.equal(await page.evaluate(() => window.pybridge.editor.value), "print('저장 테스트')");
+  assert.equal(await page.evaluate(() => window.bulssi.editor.value), "print('저장 테스트')");
   await context.close();
 });
 
@@ -216,7 +216,7 @@ test("C 코드: 예제 실행, scanf 대화, 변수, 오류 안내, 중괄호 �
   await page.click("#btn-drawer");
   await page.click(".example-list button:has-text('C 첫 만남')");
   assert.equal(await page.locator("#lang-badge").innerText(), "C");
-  await page.waitForFunction(() => window.pybridge.engine.lang === "c" && window.pybridge.engine.state === "ready");
+  await page.waitForFunction(() => window.bulssi.engine.lang === "c" && window.bulssi.engine.state === "ready");
   assert.match(await page.locator("#engine-text").innerText(), /C 준비됨/);
 
   await page.click("#btn-run");
@@ -245,7 +245,7 @@ test("C 코드: 예제 실행, scanf 대화, 변수, 오류 안내, 중괄호 �
   // 새 C 코드는 기본 틀로 시작하고, { 다음 엔터는 자동으로 들여 써요.
   await page.click("#btn-drawer");
   await page.click("#btn-new-c");
-  assert.match(await page.evaluate(() => window.pybridge.editor.value), /int main\(void\) \{/);
+  assert.match(await page.evaluate(() => window.bulssi.editor.value), /int main\(void\) \{/);
   await setCode(page, "");
   await page.click(".ed-input");
   await page.keyboard.type("if (1) {");
@@ -253,7 +253,7 @@ test("C 코드: 예제 실행, scanf 대화, 변수, 오류 안내, 중괄호 �
   await page.keyboard.type("x = 1;");
   await page.keyboard.press("Enter");
   await page.keyboard.type("}");
-  assert.equal(await page.evaluate(() => window.pybridge.editor.value), "if (1) {\n    x = 1;\n}");
+  assert.equal(await page.evaluate(() => window.bulssi.editor.value), "if (1) {\n    x = 1;\n}");
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -275,7 +275,7 @@ test("C 코드: 키 바, 색칠, 실행 오류, 무한 반복 멈추기", { skip
   const { context, page, errors } = await openApp({ serviceWorkers: "block" });
   await page.click("#btn-drawer");
   await page.click(".example-list button:has-text('C 일부러 틀린 코드')");
-  await page.waitForFunction(() => window.pybridge.engine.lang === "c" && window.pybridge.engine.state === "ready", null, { timeout: 10000 });
+  await page.waitForFunction(() => window.bulssi.engine.lang === "c" && window.bulssi.engine.state === "ready", null, { timeout: 10000 });
   // C용 키 바에는 세미콜론 키가 있고, #include 가 색칠돼요
   assert.equal(await page.locator(".keybar .key:text-is(';')").count(), 1);
   assert.equal(await page.locator(".ed-highlight .tok-decorator").first().innerText(), "#include ");
@@ -291,7 +291,7 @@ test("C 코드: 키 바, 색칠, 실행 오류, 무한 반복 멈추기", { skip
   await page.click("#btn-run");
   await page.waitForTimeout(500);
   await page.click("#btn-stop");
-  await page.waitForFunction(() => window.pybridge.engine.state === "ready", null, { timeout: 10000 });
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 10000 });
   assert.match(await consoleText(page), /멈췄어요/);
   assert.deepEqual(errors, []);
   await context.close();
@@ -301,7 +301,7 @@ test("C: 입력 끝(EOF) 버튼, 파일은 변수 탭에 남아요", { skip: !ha
   const { context, page, errors } = await openApp({ serviceWorkers: "block" });
   await page.click("#btn-drawer");
   await page.click(".example-list button:has-text('C 연결 리스트')");
-  await page.waitForFunction(() => window.pybridge.engine.lang === "c" && window.pybridge.engine.state === "ready", null, { timeout: 10000 });
+  await page.waitForFunction(() => window.bulssi.engine.lang === "c" && window.bulssi.engine.state === "ready", null, { timeout: 10000 });
   await page.click("#btn-run");
   await answer(page, "5 7");
   await waitAsk(page);
@@ -379,7 +379,7 @@ test("C++: 새 C++ 코드 버튼, 예제의 cin/cout 대화, 입력 끝, C++ 키
   const { context, page, errors } = await openApp({ serviceWorkers: "block" });
   await page.click("#btn-drawer");
   await page.click(".example-list button:has-text('C++ 평균 계산기')");
-  await page.waitForFunction(() => window.pybridge.engine.lang === "cpp" && window.pybridge.engine.state === "ready", null, { timeout: 10000 });
+  await page.waitForFunction(() => window.bulssi.engine.lang === "cpp" && window.bulssi.engine.state === "ready", null, { timeout: 10000 });
   assert.equal(await page.locator("#lang-badge").innerText(), "C++");
   await page.click("#btn-run");
   await answer(page, "90");
@@ -393,7 +393,7 @@ test("C++: 새 C++ 코드 버튼, 예제의 cin/cout 대화, 입력 끝, C++ 키
 
   await page.click("#btn-drawer");
   await page.click("#btn-new-cpp");
-  assert.match(await page.evaluate(() => window.pybridge.editor.value), /#include <iostream>\nusing namespace std;/);
+  assert.match(await page.evaluate(() => window.bulssi.editor.value), /#include <iostream>\nusing namespace std;/);
   // C++ 키 바에는 << 와 >> 키가 있어요
   assert.equal(await page.locator(".keybar .key:text-is('<<')").count(), 1);
   assert.equal(await page.locator(".keybar .key:text-is('>>')").count(), 1);
@@ -405,7 +405,7 @@ test("C++: string과 vector 예제 (getline, 입력 끝), 변수 탭", { skip: !
   const { context, page, errors } = await openApp({ serviceWorkers: "block" });
   await page.click("#btn-drawer");
   await page.click(".example-list button:has-text('C++ 할 일 목록')");
-  await page.waitForFunction(() => window.pybridge.engine.lang === "cpp" && window.pybridge.engine.state === "ready", null, { timeout: 10000 });
+  await page.waitForFunction(() => window.bulssi.engine.lang === "cpp" && window.bulssi.engine.state === "ready", null, { timeout: 10000 });
   await page.click("#btn-run");
   await answer(page, "우유 사기");
   await answer(page, "숙제 끝내기");
@@ -424,7 +424,7 @@ test("C++: string과 vector 예제 (getline, 입력 끝), 변수 탭", { skip: !
 
 test("파이썬 → C++ 바꾸기: 버튼 하나로 새 C++ 파일이 생기고 같은 결과가 나와요", { skip: !haveEngine }, async () => {
   const { context, page, errors } = await openApp({ serviceWorkers: "block" });
-  await page.waitForFunction(() => window.pybridge.engine.state === "ready", null, { timeout: 60000 });
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 60000 });
   await setCode(page, [
     "def total(nums):",
     "    s = 0",
@@ -440,11 +440,11 @@ test("파이썬 → C++ 바꾸기: 버튼 하나로 새 C++ 파일이 생기고 
   ].join("\n"));
   assert.equal(await page.locator("#btn-convert").isVisible(), true);
   await page.click("#btn-convert");
-  await page.waitForFunction(() => window.pybridge.engine.lang === "cpp", null, { timeout: 30000 });
+  await page.waitForFunction(() => window.bulssi.engine.lang === "cpp", null, { timeout: 30000 });
   assert.equal(await page.locator("#lang-badge").innerText(), "C++");
-  assert.match(await page.evaluate(() => window.pybridge.editor.value), /int total\(const vector<int> &nums\)/);
+  assert.match(await page.evaluate(() => window.bulssi.editor.value), /int total\(const vector<int> &nums\)/);
   assert.equal(await page.locator("#btn-convert").isVisible(), false);
-  await page.waitForFunction(() => window.pybridge.engine.state === "ready", null, { timeout: 10000 });
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 10000 });
   await page.click("#btn-run");
   await answer(page, "민지");
   await answer(page, "100");
@@ -461,9 +461,9 @@ test("앱 모드: 내장 엔진만 쓰고, 서비스 워커 없이, 복사·내�
   const context = await browser.newContext(IPAD);
   // 앱 껍데기가 하는 일을 흉내 내요: 표시 넣기 + 기기 쪽 메시지 받기
   await context.addInitScript(() => {
-    window.PYBRIDGE_NATIVE = { platform: "ios", version: "test" };
+    window.BULSSI_NATIVE = { platform: "ios", version: "test" };
     window.__native = [];
-    window.webkit = { messageHandlers: { pybridge: { postMessage: (m) => window.__native.push(m) } } };
+    window.webkit = { messageHandlers: { bulssi: { postMessage: (m) => window.__native.push(m) } } };
     Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("no")) } });
   });
   // 인터넷이 없어도 돼야 해요: 엔진 CDN 은 막아요
@@ -473,7 +473,7 @@ test("앱 모드: 내장 엔진만 쓰고, 서비스 워커 없이, 복사·내�
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${PORT}/`); // ?engine=local 없이
-  await page.waitForFunction(() => window.pybridge?.engine.state === "ready", null, { timeout: 60000 });
+  await page.waitForFunction(() => window.bulssi?.engine.state === "ready", null, { timeout: 60000 });
   assert.equal(cdn.filter((u) => u.includes("pyodide")).length, 0);
 
   await setCode(page, "print(sum(range(10)))");

@@ -1,4 +1,4 @@
-package com.pybridge.app
+package com.bulssi.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -23,7 +23,7 @@ import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 import java.io.File
 
-/** 파이브릿지 웹 엔진을 화면 가득 보여 주는 화면 */
+/** 불씨 웹 엔진을 화면 가득 보여 주는 화면 */
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
@@ -51,11 +51,11 @@ class MainActivity : Activity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(
                 web,
-                "window.PYBRIDGE_NATIVE = { platform: 'android', version: '${versionName()}' };",
+                "window.BULSSI_NATIVE = { platform: 'android', version: '${versionName()}' };",
                 setOf("https://$HOST"),
             )
         }
-        web.addJavascriptInterface(Bridge(), "PyBridgeAndroid")
+        web.addJavascriptInterface(Bridge(), "BulssiAndroid")
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
     private fun versionName(): String =
         runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "1.0"
 
-    /** 웹 쪽에서 window.PyBridgeAndroid.post(JSON 문자열) 로 기기 기능을 부탁해요 */
+    /** 웹 쪽에서 window.BulssiAndroid.post(JSON 문자열) 로 기기 기능을 부탁해요 */
     inner class Bridge {
         @JavascriptInterface
         fun post(json: String) {
@@ -138,7 +138,7 @@ class MainActivity : Activity() {
                         clip?.setPrimaryClip(ClipData.newPlainText("code", msg.optString("text")))
                     }
                     "saveFile" -> shareFile(msg.optString("name", "code.txt"), msg.optString("text"))
-                    "engine" -> Log.i("PYBRIDGE", "engine ${msg.optString("lang")} ${msg.optString("state")} ${msg.optString("label")}")
+                    "engine" -> Log.i("BULSSI", "engine ${msg.optString("lang")} ${msg.optString("state")} ${msg.optString("label")}")
                     "haptic" -> web.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 }
             }

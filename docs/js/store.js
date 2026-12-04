@@ -1,7 +1,7 @@
 // 내 코드 목록과 설정을 이 기기(브라우저)에 저장해요.
 // 저장소를 쓸 수 없는 환경에서도 앱은 그대로 동작하고, 저장만 되지 않아요.
 
-const KEY = "pybridge.v1";
+const KEY = "pybridge.v1"; // 예전 이름(파이브릿지) 때 저장한 코드를 그대로 읽으려고 열쇠 이름은 그대로 둬요
 
 function makeId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

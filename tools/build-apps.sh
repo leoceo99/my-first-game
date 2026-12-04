@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 파이브릿지 앱 꾸러미 만들기
+# 불씨 앱 꾸러미 만들기
 #
 # docs/ (웹 앱) + 파이썬 엔진(Pyodide)을 모아서
-#   - apps/ios/PyBridge.swiftpm/Web        (아이패드·아이폰 앱)
+#   - apps/ios/Bulssi.swiftpm/Web        (아이패드·아이폰 앱)
 #   - apps/android/app/src/main/assets/web (안드로이드 앱)
-# 에 넣어요. 그리고 build/ 에 아이패드로 옮기기 쉬운 PyBridge.swiftpm.zip 을 만들어요.
+# 에 넣어요. 그리고 build/ 에 아이패드로 옮기기 쉬운 Bulssi.swiftpm.zip 을 만들어요.
 #
 # 사용법: tools/build-apps.sh
 # 엔진은 docs/vendor/pyodide 에 있으면 그걸 쓰고, 없으면 npm 에서 받아 와요.
@@ -42,11 +42,11 @@ done)
 du -sh "$STAGE" | sed 's/^/  크기: /'
 
 echo "▶ 아이패드·아이폰 앱 (Swift Playgrounds)"
-IOS="$ROOT/apps/ios/PyBridge.swiftpm"
+IOS="$ROOT/apps/ios/Bulssi.swiftpm"
 rm -rf "$IOS/Web"
 cp -R "$STAGE" "$IOS/Web"
-(cd "$ROOT/apps/ios" && rm -f "$OUT/PyBridge.swiftpm.zip" && zip -qr -X "$OUT/PyBridge.swiftpm.zip" PyBridge.swiftpm -x '*/.gitignore' '*/.DS_Store')
-echo "  build/PyBridge.swiftpm.zip ($(du -h "$OUT/PyBridge.swiftpm.zip" | cut -f1))"
+(cd "$ROOT/apps/ios" && rm -f "$OUT/Bulssi.swiftpm.zip" && zip -qr -X "$OUT/Bulssi.swiftpm.zip" Bulssi.swiftpm -x '*/.gitignore' '*/.DS_Store')
+echo "  build/Bulssi.swiftpm.zip ($(du -h "$OUT/Bulssi.swiftpm.zip" | cut -f1))"
 
 echo "▶ 안드로이드 앱"
 ANDROID_WEB="$ROOT/apps/android/app/src/main/assets/web"

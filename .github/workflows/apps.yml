@@ -1,5 +1,5 @@
-# 파이브릿지 앱 만들기
-# 코드를 올릴 때마다 안드로이드 APK 와 아이패드용 Swift Playgrounds 꾸러미(PyBridge.swiftpm.zip)를 만들어요.
+# 불씨 앱 만들기
+# 코드를 올릴 때마다 안드로이드 APK 와 아이패드용 Swift Playgrounds 꾸러미(Bulssi.swiftpm.zip)를 만들어요.
 # 결과물은 GitHub 의 Actions 탭 → 이 작업 → 맨 아래 "Artifacts" 에서 내려받을 수 있어요.
 name: 앱 만들기
 
@@ -37,14 +37,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PyBridge-android-apk
+          name: Bulssi-android-apk
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PyBridge-ipad-swiftpm
-          path: build/PyBridge.swiftpm.zip
+          name: Bulssi-ipad-swiftpm
+          path: build/Bulssi.swiftpm.zip
           if-no-files-found: error
 
   ios-check:
@@ -58,10 +58,10 @@ jobs:
       - name: 웹 앱 + 파이썬 엔진 모으기
         run: tools/build-apps.sh
       - name: 시뮬레이터용으로 빌드해 보기 (서명 없이)
-        working-directory: apps/ios/PyBridge.swiftpm
+        working-directory: apps/ios/Bulssi.swiftpm
         run: |
           xcodebuild -list
-          xcodebuild build -scheme PyBridge -destination "generic/platform=iOS Simulator" \
+          xcodebuild build -scheme "불씨" -destination "generic/platform=iOS Simulator" \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO | tail -40
           test "${PIPESTATUS[0]}" -eq 0
       - name: 아이패드 시뮬레이터에서 켜 보고 화면 찍기
@@ -73,13 +73,13 @@ jobs:
           xcrun simctl boot "$DEV"
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" "$APP"
-          xcrun simctl launch "$DEV" com.pybridge.app
-          # 앱 안의 파이썬 엔진이 켜졌다는 기록(PYBRIDGE engine python ready …)이 나올 때까지 기다려요
+          xcrun simctl launch "$DEV" com.bulssi.app
+          # 앱 안의 파이썬 엔진이 켜졌다는 기록(BULSSI engine python ready …)이 나올 때까지 기다려요
           ok=""
           for i in $(seq 1 36); do
             sleep 5
             line=$(xcrun simctl spawn "$DEV" log show --last 5m --style compact \
-              --predicate 'eventMessage CONTAINS "PYBRIDGE engine"' 2>/dev/null | grep "PYBRIDGE engine" | tail -1 || true)
+              --predicate 'eventMessage CONTAINS "BULSSI engine"' 2>/dev/null | grep "BULSSI engine" | tail -1 || true)
             if [ -n "$line" ]; then echo "$line"; ok="$line"; break; fi
           done
           sleep 3
@@ -91,5 +91,5 @@ jobs:
           case "$ok" in *"python ready"*) echo "✔ 파이썬 엔진이 앱 안에서 켜졌어요";; *) echo "✘ 엔진이 켜지지 않았어요"; exit 1;; esac
       - uses: actions/upload-artifact@v4
         with:
-          name: PyBridge-ipad-screenshot
+          name: Bulssi-ipad-screenshot
           path: shots/ipad.png

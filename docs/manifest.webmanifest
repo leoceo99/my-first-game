@@ -1,7 +1,7 @@
 {
-  "name": "파이브릿지",
-  "short_name": "파이브릿지",
-  "description": "아이패드에서 바로 쓰는 파이썬 코딩 앱",
+  "name": "불씨",
+  "short_name": "불씨",
+  "description": "코드 한 줄에서 게임까지, 아이패드에서 만드는 앱 (파이썬 · C · C++)",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

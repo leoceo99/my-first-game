@@ -1,11 +1,11 @@
 import Foundation
 import WebKit
 
-/// 앱 안에 넣어 둔 Web 폴더의 파일을 pybridge://localhost/… 주소로 웹 화면에 건네줘요.
+/// 앱 안에 넣어 둔 Web 폴더의 파일을 bulssi://localhost/… 주소로 웹 화면에 건네줘요.
 /// (file:// 로 열면 워커·모듈·wasm 이 막히기 때문에, 진짜 웹 서버처럼 대답해 줘요)
 final class LocalFiles: NSObject, WKURLSchemeHandler {
-    static let scheme = "pybridge"
-    static let startURL = URL(string: "pybridge://localhost/index.html")!
+    static let scheme = "bulssi"
+    static let startURL = URL(string: "bulssi://localhost/index.html")!
 
     private let root: URL
 

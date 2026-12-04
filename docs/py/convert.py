@@ -1,4 +1,4 @@
-"""파이썬 코드를 C++ 코드로 바꿔요 (파이브릿지 변환기).
+"""파이썬 코드를 C++ 코드로 바꿔요 (불씨 변환기).
 
 파이썬의 구문 트리(ast)를 읽고, 값의 타입을 짐작한 뒤 C++ 코드를 만들어요.
 파이썬과 C++이 다르게 동작하는 곳(음수의 //와 %, 실수 출력, 리스트 출력 …)은
@@ -1550,7 +1550,7 @@ class Converter:
             self.includes.add("algorithm")
         head = "\n".join(f"#include <{h}>" for h in sorted(self.includes))
         helper_code = [HELPERS[h][1] for h in HELPER_ORDER if h in self.helpers]
-        banner = "// 파이브릿지가 파이썬 코드를 C++로 바꿨어요."
+        banner = "// 불씨가 파이썬 코드를 C++로 바꿨어요."
         if helper_code:
             banner += "\n// 내 코드는 아래 '여기부터 내 코드' 부분에 있어요. 그 위는 파이썬처럼 동작하게 돕는 함수들이에요."
         parts.append(banner + "\n" + head)

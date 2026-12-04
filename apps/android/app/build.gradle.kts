@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.pybridge.app"
+    namespace = "com.bulssi.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.pybridge.app"
+        applicationId = "com.bulssi.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

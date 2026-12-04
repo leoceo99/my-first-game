@@ -1,4 +1,4 @@
-"""파이브릿지가 사용자 코드를 실행하는 파이썬 쪽 코드.
+"""불씨가 사용자 코드를 실행하는 파이썬 쪽 코드.
 
 브라우저 안의 Pyodide에서 실행되지만, 보통 파이썬(CPython)에서도 그대로
 돌아가서 테스트할 수 있어요. 화면과는 `bridge` 객체 하나로만 이야기합니다.
@@ -199,7 +199,7 @@ def _install_asyncio():
 
 
 # ---------- 파일: C와 함께 쓰는 가상 파일들 ----------
-WORK_DIR = os.path.join(tempfile.gettempdir(), "pybridge_work")
+WORK_DIR = os.path.join(tempfile.gettempdir(), "bulssi_work")
 
 
 def _prepare_files(files):
