@@ -81,6 +81,7 @@ export function runC(source, { answers = [], startTime, files = {}, tzOffset = 0
   try {
     const code = program.run();
     rt.runAtExit();
+    program.cleanup();
     rt.finish();
     return { status: "ok", exitCode: code, seconds: seconds(), variables: collectVariables(rt, program), files: rt.fileTexts() };
   } catch (thrown) {
@@ -92,6 +93,7 @@ export function runC(source, { answers = [], startTime, files = {}, tzOffset = 0
     if (e instanceof ExitSignal) {
       try {
         rt.runAtExit();
+        program.cleanup();
       } catch (inner) {
         if (!(inner instanceof ExitSignal)) e = inner;
       }

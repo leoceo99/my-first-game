@@ -44,7 +44,11 @@ C++ 코드의 대부분은 C 문법이라서, 단단한 C 실행기가 가장 �
    `return 지역객체;`는 진짜 C++처럼 복사를 생략해요), `public`/`private`/`protected` 검사, `const` 멤버 함수와 const 객체 검사,
    `static` 멤버 변수(클래스 밖 정의를 빠뜨리면 알려 줘요)와 함수, 클래스 밖 정의(`int A::get() const { … }`, `A::A(…) : … { }`,
    `A::~A()`), 객체 배열, `vector<클래스>`, 멤버 객체, 이름공간 안의 클래스, `Counter(5)` 같은 이름 없는 객체.
-   아직 아닌 것: 사용자 복사 생성자·복사 대입(지금은 멤버를 그대로 복사해요), 이름 없는 임시 객체의 소멸자, `friend`(4단계).
+   객체의 일생은 진짜 g++와 같은 순서로 출력돼요(F5): 이름 없는 임시 객체는 문장이 끝날 때 소멸(`const T&`에 묶으면 블록 끝까지),
+   C++17 복사 생략(`T c = make();`), vector 안 객체(용량이 두 배로 늘 때 복사하고 옛것 소멸, `emplace_back`은 그 자리에서 생성,
+   `erase`/`pop_back`/`clear`/`resize`의 소멸자), map·set·stack·queue 안 객체, 값으로 도는 범위 `for`의 복사,
+   `static` 지역 객체(처음 왔을 때 만들고 `atexit` 함수와 한 줄로 거꾸로 소멸), `exit()` 때도 전역·static 객체의 소멸자.
+   아직 다른 것: `sort`가 복사 생성자를 부르지 않아요, `priority_queue` 안 객체의 소멸 순서, map 안 pair의 복사 생성자.
    만든 곳: `js/c/parser.js`의 `classBody`, `js/c/compile.js`의 `registerClasses`/`classInit`/`methodCall`/`ctorPrologue`/`destroyFn`.
 4. ✅ **연산자 오버로딩** (끝남): 멤버 연산자와 일반 함수 연산자(`+ - * / % == != < > <= >= += -= …`), 단항 `- ! ~`,
    `++`/`--`(앞: `operator++()`, 뒤: `operator++(int)`), `operator[]`, `operator()`, `operator=`(복사 대입),

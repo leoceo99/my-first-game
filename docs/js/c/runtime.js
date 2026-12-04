@@ -168,7 +168,12 @@ export class Runtime {
 
   /** exit()나 main이 끝날 때 atexit로 등록한 함수를 거꾸로 불러요 */
   runAtExit() {
-    while (this.atexitFns.length) this.callFn(this.atexitFns.pop(), [], 0, false);
+    // atexit 함수와 C++ static 지역 객체의 소멸자는 한 줄로 서요: 나중에 등록한 것부터
+    while (this.atexitFns.length) {
+      const fn = this.atexitFns.pop();
+      if (typeof fn === "function") fn();
+      else this.callFn(fn, [], 0, false);
+    }
   }
 
   callFn(ref, args, line, used = true, types = []) {
@@ -1726,8 +1731,14 @@ export function vecResized(st) {
   st.type = arr(st.of, st.cells.length / st.unit);
 }
 
-/** 값 하나를 깊게 복사해요 (string, vector, 그 둘을 품은 구조체) */
-export function cloneValue(type, v) {
+/**
+ * C++: 복사 생성자를 직접 만든 클래스를 원소로 갖는 vector를 복사하면 원소마다 복사 생성자를 불러요.
+ * 원소 타입 → (원소 주소) => 새 칸들. 컴파일러가 채워요.
+ */
+export const copyHooks = new WeakMap();
+
+/** 값 하나를 깊게 복사해요 (string, vector, 그 둘을 품은 구조체). quiet면 복사 생성자를 부르지 않아요(실행기 안에서만 쓰는 복사) */
+export function cloneValue(type, v, quiet = false) {
   if (v === null || v === undefined) return v;
   if (type.k === "string") {
     const st = new Store(0, "string", v.type);
@@ -1737,17 +1748,23 @@ export function cloneValue(type, v) {
   }
   if (isObj(type)) {
     // vector, map, set, stack, queue, priority_queue: 원소 칸들을 통째로 복사해요
-    return newVector(type.of, cloneCells(arr(type.of, v.cells.length / v.unit), v.cells));
+    const hook = !quiet && copyHooks.get(type.of);
+    if (hook) {
+      const out = [];
+      for (let i = 0; i < v.cells.length; i += v.unit) out.push(...hook(new Ptr(v, i)));
+      return newVector(type.of, out);
+    }
+    return newVector(type.of, cloneCells(arr(type.of, v.cells.length / v.unit), v.cells, quiet));
   }
   return v;
 }
 
 /** 칸 목록을 복사해요. 안에 string/vector가 있으면 그것도 새로 만들어요. */
-export function cloneCells(type, cellsArr) {
+export function cloneCells(type, cellsArr, quiet = false) {
   const out = cellsArr.slice();
   if (!hasObj(type)) return out;
   const walk = (t, off) => {
-    if (isObj(t)) out[off] = cloneValue(t, out[off]);
+    if (isObj(t)) out[off] = cloneValue(t, out[off], quiet);
     else if (isStruct(t)) { for (const f of t.fields) walk(f.type, off + f.off); }
     else if (isArr(t)) { const u = cells(t.of); for (let i = 0; i < t.len; i++) walk(t.of, off + i * u); }
   };

@@ -8,7 +8,7 @@ import {
 import {
   BUILTINS, FILE_T, STDIN, STDOUT, STDERR, JumpSignal, parseFormat, retypeHeap,
   MANIP, STD_STREAMS, MANIPULATORS, MANIP_MAKERS, OSTREAM, ISTREAM, CppThrow, streamPut, streamGet, streamGetChar, streamIgnore,
-  NPOS, newString, strBytes, strLen, setStr, newVector, vecLen, vecResized, cloneValue, cloneCells, strCompare,
+  NPOS, newString, strBytes, strLen, setStr, newVector, vecLen, vecResized, cloneValue, cloneCells, strCompare, copyHooks,
   streamGetWord, streamGetLine, toStringBytes, parseNumber,
 } from "./runtime.js";
 import { CPP_C_HEADERS, STD_LATER } from "./lexer.js";
@@ -27,6 +27,8 @@ const NULL_HEADERS = ["stdio.h", "stdlib.h", "string.h", "stddef.h", "time.h"];
 /** string과 함께 쓰는 std 함수들 */
 const STR_FUNCS = new Set(["getline", "to_string", "stoi", "stol", "stoll", "stod", "stof"]);
 /** <algorithm>, <numeric>, <utility> 함수들 */
+/** 이름 없는 임시 객체가 생길 수 있는 식 */
+const TEMP_KINDS = new Set(["call", "construct", "bin", "unary", "cond", "compound"]);
 const ALGOS = new Set(["sort", "stable_sort", "reverse", "find", "find_if", "count", "count_if", "accumulate", "max_element",
   "min_element", "fill", "binary_search", "make_pair", "iota"]);
 
@@ -214,6 +216,7 @@ function rv(E) {
 export class Compiler {
   constructor(rt, includes, { dialect = "c" } = {}) {
     this.rt = rt;
+    rt.temps = []; // C++: 문장이 끝나면 없앨 이름 없는 임시 객체들
     this.includes = includes;
     this.cpp = dialect === "cpp";
     this.boolT = this.cpp ? T.bool : T.int; // 비교 결과: C는 int, C++는 bool
@@ -612,6 +615,9 @@ export class Compiler {
     const isRef = type.k === "ref";
     const n = cells(type);
     const multi = isStruct(type);
+    // for (T x : v): 원소마다 x를 복사 생성자로 만들고, 한 바퀴가 끝나면 x의 소멸자를 불러요
+    const life = !isRef && multi && sameType(type, elem) ? this.elemLife(type, line) : null;
+    let dtor = null;
     this.loops++;
     const body = this.statement(node.body);
     this.loops--;
@@ -624,11 +630,23 @@ export class Compiler {
       for (let i = 0; i < len; i++) {
         cur = new Ptr(base.store, base.off + i * stride);
         const st = new Store(isRef ? 1 : n, name, type);
-        const v = bind(f);
-        if (multi && !isRef) st.cells = v.slice();
-        else st.cells[0] = v;
+        if (life) st.cells = life.cc ? life.copy(cur) : bind(f).slice();
+        else {
+          const v = bind(f);
+          if (multi && !isRef) st.cells = v.slice();
+          else st.cells[0] = v;
+        }
         f[slot] = st;
-        const r = body(f);
+        let r;
+        try {
+          r = body(f);
+        } finally {
+          if (life && this.hasDtor(type) && !st.destroyed) {
+            st.destroyed = true;
+            if (!dtor) dtor = this.destroyFn(type, line);
+            dtor(new Ptr(st, 0));
+          }
+        }
         if (r === BREAK) return NORMAL;
         if (r === RETURN || r === GOTO) return r;
       }
@@ -693,7 +711,8 @@ export class Compiler {
   /** 이 타입의 값이 없어질 때 소멸자를 불러야 하나요? */
   hasDtor(t) {
     if (isArr(t)) return this.hasDtor(t.of);
-    if (!isStruct(t) || !t.isCppClass) return false;
+    if (isObj(t) && t.k !== "string") return Boolean(t.of) && this.hasDtor(t.of); // vector<T>: 원소의 소멸자
+    if (!isStruct(t) || (!t.isCppClass && !t.isPair)) return false;
     if (t.dtorMemo === undefined) {
       t.dtorMemo = false;
       t.dtorMemo = Boolean(t.dtorFi) || t.fields.some((f) => this.hasDtor(f.type));
@@ -703,6 +722,19 @@ export class Compiler {
 
   /** 값을 없애는 함수: 소멸자를 부르고, 멤버도 거꾸로 없애요 */
   destroyFn(t, line) {
+    if (isObj(t)) {
+      // 컨테이너가 없어지면 원소도 없어져요: vector, deque는 앞에서부터, map, set은 큰 키부터 (g++과 같게)
+      const inner = this.destroyFn(t.of, line);
+      const unit = cells(t.of);
+      const backward = t.k === "map" || t.k === "set";
+      return (p) => {
+        const v = p.store.cells[p.off];
+        if (!v || !v.cells) return;
+        const n = v.cells.length / unit;
+        if (backward) for (let i = n - 1; i >= 0; i--) inner(new Ptr(v, i * unit));
+        else for (let i = 0; i < n; i++) inner(new Ptr(v, i * unit));
+      };
+    }
     if (isArr(t)) {
       const inner = this.destroyFn(t.of, line);
       const unit = cells(t.of);
@@ -1007,6 +1039,7 @@ export class Compiler {
       const V = this.value(raw, line);
       // T c = make(); T d = T(1); : 방금 만든 값(임시 값)은 복사하지 않고 그대로 써요 (C++17 복사 생략)
       const fresh = this.cpp && !raw.lv && sameType(V.t, cls);
+      if (fresh) this.elide(raw);
       if (((sameType(V.t, cls) || (isStruct(V.t) && this.baseOff(V.t, cls) !== null)) && !this.copyCtor(cls)) || fresh) {
         // 같은 클래스(또는 자식 클래스의 부모 부분)를 그대로 복사해요
         const ev = this.conv(V, cls, line).ev;
@@ -1040,6 +1073,7 @@ export class Compiler {
     }
     const pre = args.map((a) => (a.k === "initlist" ? { t: { k: "initlist" }, initlist: true } : this.expr(a)));
     if (args.length === 1 && !pre[0].initlist && sameType(pre[0].t, cls) && (!this.copyCtor(cls) || (this.cpp && !pre[0].lv))) {
+      if (!pre[0].lv) this.elide(pre[0]);
       // T b(a): 복사 생성자를 만들지 않았으면 멤버를 그대로 복사해요
       const ev = this.value(pre[0], line).ev;
       return (f, p) => rt.storeStruct(p, ev(f), line);
@@ -2130,24 +2164,55 @@ export class Compiler {
       if (!vecLen(st)) throw runtimeError(line, `비어 있는 ${who}에서 ${what}()를 불렀어요`, `${what}() 전에 empty()로 비어 있는지 확인해 보세요.`);
     };
     const elemLv = (lv) => this.withLoad({ t: elem, lv, isConst: Boolean(B.isConst) || k === "set" || k === "pq" }, line);
+    // 원소의 소멸자 (빼거나 지울 때), 복사 생성자 (넣을 때)
+    const L = this.elemLife(elem, line);
+    let killFn = null;
+    const kill = (st, i) => {
+      if (!this.hasDtor(elem)) return;
+      if (!killFn) killFn = this.destroyFn(elem, line);
+      killFn(new Ptr(st, i * unit));
+    };
+    const killAll = (st) => {
+      const n = vecLen(st);
+      if (k === "map" || k === "set") for (let i = n - 1; i >= 0; i--) kill(st, i);
+      else for (let i = 0; i < n; i++) kill(st, i);
+    };
     switch (name) {
       case "size": want(0); return { t: T.ulong, ev: (f) => BigInt(vecLen(S(f))) };
       case "empty": want(0); return { t: T.bool, ev: (f) => (vecLen(S(f)) === 0 ? 1 : 0) };
-      case "clear": want(0); mutating(); return { t: T.void, ev: (f) => { const st = S(f); st.cells.length = 0; vecResized(st); } };
+      case "clear": want(0); mutating(); return { t: T.void, ev: (f) => { const st = S(f); killAll(st); st.cells.length = 0; vecResized(st); } };
       default: break;
     }
     if (k === "stack" || k === "queue" || k === "pq") {
       const top = k === "queue" ? "front" : "top";
       switch (name) {
         case "push": case "emplace": {
-          want(1); mutating();
-          const item = this.elemValue(elem, args[0], line, `${who}.${name}의 값`);
+          mutating();
+          let item;
+          if (name === "emplace" && isStruct(elem) && elem.isCppClass) {
+            // emplace(값들): 그 자리에서 바로 만들어요
+            const make = this.classInit(elem, { k: "ctor", args, line }, line, `${who}.emplace`);
+            const zeros = zerosOf(elem);
+            item = (f) => { const tmp = new Store(unit, "원소", elem); tmp.cells = zeros.slice(); if (make) make(f, new Ptr(tmp, 0)); return tmp.cells; };
+          } else {
+            want(1);
+            const raw = this.elemValue(elem, args[0], line, `${who}.${name}의 값`);
+            item = L && L.cc ? (f) => L.copyCells(raw(f)) : raw;
+          }
           const tools = k === "pq" ? this.pqTools(type, line) : null;
           return { t: T.void, ev: (f) => { const v = item(f); const st = S(f); if (tools) this.pqPush(st, tools(f), v); else { st.cells.push(...v); vecResized(st); } } };
         }
         case "pop":
           want(0); mutating();
-          return { t: T.void, ev: (f) => { const st = S(f); notEmpty(st, "pop"); if (k === "queue") st.cells.splice(0, unit); else st.cells.length -= unit; vecResized(st); } };
+          return {
+            t: T.void,
+            ev: (f) => {
+              const st = S(f);
+              notEmpty(st, "pop");
+              if (k === "queue") { kill(st, 0); st.cells.splice(0, unit); } else { kill(st, vecLen(st) - 1); st.cells.length -= unit; }
+              vecResized(st);
+            },
+          };
         case "top": case "front": case "back": {
           if (name !== top && !(k === "queue" && name === "back")) break;
           want(0);
@@ -2185,16 +2250,40 @@ export class Compiler {
         mutating();
         let item;
         if (name === "emplace" && k === "map") {
-          want(2);
+          if (args.length < 2) want(2);
           const K = this.conv(this.value(this.expr(args[0]), line), type.key, line, "키");
-          const V = this.elemValue(type.val, args[1], line, "값");
+          const vt = type.val;
+          let V;
+          if (isStruct(vt) && vt.isCppClass && !(args.length === 2 && sameType(this.expr(args[1]).t, vt))) {
+            // m.emplace(키, 값을 만들 재료들): 값을 그 자리에서 만들어요
+            const make = this.classInit(vt, { k: "ctor", args: args.slice(1), line }, line, "값");
+            const zeros = zerosOf(vt);
+            V = (f) => { const tmp = new Store(cells(vt), "값", vt); tmp.cells = zeros.slice(); if (make) make(f, new Ptr(tmp, 0)); return tmp.cells; };
+          } else {
+            want(2);
+            V = this.elemValue(vt, args[1], line, "값");
+          }
           const kOne = cells(type.key) === 1 && !isStruct(type.key);
           item = (f) => [...(kOne ? [K.ev(f)] : K.ev(f)), ...V(f)];
         } else {
           want(1);
           item = this.elemValue(elem, args[0], line, `${who}.${name}의 값`);
         }
-        return { t: T.bool, ev: (f) => { const st = S(f); return this.insertSorted(st, tools(f), item(f), true)[1] ? 1 : 0; } };
+        return {
+          t: T.bool,
+          ev: (f) => {
+            const st = S(f);
+            const v = item(f);
+            const added = this.insertSorted(st, tools(f), v, true)[1];
+            if (!added && this.hasDtor(elem)) {
+              // 같은 키가 이미 있으면 새로 만든 것은 버려요 (소멸자)
+              const tmp = new Store(unit, "버린 원소", elem);
+              tmp.cells = v;
+              kill(tmp, 0);
+            }
+            return added ? 1 : 0;
+          },
+        };
       }
       case "erase": {
         want(1); mutating();
@@ -2206,6 +2295,7 @@ export class Compiler {
               const st = S(f);
               const p = A.ev(f);
               if (!p || p.store !== st || p.off >= st.cells.length) throw runtimeError(line, `${who}.erase()에 잘못된 위치를 넣었어요`, "end()는 지울 수 없어요. find로 찾은 위치가 end()가 아닌지 확인해 보세요.");
+              kill(st, p.off / unit);
               st.cells.splice(p.off, unit);
               vecResized(st);
               return new Ptr(st, p.off);
@@ -2219,6 +2309,7 @@ export class Compiler {
             const st = S(f);
             const i = tools(f).find(st, K(f));
             if (i < 0) return 0n;
+            kill(st, i);
             st.cells.splice(i * unit, unit);
             vecResized(st);
             return 1n;
@@ -2353,8 +2444,11 @@ export class Compiler {
     // vector
     const of = type.of;
     const unit = cells(of);
+    const L = this.elemLife(of, line);
     const fromList = (items) => {
       const evs = items.map((x, i) => this.elemValue(of, x, line, `${name}[${i}]`));
+      // { a, b }: 목록의 값을 원소로 복사해요 (복사 생성자)
+      if (L && L.cc) return (f) => { const vals = evs.map((ev) => ev(f)); const out = []; for (const v of vals) out.push(...L.copyCells(v)); return newVector(of, out); };
       return (f) => { const out = []; for (const ev of evs) out.push(...ev(f)); return newVector(of, out); };
     };
     if (init.k === "initlist") return fromList(init.items);
@@ -2374,14 +2468,15 @@ export class Compiler {
       const N = this.conv(first, T.long, line, what);
       const zeros = zerosOf(of);
       const item = args[1] ? this.elemValue(of, args[1], line, `${name}의 원소`) : this.needsConstruct(of) ? this.defaultCells(of, line) : null;
+      const eachFresh = !args[1] && item; // vector<T> v(3): 기본 생성자를 원소마다 불러요
       return (f) => {
         const n = Number(N.ev(f));
         if (n < 0 || n * unit > 10_000_000) throw runtimeError(line, `vector를 ${n}칸으로 만들 수 없어요`, "개수가 음수이거나 너무 커요.");
         const out = new Array(n * unit);
         if (item) {
-          const v = item(f);
+          const v = eachFresh ? null : item(f);
           for (let i = 0; i < n; i++) {
-            const copy = cloneCells(arr(of, 1), v);
+            const copy = eachFresh ? item(f) : L && L.cc ? L.copyCells(v) : cloneCells(arr(of, 1), v);
             for (let k = 0; k < unit; k++) out[i * unit + k] = copy[k];
           }
         } else for (let i = 0; i < n * unit; i++) out[i] = zeros[i % unit];
@@ -2444,6 +2539,25 @@ export class Compiler {
     const unit = cells(elem);
     const ptrTo = (st, i) => new Ptr(st, i * unit);
     const elemLv = (lv) => this.withLoad({ t: elem, lv, isConst: Boolean(B.isConst) }, line);
+    // vector의 용량(capacity)과 원소의 일생: 진짜 C++(g++)처럼 꽉 차면 두 배로 늘리면서 원소를 옮겨요
+    const L = isStr ? null : this.elemLife(elem, line);
+    const capOf = (st) => (st.cap ?? vecLen(st));
+    const relocate = (st, newCap) => {
+      if (L) {
+        const n = vecLen(st);
+        const moved = [];
+        for (let i = 0; i < n; i++) moved.push(...L.copy(ptrTo(st, i)));
+        for (let i = 0; i < n; i++) L.destroy(ptrTo(st, i));
+        st.cells = moved;
+      }
+      st.cap = newCap;
+    };
+    const growFor = (st, add) => {
+      const n = vecLen(st);
+      if (n + add <= capOf(st)) return null;
+      return n + Math.max(n, add);
+    };
+    const destroyRange = (st, from, to) => { if (L) for (let i = from; i < to; i++) L.destroy(ptrTo(st, i)); };
     switch (name) {
       case "size": case "length":
         if (name === "length" && !isStr) break;
@@ -2452,7 +2566,11 @@ export class Compiler {
       case "empty": want(0); return { t: T.bool, ev: (f) => (len(S(f)) === 0 ? 1 : 0) };
       case "clear":
         want(0); mutating();
-        return { t: T.void, ev: (f) => { const st = S(f); if (isStr) setStr(st, []); else { st.cells.length = 0; vecResized(st); } } };
+        return { t: T.void, ev: (f) => { const st = S(f); if (isStr) setStr(st, []); else { st.cap = capOf(st); destroyRange(st, 0, vecLen(st)); st.cells.length = 0; vecResized(st); } } };
+      case "capacity":
+        if (isStr) break;
+        want(0);
+        return { t: T.ulong, ev: (f) => BigInt(capOf(S(f))) };
       case "begin": want(0); return { t: ptr(elem), ev: (f) => ptrTo(S(f), 0) };
       case "end": want(0); return { t: ptr(elem), ev: (f) => { const st = S(f); return ptrTo(st, len(st)); } };
       case "front": want(0); return elemLv((f) => { const st = S(f); empty(st, "front"); return ptrTo(st, 0); });
@@ -2460,12 +2578,31 @@ export class Compiler {
       case "at": want(1); return this.objIndex(B, args[0], line, true);
       case "pop_back":
         want(0); mutating();
-        return { t: T.void, ev: (f) => { const st = S(f); empty(st, "pop_back"); if (isStr) setStr(st, strBytes(st).slice(0, -1)); else { st.cells.length -= unit; vecResized(st); } } };
+        return { t: T.void, ev: (f) => { const st = S(f); empty(st, "pop_back"); if (isStr) setStr(st, strBytes(st).slice(0, -1)); else { st.cap = capOf(st); destroyRange(st, vecLen(st) - 1, vecLen(st)); st.cells.length -= unit; vecResized(st); } } };
       case "data": case "c_str":
         if (name === "c_str" && !isStr) break;
         want(0);
         return { t: isStr ? Object.assign(ptr(T.char), { toConst: true }) : ptr(elem), ev: (f) => new Ptr(S(f), 0) };
       case "push_back": case "emplace_back": {
+        if (name === "emplace_back" && !isStr && isStruct(elem) && elem.isCppClass) {
+          // emplace_back(값들): 원소를 그 자리에서 바로 만들어요 (복사하지 않아요)
+          mutating();
+          const make = this.classInit(elem, { k: "ctor", args, line }, line, `${who}.emplace_back`);
+          const zeros = zerosOf(elem);
+          return {
+            t: T.void,
+            ev: (f) => {
+              const st = S(f);
+              const tmp = new Store(unit, "원소", elem);
+              tmp.cells = zeros.slice();
+              if (make) make(f, new Ptr(tmp, 0));
+              const cap = growFor(st, 1);
+              if (cap !== null) relocate(st, cap);
+              for (const x of tmp.cells) st.cells.push(x);
+              vecResized(st);
+            },
+          };
+        }
         want(1); mutating();
         if (isStr) {
           const C = this.conv(this.value(this.expr(args[0]), line), T.char, line, "push_back의 값");
@@ -2475,19 +2612,37 @@ export class Compiler {
         return {
           t: T.void,
           ev: (f) => {
-            const v = item(f);
+            let v = item(f);
             const st = S(f);
             if (st.cells.length + v.length > 10_000_000) throw runtimeError(line, `${who}가 너무 커졌어요`, "끝없이 push_back 하고 있지 않은지 확인해 보세요.");
+            if (L && L.cc) v = L.copyCells(v); // 넣는 값을 복사 생성자로 복사해요 (새 원소를 먼저 만들고, 그다음 옛 원소를 옮겨요)
+            const cap = growFor(st, 1);
+            if (cap !== null) relocate(st, cap);
             for (const x of v) st.cells.push(x);
             vecResized(st);
           },
         };
       }
       case "reserve": case "shrink_to_fit": {
-        // 미리 자리 잡기: 이 앱에서는 할 일이 없어요 (결과는 같아요)
+        if (isStr) {
+          want(name === "reserve" ? 1 : 0, name === "reserve" ? 1 : 0);
+          const N = name === "reserve" ? num(0) : null;
+          return { t: T.void, ev: (f) => { if (N) N(f); } };
+        }
+        // 미리 자리 잡기: 용량이 바뀌면 원소를 새 자리로 옮겨요
         want(name === "reserve" ? 1 : 0, name === "reserve" ? 1 : 0); mutating();
         const N = name === "reserve" ? num(0) : null;
-        return { t: T.void, ev: (f) => { if (N) N(f); } };
+        return {
+          t: T.void,
+          ev: (f) => {
+            const st = S(f);
+            if (N) {
+              const n = Number(N(f));
+              if (n > 10_000_000) throw runtimeError(line, `vector.reserve(${n})는 너무 커요`);
+              if (n > capOf(st)) relocate(st, n);
+            } else if (capOf(st) > vecLen(st)) relocate(st, vecLen(st));
+          },
+        };
       }
       case "resize": {
         want(1, 2); mutating();
@@ -2498,15 +2653,31 @@ export class Compiler {
         }
         const item = args[1] ? this.elemValue(elem, args[1], line, "resize의 값") : null;
         const zeros = zerosOf(elem);
+        const fresh = !item && this.needsConstruct(elem) ? this.defaultCells(elem, line) : null;
         return {
           t: T.void,
           ev: (f) => {
             const st = S(f);
             const n = Number(N(f));
             if (n < 0 || n * unit > 10_000_000) throw runtimeError(line, `vector를 ${n}칸으로 바꿀 수 없어요`);
-            const v = item ? item(f) : zeros;
-            while (st.cells.length < n * unit) for (const x of cloneCells(arr(elem, 1), v)) st.cells.push(x);
-            st.cells.length = n * unit;
+            const len = vecLen(st);
+            if (n < len) {
+              st.cap = capOf(st);
+              destroyRange(st, n, len);
+              st.cells.length = n * unit;
+            } else if (n > len) {
+              const v = item ? item(f) : null;
+              // 새 원소를 먼저 만들고 (기본 생성자 또는 값의 복사본), 자리가 모자라면 옛 원소를 옮겨요
+              const added = [];
+              for (let i = len; i < n; i++) {
+                if (fresh) added.push(...fresh(f));
+                else if (v && L && L.cc) added.push(...L.copyCells(v));
+                else added.push(...cloneCells(arr(elem, 1), v || zeros));
+              }
+              const cap = growFor(st, n - len);
+              if (cap !== null) relocate(st, cap);
+              for (const x of added) st.cells.push(x);
+            }
             vecResized(st);
           },
         };
@@ -2609,6 +2780,7 @@ export class Compiler {
       if (!isPtr(P.t)) throw compileError(line, `${name}의 ${i + 1}번째 값은 위치(반복자)예요`, `예: ${who}.${name}(${who}.begin() + 2, …)`);
       return P.ev;
     };
+    const L = this.elemLife(elem, line);
     const indexOf = (st, p, allowEnd) => {
       if (p === null || p.store !== st) throw runtimeError(line, `${who}.${name}()에 다른 곳의 위치를 넣었어요`, `${who}.begin() + 번호 처럼 같은 vector의 위치를 넣어요.`);
       const i = p.off / unit;
@@ -2632,7 +2804,31 @@ export class Compiler {
         want(2); mutating();
         const It = iter(0);
         const item = this.elemValue(elem, args[1], line, `${who}.insert의 값`);
-        return { t: ptr(elem), ev: (f) => { const st = S(f); const i = indexOf(st, It(f), true); const v = item(f); st.cells.splice(i * unit, 0, ...v); vecResized(st); return new Ptr(st, i * unit); } };
+        const L = this.elemLife(elem, line);
+        return {
+          t: ptr(elem),
+          ev: (f) => {
+            const st = S(f);
+            const i = indexOf(st, It(f), true);
+            let v = item(f);
+            if (L && L.cc) v = L.copyCells(v);
+            const n = vecLen(st);
+            const cap = st.cap ?? n;
+            if (n + 1 > cap && !B.t.deque) {
+              // 자리가 모자라면 새 자리로 옮겨요 (g++처럼 두 배)
+              if (L) {
+                const moved = [];
+                for (let k = 0; k < n; k++) moved.push(...L.copy(new Ptr(st, k * unit)));
+                for (let k = 0; k < n; k++) L.destroy(new Ptr(st, k * unit));
+                st.cells = moved;
+              }
+              st.cap = n + Math.max(n, 1);
+            }
+            st.cells.splice(i * unit, 0, ...v);
+            vecResized(st);
+            return new Ptr(st, i * unit);
+          },
+        };
       }
       case "erase": {
         want(1, 2); mutating();
@@ -2645,6 +2841,12 @@ export class Compiler {
             const i = indexOf(st, A(f), false);
             const j = Z ? indexOf(st, Z(f), true) : i + 1;
             if (j < i) throw runtimeError(line, `${who}.erase(처음, 끝)의 순서가 바뀌었어요`);
+            if (L) {
+              // 뒤의 원소를 앞으로 당겨 쓰고(대입), 맨 뒤에 남은 칸들의 소멸자를 불러요
+              const n = vecLen(st);
+              st.cap = st.cap ?? n;
+              for (let k = n - (j - i); k < n; k++) L.destroy(new Ptr(st, k * unit));
+            }
             st.cells.splice(i * unit, (j - i) * unit);
             vecResized(st);
             return new Ptr(st, i * unit);
@@ -3148,6 +3350,105 @@ export class Compiler {
   expr(node) {
     const E = this.exprInner(node);
     E.line = node.line;
+    if (this.cpp && E.ev && !E.lv && !E.temp && TEMP_KINDS.has(node.k) && isStruct(E.t) && E.t.isCppClass && this.hasDtor(E.t)) {
+      return this.tempObject(E, node.line);
+    }
+    return E;
+  }
+
+  /**
+   * C++: 이름 없는 임시 객체 T("x"), make(), a + b 는 그 문장이 끝날 때 소멸자를 불러요.
+   * 변수·매개변수·돌려주는 값을 바로 만드는 데 쓰면(복사 생략) 그 객체가 되므로 없애지 않아요: E.temp.on = false
+   */
+  tempObject(E, line) {
+    const rt = this.rt;
+    const type = E.t;
+    const temp = { on: true };
+    let destroy = null;
+    const ev = E.ev;
+    return {
+      ...E,
+      temp,
+      ev: (f) => {
+        const v = ev(f);
+        if (temp.on) {
+          if (!destroy) destroy = this.destroyFn(type, line);
+          rt.temps.push({ type, cells: v, destroy });
+        }
+        return v;
+      },
+    };
+  }
+
+  /** 문장 하나를 실행하고, 그동안 생긴 임시 객체를 만든 순서의 거꾸로 없애요. */
+  withTemps(fn) {
+    if (!this.cpp) return fn;
+    const rt = this.rt;
+    const drain = (n) => {
+      while (rt.temps.length > n) {
+        const t = rt.temps.pop();
+        // 임시 객체의 값은 다른 객체로 복사되었을 수 있어서, 따로 떼어 낸 칸으로 소멸자를 불러요
+        const st = new Store(t.cells.length, "임시 객체", t.type);
+        st.cells = cloneCells(t.type, t.cells, true);
+        t.destroy(new Ptr(st, 0));
+      }
+    };
+    return (f) => {
+      const n = rt.temps.length;
+      let r;
+      try {
+        r = fn(f);
+      } catch (e) {
+        if (e instanceof CppThrow) drain(n);
+        else rt.temps.length = n;
+        throw e;
+      }
+      drain(n);
+      return r;
+    };
+  }
+
+  /**
+   * 원소의 일생: 복사 생성자나 소멸자를 직접 만든 클래스면 { copy, destroy }, 아니면 null.
+   * vector에 넣고 빼고 자리를 옮길 때 진짜 C++(g++)처럼 복사 생성자와 소멸자를 불러요.
+   */
+  elemLife(elem, line) {
+    if (!this.cpp || !isStruct(elem) || !elem.isCppClass) return null;
+    if (elem.lifeMemo !== undefined) return elem.lifeMemo;
+    const cc = this.copyCtor(elem);
+    const hd = this.hasDtor(elem);
+    if (!cc && !hd) return (elem.lifeMemo = null);
+    const unit = cells(elem);
+    const zeros = zerosOf(elem);
+    const rt = this.rt;
+    let destroyFn = null;
+    const life = {
+      cc,
+      /** 원소 하나 복사 (복사 생성자) → 새 칸들 */
+      copy: (src) => {
+        if (!cc) return cloneCells(elem, src.store.cells.slice(src.off, src.off + unit));
+        const st = new Store(unit, "원소", elem);
+        st.cells = zeros.slice();
+        const ret = rt.ret;
+        this.invoke(cc, [new Ptr(st, 0), src], line, false);
+        rt.ret = ret;
+        return st.cells;
+      },
+      copyCells: (v) => { const st = new Store(unit, "원소", elem); st.cells = v; return life.copy(new Ptr(st, 0)); },
+      destroy: (p) => {
+        if (!hd) return;
+        if (!destroyFn) destroyFn = this.destroyFn(elem, line);
+        destroyFn(p);
+      },
+    };
+    elem.lifeMemo = life;
+    if (cc) copyHooks.set(elem, life.copy);
+    return life;
+  }
+
+  /** 복사 생략: 이 값으로 바로 객체를 만들어요 (임시 객체가 아니에요) */
+  elide(E) {
+    if (E && E.temp) E.temp.on = false;
     return E;
   }
 
@@ -4104,6 +4405,7 @@ export class Compiler {
         return { ev: isStruct(target) ? make : (f) => make(f)[0] };
       }
       const raw = pre && pre[i] && !pre[i].initlist ? pre[i] : this.expr(a);
+      if (params[i] && isStruct(params[i].type) && sameType(raw.t, params[i].type)) this.elide(raw); // 값 매개변수를 바로 만들어요
       if (params[i] && params[i].type.k === "ref") return { ev: this.bindRef(params[i].type, raw, line, `'${name}'의 ${i + 1}번째 값`) };
       if (this.cpp && params[i] && isStruct(params[i].type) && this.copyCtor(params[i].type) && sameType(raw.t, params[i].type) && a && a.k && raw.lv) {
         // 값으로 넘기면 복사 생성자로 복사본을 만들어요
@@ -4561,6 +4863,22 @@ export class Compiler {
         if (global) this.globals.push(info);
         else this.fn.locals.push(info);
         const init = this.makeInit(type, item.init, item.line, item.name);
+        if (!global && this.cpp) {
+          // C++의 static 지역 변수: 처음 이 줄에 왔을 때 만들고, 프로그램이 끝날 때 없애요
+          const dtor = this.hasDtor(type) ? this.destroyFn(type, item.line) : null;
+          const exitList = this.rt.atexitFns;
+          const sline = item.line;
+          let done = false;
+          closures.push((f) => {
+            if (done) return NORMAL;
+            this.rt.line = sline;
+            if (init) init(f, st);
+            done = true;
+            if (dtor) exitList.push(() => dtor(new Ptr(st, 0)));
+            return NORMAL;
+          });
+          continue;
+        }
         if (init) this.globalInits.push(() => init(null, st));
         continue;
       }
@@ -4629,7 +4947,10 @@ export class Compiler {
     if (!item.init) throw compileError(line, `참조 '${name}'는 처음에 무엇을 가리킬지 정해야 해요`, `예: int &${name} = 변수이름;`);
     const node = item.init.k === "initlist" && item.init.items.length === 1 ? item.init.items[0] : item.init;
     if (node.k === "initlist") throw compileError(line, `참조 '${name}'에는 값 하나를 넣어요`);
-    const bind = this.bindRef(type, this.expr(node), line, `참조 '${name}'`);
+    const init = this.expr(node);
+    // const T &r = make(); : 임시 객체가 r과 함께 살다가, r의 블록이 끝날 때 없어져요
+    const ownsTemp = Boolean(init.temp) && !global && item.storage !== "static";
+    const bind = this.bindRef(type, this.elide(init), line, `참조 '${name}'`);
     if (global || item.storage === "static") {
       const st = new Store(1, name, type);
       const info = { name, type, store: st, line, global, isConst: false };
@@ -4641,7 +4962,7 @@ export class Compiler {
       return global ? [] : [(f) => { if (!done) { st.cells[0] = bind(f); done = true; } return NORMAL; }];
     }
     const slot = this.fn.slotCount++;
-    const info = { name, type, slot, line, isConst: false };
+    const info = { name, type, slot, line, isConst: false, ownsTemp };
     this.declare(info);
     this.fn.locals.push(info);
     const rt = this.rt;
@@ -4772,7 +5093,7 @@ export class Compiler {
       return (f) => (rt.streamState(S(f)).fail ? 0 : 1);
     }
     if (!isScalar(E.t)) throw compileError(node.line, "조건에는 참/거짓으로 볼 수 있는 값이 와야 해요");
-    return E.ev;
+    return this.withTemps(E.ev);
   }
 
   seq(list, labels = null) {
@@ -4890,8 +5211,9 @@ export class Compiler {
     for (const s of node.body) this.collect(s, list, labels);
     this.labelScopes.pop();
     // C++: 블록이 끝나면 이 블록에서 만든 객체의 소멸자를 거꾸로 불러요
-    const dying = this.cpp ? [...this.scope.vars.values()].filter((i) => i.slot !== undefined && !i.store && !i.isThis && this.hasDtor(i.type)).reverse()
-      .map((i) => ({ slot: i.slot, fn: this.destroyFn(i.type, node.line) })) : [];
+    const dying = this.cpp ? [...this.scope.vars.values()]
+      .filter((i) => i.slot !== undefined && !i.store && !i.isThis && (this.hasDtor(i.type) || (i.ownsTemp && this.hasDtor(i.type.to)))).reverse()
+      .map((i) => ({ slot: i.slot, ref: Boolean(i.ownsTemp), fn: this.destroyFn(i.ownsTemp ? i.type.to : i.type, node.line) })) : [];
     if (newScope) this.pop();
     const run = this.seq(list, labels);
     if (!dying.length) return run;
@@ -4900,7 +5222,7 @@ export class Compiler {
         const st = f[d.slot];
         if (st && !st.destroyed) {
           st.destroyed = true;
-          d.fn(new Ptr(st, 0));
+          d.fn(d.ref ? st.cells[0] : new Ptr(st, 0));
         }
       }
     };
@@ -4930,8 +5252,9 @@ export class Compiler {
 
   /** 문장 하나를 클로저 목록으로 (선언은 여러 개가 될 수 있어요). */
   statements(node) {
-    if (node.k === "decl") return this.declaration(node, false);
-    return [this.statement(node)];
+    if (node.k === "decl") return this.declaration(node, false).map((c) => this.withTemps(c));
+    const s = this.statement(node);
+    return [node.k === "return" ? this.withTemps(s) : s];
   }
 
   statement(node) {
@@ -4939,7 +5262,7 @@ export class Compiler {
     const line = node.line;
     switch (node.k) {
       case "block": return this.block(node);
-      case "decl": return this.seq(this.declaration(node, false));
+      case "decl": return this.seq(this.declaration(node, false).map((c) => this.withTemps(c)));
       case "empty": return () => NORMAL;
       case "staticassert": this.staticAssert(node); return () => NORMAL;
       case "using": this.usingDecl(node); return () => NORMAL;
@@ -4973,7 +5296,7 @@ export class Compiler {
         const E = this.expr(node.e);
         if (E.fnName) throw compileError(line, `함수 '${E.fnName}' 뒤에 괄호가 필요해요`, `${E.fnName}(...); 처럼 써요.`);
         const ev = E.ev || E.lv;
-        return (f) => { rt.line = line; ev(f); return NORMAL; };
+        return this.withTemps((f) => { rt.line = line; ev(f); return NORMAL; });
       }
       case "if": {
         const c = this.condition(node.cond);
@@ -5021,7 +5344,7 @@ export class Compiler {
         }
         const c = node.cond ? this.condition(node.cond) : null;
         const stepE = node.step ? this.expr(node.step) : null;
-        const step = stepE ? stepE.ev || stepE.lv : null;
+        const step = stepE ? this.withTemps(stepE.ev || stepE.lv) : null;
         this.loops++;
         const body = this.statement(node.body);
         this.loops--;
@@ -5079,10 +5402,16 @@ export class Compiler {
           const ev = this.bindRef(ret, this.expr(node.e), line, "돌려주는 참조");
           return (f) => { rt.line = line; rt.ret = ev(f); return RETURN; };
         }
-        const E = this.conv(this.value(this.expr(node.e), line), ret, line, "돌려주는 값");
+        const E = this.conv(this.value(this.elide(this.expr(node.e)), line), ret, line, "돌려주는 값");
         const ev = E.ev;
         // return 지역객체; : 그 객체는 그대로 넘겨주므로 여기서 소멸자를 부르지 않아요 (진짜 C++의 복사 생략)
         const local = this.cpp && node.e.k === "id" ? this.lookupLocal(node.e.name) : null;
+        if (local && local.slot !== undefined && !local.isThis && local.type.k !== "ref" && sameType(local.type, ret) && (isStruct(ret) || isObj(ret))) {
+          // 지역 객체를 그대로 넘겨줘요: 복사하지 않고(복사 생성자 없이), 여기서 소멸자도 부르지 않아요
+          const slot = local.slot;
+          const obj = isObj(ret);
+          return (f) => { rt.line = line; const st = f[slot]; rt.ret = obj ? st.cells[0] : st.cells.slice(); st.destroyed = true; return RETURN; };
+        }
         if (local && local.slot !== undefined && !local.isThis && this.hasDtor(local.type)) {
           const slot = local.slot;
           return (f) => { rt.line = line; rt.ret = ev(f); if (f[slot]) f[slot].destroyed = true; return RETURN; };
@@ -5253,11 +5582,14 @@ export class Compiler {
           args = [1, new Ptr(argv, 0)];
         }
         const code = this.invoke(main, args, main.line, true);
-        // 전역 객체의 소멸자: main이 끝난 뒤 거꾸로
-        for (const g of [...this.globals].reverse()) {
-          if (this.cpp && this.hasDtor(g.type)) this.destroyFn(g.type, g.line)(new Ptr(g.store, 0));
-        }
         return code === undefined ? 0 : Number(code);
+      },
+      // main이 끝나거나 exit()한 뒤(atexit 함수와 static 지역 객체 다음): 전역 객체의 소멸자를 거꾸로
+      cleanup: () => {
+        if (!this.cpp) return;
+        const gs = [...this.globals].reverse();
+        this.globals = [];
+        for (const g of gs) if (this.hasDtor(g.type)) this.destroyFn(g.type, g.line)(new Ptr(g.store, 0));
       },
       main,
       globals: this.globals,
