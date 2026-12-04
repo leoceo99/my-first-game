@@ -483,9 +483,10 @@ test("앱 모드: 내장 엔진만 쓰고, 서비스 워커 없이, 복사·내�
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
 
   await page.evaluate(() => { document.querySelector("#btn-copy").click(); document.querySelector("#btn-export").click(); });
-  await page.waitForFunction(() => window.__native.length >= 2);
+  await page.waitForFunction(() => window.__native.length >= 3);
   const sent = Object.fromEntries((await page.evaluate(() => window.__native)).map((m) => [m.type, m]));
-  assert.deepEqual(Object.keys(sent).sort(), ["copy", "saveFile"]);
+  assert.deepEqual(Object.keys(sent).sort(), ["copy", "engine", "saveFile"]);
+  assert.equal(sent.engine.state, "ready"); // 엔진이 켜지면 기기 쪽에도 알려요
   assert.equal(sent.copy.text, "print(sum(range(10)))");
   assert.match(sent.saveFile.name, /\.py$/);
   assert.equal(sent.saveFile.text, "print(sum(range(10)))");

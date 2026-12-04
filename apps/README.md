@@ -23,7 +23,7 @@
 | `ios/PyBridge.swiftpm` | 아이패드·아이폰 앱 (Swift Playgrounds 로 열어요) |
 | `android` | 안드로이드 앱 (Gradle 프로젝트) |
 | `../tools/build-apps.sh` | 웹 앱과 엔진을 두 앱 안에 넣고 `build/PyBridge.swiftpm.zip` 을 만들어요 |
-| `../tools/make-icon-svg.py` | 아이콘 그림: 붓글씨 "파이브릿지" (East Sea Dokdo 글꼴) + 게임 「등불」의 밤하늘 색 |
+| `../tools/make-icon-svg.py` | 아이콘 그림: Py 와 C 를 잇는 등불 다리 + 게임 「등불」의 밤하늘 색 |
 | `../tools/make-icons.mjs` | 그 그림으로 앱·웹 아이콘 PNG 를 크기별로 만들어요 |
 | `../.github/workflows/apps.yml` | 코드를 올릴 때마다 GitHub 이 APK 와 아이패드 꾸러미를 만들어요 |
 

@@ -51,6 +51,10 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUI
         case "saveFile":
             let name = (body["name"] as? String).map(Self.safeName) ?? "code.txt"
             share(name: name, text: body["text"] as? String ?? "")
+        case "engine":
+            // 엔진 상태를 기기 기록(콘솔)에 남겨요. 자동 시험(CI)에서 이 줄을 찾아요
+            NSLog("PYBRIDGE engine %@ %@ %@", body["lang"] as? String ?? "", body["state"] as? String ?? "",
+                  body["label"] as? String ?? "")
         case "haptic":
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         default:

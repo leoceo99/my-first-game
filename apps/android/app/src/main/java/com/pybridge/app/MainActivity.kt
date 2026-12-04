@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -137,6 +138,7 @@ class MainActivity : Activity() {
                         clip?.setPrimaryClip(ClipData.newPlainText("code", msg.optString("text")))
                     }
                     "saveFile" -> shareFile(msg.optString("name", "code.txt"), msg.optString("text"))
+                    "engine" -> Log.i("PYBRIDGE", "engine ${msg.optString("lang")} ${msg.optString("state")} ${msg.optString("label")}")
                     "haptic" -> web.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 }
             }

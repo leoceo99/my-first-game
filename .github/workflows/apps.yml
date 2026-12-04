@@ -74,9 +74,21 @@ jobs:
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" "$APP"
           xcrun simctl launch "$DEV" com.pybridge.app
-          sleep 60
+          # 앱 안의 파이썬 엔진이 켜졌다는 기록(PYBRIDGE engine python ready …)이 나올 때까지 기다려요
+          ok=""
+          for i in $(seq 1 36); do
+            sleep 5
+            line=$(xcrun simctl spawn "$DEV" log show --last 5m --style compact \
+              --predicate 'eventMessage CONTAINS "PYBRIDGE engine"' 2>/dev/null | grep "PYBRIDGE engine" | tail -1 || true)
+            if [ -n "$line" ]; then echo "$line"; ok="$line"; break; fi
+          done
+          sleep 3
           mkdir -p shots
           xcrun simctl io "$DEV" screenshot shots/ipad.png
+          # 화면 사진을 기록에도 남겨요 (작게 줄인 JPEG, base64)
+          sips -Z 900 -s format jpeg shots/ipad.png --out shots/ipad-small.jpg >/dev/null
+          echo "SCREENSHOT-BEGIN"; base64 -i shots/ipad-small.jpg | tr -d '\n'; echo; echo "SCREENSHOT-END"
+          case "$ok" in *"python ready"*) echo "✔ 파이썬 엔진이 앱 안에서 켜졌어요";; *) echo "✘ 엔진이 켜지지 않았어요"; exit 1;; esac
       - uses: actions/upload-artifact@v4
         with:
           name: PyBridge-ipad-screenshot

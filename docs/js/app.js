@@ -419,6 +419,10 @@ function makeEngine(lang) {
   const engine = new Engine({
     onState() {
       if (langOf() === lang) updateChip(engine);
+      // 앱 안에서는 엔진이 켜졌는지(또는 실패했는지) 기기 쪽 기록에도 남겨요
+      if (NATIVE && (engine.state === "ready" || engine.state === "failed")) {
+        tellNative("engine", { lang, state: engine.state, label: engine.label || "" });
+      }
     },
     onProgress(text) {
       if (langOf() !== lang) return;
