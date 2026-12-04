@@ -70,7 +70,13 @@ def known(t):
         return known(t[1])
     if t[0] == "dict":
         return known(t[1]) and known(t[2])
+    if t[0] == "tuple":
+        return all(known(x) for x in t[1:])
     return True
+
+
+def is_tuple(t):
+    return bool(t) and t[0] == "tuple"
 
 
 def merge(a, b):
@@ -87,6 +93,8 @@ def merge(a, b):
         return (a[0], merge(a[1], b[1]))
     if a[0] == b[0] == "dict":
         return dict_of(merge(a[1], b[1]), merge(a[2], b[2]))
+    if a[0] == b[0] == "tuple" and len(a) == len(b):
+        return ("tuple",) + tuple(merge(x, y) for x, y in zip(a[1:], b[1:]))
     if a[0] == b[0] == "obj":
         # 서로 다른 클래스: 둘의 공통 부모 클래스
         mine = ancestors(a[1])
@@ -115,6 +123,8 @@ def cpp_type(t):
         return f"map<{cpp_type(t[1])}, {cpp_type(t[2])}>"
     if t[0] == "obj":
         return f"{t[1]} *" if t[1] in _ptr_classes else t[1]
+    if t[0] == "tuple":
+        return f"{'pair' if len(t) == 3 else 'tuple'}<{', '.join(cpp_type(x) for x in t[1:])}>"
     return "int"
 
 
@@ -140,6 +150,10 @@ CPP_RESERVED = {
     "try", "string", "vector", "map", "set", "cout", "cin", "endl", "main", "std", "max", "min", "swap", "sort",
     "count", "find", "reverse", "input", "abs", "pow", "sqrt", "floor", "ceil", "round", "exp", "log", "and",
     "or", "not", "xor", "bitand", "bitor", "compl", "true", "false", "nullptr", "printf", "scanf", "rand", "time",
+    "stack", "queue", "deque", "list", "pair", "array", "tuple", "priority_queue", "unordered_map", "unordered_set",
+    "accumulate", "begin", "end", "size", "distance", "next", "prev", "copy", "fill", "remove", "unique", "transform",
+    "exit", "system", "getline", "to_string", "stoi", "stod", "isdigit", "isalpha", "toupper", "tolower", "strlen",
+    "y0", "y1", "j0", "j1", "yn", "jn", "gamma", "signal", "errno", "assert", "NULL", "EOF", "INT_MAX",
 }
 
 
@@ -196,7 +210,18 @@ string py_repr(int x) { return to_string(x); }
 string py_repr(double x) { return py_str(x); }
 string py_repr(bool b) { return b ? "True" : "False"; }
 string py_repr(const string &s) { return "'" + s + "'"; }
+// 컨테이너 안에 컨테이너가 들어 있어도 되게 먼저 알려 둬요
+template <typename T> string py_str(const vector<T> &v);
+template <typename K, typename V> string py_str(const map<K, V> &m);
+template <typename T> string py_str(const set<T> &s);
+template <typename A, typename B> string py_str(const pair<A, B> &p);
 template <typename T> string py_repr(const vector<T> &v) { return py_str(v); }
+template <typename K, typename V> string py_repr(const map<K, V> &m) { return py_str(m); }
+template <typename T> string py_repr(const set<T> &s) { return py_str(s); }
+template <typename A, typename B> string py_repr(const pair<A, B> &p) { return py_str(p); }
+template <typename A, typename B> string py_str(const pair<A, B> &p) {
+    return "(" + py_repr(p.first) + ", " + py_repr(p.second) + ")";
+}
 template <typename T> string py_str(const vector<T> &v) {
     string out = "[";
     for (int i = 0; i < (int)v.size(); i++) {
@@ -226,22 +251,41 @@ template <typename T> string py_str(const set<T> &s) {
     }
     return out + "}";
 }"""),
+    "py_items": ("py_str", """// print(*리스트): 원소들을 sep로 이어요. 앞에 다른 값이 있으면 sep를 먼저 붙여요
+template <typename C> string py_items(const C &v, const string &sep, bool lead) {
+    string out = "";
+    bool first = !lead;
+    for (const auto &x : v) {
+        if (!first) out += sep;
+        first = false;
+        out += py_str(x);
+    }
+    return out;
+}"""),
     "py_floordiv": ("", """// 파이썬의 //: 음수일 때도 '더 작은 쪽'으로 내려요 (C++의 /는 0 쪽으로 버려요)
 int py_floordiv(int a, int b) {
+    if (b == 0) throw domain_error("integer division or modulo by zero");
     int q = a / b;
     if ((a % b != 0) && ((a < 0) != (b < 0))) q--;
     return q;
 }"""),
     "py_mod": ("", """// 파이썬의 %: 나머지의 부호가 나누는 수를 따라가요 (C++의 %와 음수에서 달라요)
 int py_mod(int a, int b) {
+    if (b == 0) throw domain_error("integer modulo by zero");
     int r = a % b;
     if (r != 0 && ((r < 0) != (b < 0))) r += b;
     return r;
 }"""),
     "py_fmod": ("", """double py_fmod(double a, double b) {
+    if (b == 0) throw domain_error("float modulo");
     double r = fmod(a, b);
     if (r != 0 && ((r < 0) != (b < 0))) r += b;
     return r;
+}"""),
+    "py_div": ("", """// 파이썬의 /: 0으로 나누면 ZeroDivisionError (C++의 /는 inf가 돼요)
+double py_div(double a, double b) {
+    if (b == 0) throw domain_error("division by zero");
+    return a / b;
 }"""),
     "py_pow": ("", """// 정수의 거듭제곱 (a ** b)
 int py_pow(int a, int b) {
@@ -271,6 +315,141 @@ string py_fixed(double x, int digits) {
     snprintf(buf, sizeof buf, f.c_str(), x);
     return buf;
 }"""),
+    "py_format": ("py_str", """// f"{x:>8.2f}" 같은 형식: [채움][정렬 < > ^ =][부호 + - 공백][0][너비][, _][.자릿수][종류 d f e % x o b s]
+struct PySpec {
+    char fill = ' ';
+    char align = 0;
+    char sign = '-';
+    bool alt = false;
+    bool zero = false;
+    int width = 0;
+    char group = 0;
+    int prec = -1;
+    char type = 0;
+};
+PySpec py_parse_spec(const string &s) {
+    PySpec p;
+    int i = 0, n = s.size();
+    string aligns = "<>^=";
+    if (n >= 2 && aligns.find(s[1]) != string::npos) {
+        p.fill = s[0];
+        p.align = s[1];
+        i = 2;
+    } else if (n >= 1 && aligns.find(s[0]) != string::npos) {
+        p.align = s[0];
+        i = 1;
+    }
+    if (i < n && (s[i] == '+' || s[i] == '-' || s[i] == ' ')) p.sign = s[i++];
+    if (i < n && s[i] == '#') {
+        p.alt = true;
+        i++;
+    }
+    if (i < n && s[i] == '0') {
+        p.zero = true;
+        i++;
+    }
+    while (i < n && isdigit((unsigned char)s[i])) p.width = p.width * 10 + (s[i++] - '0');
+    if (i < n && (s[i] == ',' || s[i] == '_')) p.group = s[i++];
+    if (i < n && s[i] == '.') {
+        i++;
+        p.prec = 0;
+        while (i < n && isdigit((unsigned char)s[i])) p.prec = p.prec * 10 + (s[i++] - '0');
+    }
+    if (i < n) p.type = s[i];
+    return p;
+}
+// 글자 수 (한글 한 글자도 1개로 세요)
+int py_ulen(const string &s) {
+    int k = 0;
+    for (char c : s) if ((c & 0xC0) != 0x80) k++;
+    return k;
+}
+string py_pad(const string &body, const string &sign, const PySpec &p, char dflt) {
+    char align = p.align ? p.align : (p.zero ? '=' : dflt);
+    char fill = p.align ? p.fill : (p.zero ? '0' : ' ');
+    int gap = p.width - py_ulen(sign + body);
+    if (gap <= 0) return sign + body;
+    if (align == '<') return sign + body + string(gap, fill);
+    if (align == '^') return string(gap / 2, fill) + sign + body + string(gap - gap / 2, fill);
+    if (align == '=') return sign + string(gap, fill) + body;
+    return string(gap, fill) + sign + body;
+}
+// 1234567 → 1,234,567
+string py_group(const string &digits, char g) {
+    string out = "";
+    int n = digits.size();
+    for (int i = 0; i < n; i++) {
+        if (i > 0 && (n - i) % 3 == 0) out += g;
+        out += digits[i];
+    }
+    return out;
+}
+string py_format(double x, const string &spec);
+string py_format(long long x, const string &spec) {
+    PySpec p = py_parse_spec(spec);
+    if (p.type == 'f' || p.type == 'F' || p.type == 'e' || p.type == 'E' || p.type == 'g' || p.type == '%') return py_format((double)x, spec);
+    string sign = x < 0 ? "-" : p.sign == '+' ? "+" : p.sign == ' ' ? " " : "";
+    unsigned long long u = x < 0 ? 0ULL - (unsigned long long)x : (unsigned long long)x;
+    string body = "";
+    if (p.type == 'x' || p.type == 'X' || p.type == 'o' || p.type == 'b') {
+        int base = p.type == 'o' ? 8 : p.type == 'b' ? 2 : 16;
+        string digits = p.type == 'X' ? "0123456789ABCDEF" : "0123456789abcdef";
+        do {
+            body = digits[u % base] + body;
+            u /= base;
+        } while (u > 0);
+        if (p.alt) sign += p.type == 'o' ? "0o" : p.type == 'b' ? "0b" : p.type == 'X' ? "0X" : "0x";
+    } else {
+        body = to_string(u);
+        if (p.type == 'c') body = string(1, (char)x);
+    }
+    if (p.group) body = py_group(body, p.group);
+    return py_pad(body, sign, p, '>');
+}
+string py_format(int x, const string &spec) { return py_format((long long)x, spec); }
+string py_format(double x, const string &spec) {
+    PySpec p = py_parse_spec(spec);
+    bool neg = x < 0 || (x == 0 && 1 / x < 0);
+    string sign = neg ? "-" : p.sign == '+' ? "+" : p.sign == ' ' ? " " : "";
+    double a = neg ? -x : x;
+    char t = p.type;
+    if (t == '%') a *= 100;
+    int prec = p.prec >= 0 ? p.prec : 6;
+    string body;
+    if (t == 0 && p.prec < 0) {
+        body = py_str(a);
+    } else {
+        string f = "%." + to_string(t == 'g' || t == 0 ? (prec == 0 ? 1 : prec) : prec) +
+                   (t == 'e' ? "e" : t == 'E' ? "E" : t == 'g' || t == 0 ? "g" : "f");
+        char buf[512];
+        snprintf(buf, sizeof buf, f.c_str(), a);
+        body = buf;
+        if (t == 0 && body.find('.') == string::npos && body.find('e') == string::npos && body != "inf" && body != "nan") body += ".0";
+    }
+    if (p.group) {
+        size_t cut = body.find_first_not_of("0123456789");
+        if (cut == string::npos) cut = body.size();
+        body = py_group(body.substr(0, cut), p.group) + body.substr(cut);
+    }
+    if (t == '%') body += "%";
+    return py_pad(body, sign, p, '>');
+}
+string py_format(const string &s, const string &spec) {
+    PySpec p = py_parse_spec(spec);
+    string body = s;
+    if (p.prec >= 0) {
+        // 앞에서 prec 글자만
+        int k = 0;
+        size_t i = 0;
+        while (i < s.size() && k < p.prec) {
+            i++;
+            while (i < s.size() && (s[i] & 0xC0) == 0x80) i++;
+            k++;
+        }
+        body = s.substr(0, i);
+    }
+    return py_pad(body, "", p, '<');
+}"""),
     "py_repeat": ("", """// "ab" * 3 → "ababab"
 string py_repeat(const string &s, int n) {
     string out = "";
@@ -296,6 +475,116 @@ template <typename T> vector<T> py_slice(const vector<T> &v, int a, int b) {
     b = py_index_fix(b, n);
     vector<T> out;
     for (int i = a; i < b; i++) out.push_back(v[i]);
+    return out;
+}"""),
+    "py_slice_step": ("py_slice", """// 간격이 있는 슬라이스 a[start:stop:step] (a[::-1]은 거꾸로). 시작/끝을 비우면 has_a/has_b가 false
+template <typename S> S py_slice_step(const S &v, int step, bool has_a = false, int a = 0, bool has_b = false, int b = 0) {
+    int n = v.size();
+    if (step == 0) throw invalid_argument("slice step cannot be zero");
+    if (step > 0) {
+        a = has_a ? py_index_fix(a, n) : 0;
+        b = has_b ? py_index_fix(b, n) : n;
+    } else {
+        if (!has_a) a = n - 1;
+        else if (a < 0) a = a + n < 0 ? -1 : a + n;
+        else if (a >= n) a = n - 1;
+        if (!has_b) b = -1;
+        else if (b < 0) b = b + n < 0 ? -1 : b + n;
+        else if (b >= n) b = n - 1;
+    }
+    S out;
+    for (int i = a; step > 0 ? i < b : i > b; i += step) out.push_back(v[i]);
+    return out;
+}"""),
+    "py_sorted_by": ("", """// sorted(리스트, key=…, reverse=…): 열쇠(key) 값으로 정렬해요. 열쇠가 같으면 원래 순서를 지켜요
+template <typename T, typename F> vector<T> py_sorted_by(vector<T> v, F key, bool rev = false) {
+    stable_sort(v.begin(), v.end(), [&](const T &a, const T &b) { return rev ? key(b) < key(a) : key(a) < key(b); });
+    return v;
+}"""),
+    "py_sort_by": ("", """// 리스트.sort(key=…, reverse=…): 그 자리에서 열쇠(key) 값으로 정렬해요
+template <typename T, typename F> void py_sort_by(vector<T> &v, F key, bool rev = false) {
+    stable_sort(v.begin(), v.end(), [&](const T &a, const T &b) { return rev ? key(b) < key(a) : key(a) < key(b); });
+}"""),
+    "py_max_by": ("", """// max(…, key=…), min(…, key=…): 열쇠 값이 가장 큰/작은 첫 원소
+template <typename T, typename F> T py_max_by(const vector<T> &v, F key) {
+    if (v.empty()) throw invalid_argument("max() arg is an empty sequence");
+    T best = v[0];
+    for (const T &x : v) if (key(best) < key(x)) best = x;
+    return best;
+}
+template <typename T, typename F> T py_min_by(const vector<T> &v, F key) {
+    if (v.empty()) throw invalid_argument("min() arg is an empty sequence");
+    T best = v[0];
+    for (const T &x : v) if (key(x) < key(best)) best = x;
+    return best;
+}"""),
+    "py_keys": ("", """// 딕셔너리.keys(), 딕셔너리.values(): 리스트로
+template <typename K, typename V> vector<K> py_keys(const map<K, V> &m) {
+    vector<K> out;
+    for (const auto &[k, v] : m) out.push_back(k);
+    return out;
+}
+template <typename K, typename V> vector<V> py_values(const map<K, V> &m) {
+    vector<V> out;
+    for (const auto &[k, v] : m) out.push_back(v);
+    return out;
+}"""),
+    "py_dict_pop": ("", """// 딕셔너리.pop(열쇠): 값을 꺼내고 지워요 (없으면 KeyError)
+template <typename K, typename V> V py_dict_pop(map<K, V> &m, const K &k) {
+    auto it = m.find(k);
+    if (it == m.end()) throw out_of_range("KeyError");
+    V v = it->second;
+    m.erase(it);
+    return v;
+}
+template <typename K, typename V> V py_dict_pop(map<K, V> &m, const K &k, const V &dflt) {
+    auto it = m.find(k);
+    if (it == m.end()) return dflt;
+    V v = it->second;
+    m.erase(it);
+    return v;
+}"""),
+    "py_concat": ("", """// 리스트 + 리스트: 이어 붙인 새 리스트
+template <typename T> vector<T> py_concat(vector<T> a, const vector<T> &b) {
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+}"""),
+    "py_capitalize": ("", """// 글자.capitalize(): 첫 글자만 대문자, 나머지는 소문자
+string py_capitalize(string s) {
+    for (int i = 0; i < (int)s.size(); i++) s[i] = i == 0 ? toupper((unsigned char)s[i]) : tolower((unsigned char)s[i]);
+    return s;
+}"""),
+    "py_map": ("", """// list(map(함수, 리스트)), list(filter(함수, 리스트))
+template <typename R, typename T, typename F> vector<R> py_map(const vector<T> &v, F f) {
+    vector<R> out;
+    for (const T &x : v) out.push_back(f(x));
+    return out;
+}
+template <typename T, typename F> vector<T> py_filter(const vector<T> &v, F f) {
+    vector<T> out;
+    for (const T &x : v) if (f(x)) out.push_back(x);
+    return out;
+}"""),
+    "py_divmod": ("py_floordiv,py_mod", """// divmod(a, b): (몫, 나머지)
+pair<int, int> py_divmod(int a, int b) { return {py_floordiv(a, b), py_mod(a, b)}; }"""),
+    "py_set_ops": ("", """// 집합 계산: a & b (둘 다), a | b (하나라도), a - b (a에만), a ^ b (한쪽에만)
+template <typename T> set<T> py_set_and(const set<T> &a, const set<T> &b) {
+    set<T> out;
+    for (const T &x : a) if (b.count(x)) out.insert(x);
+    return out;
+}
+template <typename T> set<T> py_set_or(set<T> a, const set<T> &b) {
+    a.insert(b.begin(), b.end());
+    return a;
+}
+template <typename T> set<T> py_set_sub(const set<T> &a, const set<T> &b) {
+    set<T> out;
+    for (const T &x : a) if (!b.count(x)) out.insert(x);
+    return out;
+}
+template <typename T> set<T> py_set_xor(const set<T> &a, const set<T> &b) {
+    set<T> out = py_set_sub(a, b);
+    for (const T &x : b) if (!a.count(x)) out.insert(x);
     return out;
 }"""),
     "py_contains": ("", """// x in 리스트
@@ -444,7 +733,7 @@ int py_randint(int a, int b) {
 HELPER_ORDER = list(HELPERS)
 
 BUILTIN_RESULT = {
-    "input": STR, "len": INT, "str": STR, "int": INT, "float": FLOAT, "bool": BOOL, "abs": None, "round": INT,
+    "input": STR, "len": INT, "str": STR, "format": STR, "int": INT, "float": FLOAT, "bool": BOOL, "abs": None, "round": INT,
     "ord": INT, "chr": STR,
 }
 
@@ -464,6 +753,8 @@ class FuncInfo:
         self.self_name = node.args.args[0].arg if cls is not None and node.args.args and not static else None
         self.params = [a.arg for a in args]
         self.param_types = [None] * len(self.params)
+        self.vararg = node.args.vararg.arg if node.args.vararg else None  # def f(*nums): nums는 리스트
+        self.vararg_type = None  # 원소 타입
         self.defaults = node.args.defaults
         self.ret = None
         self.locals = {}
@@ -527,6 +818,19 @@ def annotation_type(a):
     return UNKNOWN
 
 
+def flat_targets(targets):
+    """a, (b[i], c.x) = … 의 안쪽 대상들을 하나씩 꺼내요"""
+    out = []
+    for t in targets:
+        if isinstance(t, (ast.Tuple, ast.List)):
+            out += flat_targets(t.elts)
+        elif isinstance(t, ast.Starred):
+            out += flat_targets([t.value])
+        else:
+            out.append(t)
+    return out
+
+
 def names_in(node):
     return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
 
@@ -572,6 +876,10 @@ class Converter:
         self.funcs = {}
         self.globals = {}  # 함수 안에서도 쓰는 모듈 변수: 이름 → 타입
         self.tmp = 0
+        self.arg_temps = []  # user_call이 모으는 (타입, 이름, 값)
+        self.dict_order_lines = []  # 딕셔너리를 순서대로 도는 줄들
+        self.loop_flags = []  # 반복문마다: else가 있으면 break 표시 변수 이름
+        self.repr_needed = set()  # 리스트 안에서 출력하는 객체의 클래스들
         self.classes = {}
         self.cur_class = None
         self.cur = None
@@ -591,6 +899,9 @@ class Converter:
 
     def need(self, helper):
         self.helpers.add(helper)
+        for dep in filter(None, HELPERS[helper][0].split(",")):  # 이 도우미가 쓰는 다른 도우미
+            if dep.strip() not in self.helpers:
+                self.need(dep.strip())
         if helper in ("py_str", "py_round", "py_fmod", "py_fixed"):
             self.includes.add("cmath")
             self.includes.add("cstdio")
@@ -599,6 +910,8 @@ class Converter:
             self.includes.add("algorithm")
         if helper == "py_str":
             self.includes.update({"map", "set"})
+        if helper in ("py_floordiv", "py_mod", "py_fmod", "py_div"):
+            self.includes.add("stdexcept")
         if helper == "py_randint":
             self.includes.update({"cstdlib", "ctime"})
         if helper in ("py_upper", "py_strip", "py_split", "py_isdigit"):
@@ -715,7 +1028,9 @@ class Converter:
                     k = merge(k, self.type_of(kk, env))
                 v = merge(v, self.type_of(vv, env))
             return dict_of(k, v)
-        if isinstance(e, ast.ListComp):
+        if isinstance(e, ast.Tuple):
+            return ("tuple",) + tuple(self.type_of(x, env) for x in e.elts)
+        if isinstance(e, (ast.ListComp, ast.GeneratorExp)):
             inner = dict(env)
             for g in e.generators:
                 self.bind_for_target(g.target, self.iter_elem_type(g.iter, inner), inner)
@@ -730,6 +1045,9 @@ class Converter:
                 return base[1]
             if base and base[0] == "dict":
                 return base[2]
+            if is_tuple(base):
+                i = self.const_int(e.slice)
+                return base[1:][i] if i is not None and -len(base) < i < len(base) - 1 else UNKNOWN
             return UNKNOWN
         if isinstance(e, ast.Call):
             return self.call_type(e, env)
@@ -765,7 +1083,7 @@ class Converter:
             if n in ("min", "max"):
                 if len(e.args) == 1:
                     t = self.type_of(e.args[0], env)
-                    return t[1] if t and t[0] in ("list", "set") else UNKNOWN
+                    return t[1] if t and t[0] in ("list", "set", "dict") else UNKNOWN
                 t = UNKNOWN
                 for a in e.args:
                     t = merge(t, self.type_of(a, env))
@@ -775,7 +1093,21 @@ class Converter:
                 return t[1] if t and t[0] == "list" else INT
             if n == "sorted" and e.args:
                 t = self.type_of(e.args[0], env)
-                return list_of(t[1]) if t and t[0] in ("list", "set") else t
+                return list_of(t[1]) if t and t[0] in ("list", "set", "dict") else list_of(STR) if t == STR else t
+            if n == "divmod":
+                return ("tuple", INT, INT)
+            if n == "pow" and len(e.args) == 2:
+                return merge(self.type_of(e.args[0], env), self.type_of(e.args[1], env))
+            if n in ("any", "all"):
+                return BOOL
+            if n == "list" and e.args and isinstance(e.args[0], ast.Call) and isinstance(e.args[0].func, ast.Name) \
+                    and e.args[0].func.id in ("map", "filter") and len(e.args[0].args) == 2:
+                inner = e.args[0]
+                seq_t = self.type_of(inner.args[1], env)
+                et = seq_t[1] if seq_t and seq_t[0] == "list" else UNKNOWN
+                if inner.func.id == "filter":
+                    return list_of(et)
+                return list_of(self.key_type(inner.args[0], et, env))
             if n == "round":
                 return INT if len(e.args) == 1 else FLOAT
             if n == "list" and e.args:
@@ -810,7 +1142,7 @@ class Converter:
             if isinstance(f.value, ast.Name) and f.value.id == "random":
                 return INT if m == "randint" else UNKNOWN
             if obj == STR:
-                if m in ("upper", "lower", "strip", "replace", "lstrip", "rstrip", "capitalize", "title", "join"):
+                if m in ("upper", "lower", "strip", "replace", "lstrip", "rstrip", "capitalize", "title", "join", "format"):
                     return STR
                 if m == "split":
                     return list_of(STR)
@@ -832,6 +1164,30 @@ class Converter:
                     return obj[2]
                 if m == "pop":
                     return obj[2]
+                if m == "keys":
+                    return list_of(obj[1])
+                if m == "values":
+                    return list_of(obj[2])
+                if m == "items":
+                    return list_of(("tuple", obj[1], obj[2]))
+        return UNKNOWN
+
+    def key_type(self, k, et, env):
+        """key=로 준 함수가 돌려주는 값의 타입"""
+        if isinstance(k, ast.Lambda) and len(k.args.args) == 1:
+            inner = dict(env)
+            inner[k.args.args[0].arg] = et
+            return self.type_of(k.body, inner)
+        if isinstance(k, ast.Name):
+            if k.id in self.funcs:
+                return self.funcs[k.id].ret or UNKNOWN
+            return {"len": INT, "str": STR, "int": INT, "float": FLOAT, "abs": et, "bool": BOOL}.get(k.id, UNKNOWN)
+        if isinstance(k, ast.Attribute):
+            if isinstance(k.value, ast.Name) and k.value.id == "str" and k.attr in ("lower", "upper"):
+                return STR
+            t = self.type_of(k.value, env)
+            if t and t[0] == "dict" and k.attr == "get":
+                return t[2]
         return UNKNOWN
 
     def is_super(self, e):
@@ -931,6 +1287,9 @@ class Converter:
             if target is not None:
                 for i, a in enumerate(node.args[:len(target.params)]):
                     target.param_types[i] = merge(target.param_types[i], self.type_of(a, env))
+                if getattr(target, "vararg", None):
+                    for a in node.args[len(target.params):]:
+                        target.vararg_type = merge(target.vararg_type, self.type_of(a, env))
 
     def infer_effects_shallow(self, s, env):
         test = getattr(s, "test", None) or getattr(s, "iter", None)
@@ -1003,6 +1362,10 @@ class Converter:
             else:
                 main_stmts.append(s)
         self.main_stmts = main_stmts
+        # 0으로 나누기를 except로 받는 프로그램이면 / 도 검사해요 (아니면 그냥 / 로 둬요)
+        self.check_div = any(isinstance(n, ast.ExceptHandler) and (
+            n.type is None or (isinstance(n.type, ast.Name) and n.type.id in ("ZeroDivisionError", "ArithmeticError", "Exception", "BaseException")))
+            for n in ast.walk(tree))
         _class_bases.clear()
         _ptr_classes.clear()
         for c in self.classes.values():
@@ -1035,6 +1398,8 @@ class Converter:
                 self.globals[n] = merge(self.globals.get(n), main_env.get(n))
             for f in self.funcs.values():
                 env = {p: t for p, t in zip(f.params, f.param_types) if t}
+                if f.vararg:
+                    env[f.vararg] = list_of(f.vararg_type or UNKNOWN)
                 for i, d in enumerate(f.defaults):
                     idx = len(f.params) - len(f.defaults) + i
                     f.param_types[idx] = merge(f.param_types[idx], self.type_of(d, {}))
@@ -1097,7 +1462,7 @@ class Converter:
             fwd = [f"class {c.name};" for c in self.class_order()]
             func_code = ["// 함수 모양 미리 알려 주기\n" + "\n".join(protos)] + func_code
             class_code = ["\n".join(fwd)] + class_code
-        func_code = class_code + func_code
+        func_code = class_code + self.repr_functions() + func_code
         globals_code = []
         for n in self.global_names:
             t = self.globals.get(n) or UNKNOWN
@@ -1134,6 +1499,10 @@ class Converter:
         if _ptr_classes:
             import re
             code = re.sub(r"\b(" + "|".join(sorted(_ptr_classes)) + r") \* (?=\w)", r"\1 *", code)
+        if self.dict_order_lines:
+            lines = ", ".join(str(n) for n in sorted(self.dict_order_lines))
+            self.notes.append(f"{lines}번째 줄: 파이썬 딕셔너리는 넣은 순서대로 돌지만, C++의 map은 열쇠 순서"
+                              "(작은 수부터, 글자는 사전 순)로 돌아요. 출력 순서가 다를 수 있어요")
         return {"ok": True, "code": code, "notes": self.notes}
 
     def handle_import(self, s):
@@ -1151,6 +1520,10 @@ class Converter:
     def emit_function(self, f):
         self.cur = f
         self.env = dict(f.locals)
+        if f.node.args.kwarg or f.node.args.kwonlyargs:
+            self.unsupported(f.node, "**kwargs나 * 뒤의 이름 매개변수")
+        if f.vararg and f.defaults:
+            self.unsupported(f.node, "기본값이 있는 매개변수와 *매개변수를 함께 쓰기")
         params = []
         for i, (p, t) in enumerate(zip(f.params, f.param_types)):
             if not known(t):
@@ -1164,6 +1537,14 @@ class Converter:
             if di >= 0:
                 default = " = " + self.expr(f.defaults[di], t)[0]
             params.append((f"{pt}{'' if pt.endswith(('&', '*')) else ' '}{cname(p)}", default))
+        if f.vararg:
+            et = f.vararg_type if known(f.vararg_type) else INT
+            if not known(f.vararg_type):
+                self.note(f.node, f"함수 {f.name}의 *{f.vararg}에 들어오는 값의 타입을 알 수 없어서 int로 두었어요")
+            t = list_of(et)
+            self.env[f.vararg] = t
+            # def f(*nums) → f(const vector<int> &nums): 부르는 곳에서 f({1, 2, 3})처럼 묶어서 넘겨요
+            params.append((f"{self.param_cpp_type(f, f.vararg, t)}{cname(f.vararg)}", ""))
         ret = f.ret if known(f.ret) else (NONE if f.ret in (None, NONE) else INT)
         if not known(f.ret) and f.ret not in (None, NONE):
             self.note(f.node, f"함수 {f.name}가 돌려주는 값의 타입을 알 수 없어서 int로 두었어요")
@@ -1193,7 +1574,7 @@ class Converter:
         for node in ast.walk(f.node):
             if isinstance(node, (ast.Assign, ast.AugAssign)):
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                for tg in targets:
+                for tg in flat_targets(targets):
                     root = tg
                     while isinstance(root, (ast.Attribute, ast.Subscript)):
                         root = root.value
@@ -1307,7 +1688,7 @@ class Converter:
         for node in ast.walk(m.node):
             if isinstance(node, (ast.Assign, ast.AugAssign)):
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                for tg in targets:
+                for tg in flat_targets(targets):
                     root = tg
                     while isinstance(root, (ast.Attribute, ast.Subscript)):
                         root = root.value
@@ -1456,9 +1837,7 @@ class Converter:
         doc = ast.get_docstring(m.node)
         comment = f"    // {doc.splitlines()[0]}\n" if doc else ""
         if m.name in ("__str__", "__repr__"):
-            if m.name == "__repr__" and "__str__" in c.methods:
-                return ""
-            sig = f"string str(){const}"
+            sig = f"string {self.method_cpp_name(m)}(){const}"
         elif m.name == "__len__":
             sig = f"int size(){const}"
         elif m.name in self.OPERATORS:
@@ -1487,6 +1866,8 @@ class Converter:
         return f"{comment}    {sig} {{\n{body}    }}"
 
     def method_cpp_name(self, meth):
+        if meth.name == "__repr__" and meth.cls is not None and self.find_method(meth.cls.name, "__str__") is not None:
+            return "repr"  # __str__도 있으면 따로: str()은 print용, repr()은 리스트 안에서 보일 때
         if meth.name in ("__str__", "__repr__"):
             return "str"
         if meth.name == "__len__":
@@ -1504,15 +1885,21 @@ class Converter:
 
     def mutated(self, f, name):
         """함수 안에서 이 리스트/딕셔너리를 바꾸나요? (그러면 참조로 받아서 밖에서도 바뀌게 해요)"""
+        def root_of(e):
+            while isinstance(e, ast.Subscript):
+                e = e.value
+            return e
         for node in ast.walk(f.node):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
-                if node.func.value.id == name and node.func.attr in (
-                        "append", "insert", "pop", "remove", "sort", "reverse", "clear", "extend", "add", "update"):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                r = root_of(node.func.value)
+                if isinstance(r, ast.Name) and r.id == name and node.func.attr in (
+                        "append", "insert", "pop", "remove", "sort", "reverse", "clear", "extend", "add", "update",
+                        "discard", "setdefault", "popitem"):
                     return True
-            if isinstance(node, (ast.Assign, ast.AugAssign)):
-                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                for t in targets:
-                    if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == name:
+            if isinstance(node, (ast.Assign, ast.AugAssign, ast.Delete)):
+                targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
+                for t in flat_targets(targets):
+                    if isinstance(t, ast.Subscript) and isinstance(root_of(t), ast.Name) and root_of(t).id == name:
                         return True
         return False
 
@@ -1625,7 +2012,7 @@ class Converter:
                 text = s.value.value.strip().splitlines()
                 return "".join(f"{ind}// {t}\n" for t in text) if text else ""
             if isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Name) and s.value.func.id == "print":
-                return ind + self.print_stmt(s.value)
+                return ind + self.print_stmt(s.value, ind)
             return f"{ind}{self.expr(s.value)[0]};"
         if isinstance(s, ast.Assign):
             return self.assign(s, depth, declared)
@@ -1640,15 +2027,29 @@ class Converter:
             return ind + self.aug_assign(s) + ";"
         if isinstance(s, ast.If):
             return self.if_stmt(s, depth, declared)
-        if isinstance(s, ast.While):
+        if isinstance(s, (ast.While, ast.For)):
+            # for/while … else: break 없이 끝까지 돌았을 때만 else를 해요 → break할 때 표시해 두는 변수
+            flag = None
             if s.orelse:
-                self.unsupported(s, "while … else")
-            cond = self.cond(s.test)
-            body = self.block(s.body, depth + 1, set(declared))
-            return f"{ind}while ({cond}) {{\n{body}{ind}}}"
-        if isinstance(s, ast.For):
-            return self.for_stmt(s, depth, declared)
+                self.tmp += 1
+                flag = f"broke{self.tmp}"
+            self.loop_flags.append(flag)
+            try:
+                if isinstance(s, ast.While):
+                    cond = self.cond(s.test)
+                    body = self.block(s.body, depth + 1, set(declared))
+                    code = f"{ind}while ({cond}) {{\n{body}{ind}}}"
+                else:
+                    code = self.for_stmt(s, depth, declared)
+            finally:
+                self.loop_flags.pop()
+            if not flag:
+                return code
+            orelse = self.block(s.orelse, depth + 1, set(declared))
+            return f"{ind}bool {flag} = false;\n{code}\n{ind}if (!{flag}) {{\n{orelse}{ind}}}"
         if isinstance(s, ast.Break):
+            if self.loop_flags and self.loop_flags[-1]:
+                return f"{ind}{self.loop_flags[-1]} = true;\n{ind}break;"
             return f"{ind}break;"
         if isinstance(s, ast.Continue):
             return f"{ind}continue;"
@@ -1657,6 +2058,11 @@ class Converter:
         if isinstance(s, ast.Return):
             if s.value is None:
                 return f"{ind}return;" if self.cur is not None else f"{ind}return 0;"
+            if self.ret_type == FLOAT and self.type_of(s.value, self.env) in (INT, BOOL) and self.cur is not None:
+                self.note(s, f"함수 {self.cur.name}는 실수도 정수도 돌려줘서 C++에서는 모두 실수(double)로 돌려줘요. "
+                             f"정수로 돌려주는 {ast.unparse(s.value)}도 {ast.unparse(s.value)}.0처럼 출력돼요")
+            if isinstance(s.value, ast.Tuple) and is_tuple(self.ret_type) and len(self.ret_type) == len(s.value.elts) + 1:
+                return f"{ind}return {self.elem_code(s.value, self.ret_type)};"
             return f"{ind}return {self.expr(s.value, self.ret_type)[0]};"
         if isinstance(s, ast.Global):
             return ""
@@ -1706,8 +2112,31 @@ class Converter:
                     out.append(f"{ind}{t[1]} {cname(tg.id)}{'(' + args + ')' if args else ''};")
                     continue
                 out.append(self.declare(tg.id, t, self.expr(s.value, t)[0], declared, ind))
+            elif isinstance(tg, (ast.Tuple, ast.List)) and not isinstance(s.value, (ast.Tuple, ast.List)):
+                vt = self.type_of(s.value, self.env)
+                if not (is_tuple(vt) and len(vt) == len(tg.elts) + 1 and known(vt)):
+                    self.unsupported(s, "이런 모양의 나눠 넣기(a, b = …)")
+                code = self.expr(s.value, vt)[0]
+                names = [x.id if isinstance(x, ast.Name) else None for x in tg.elts]
+                if all(n and n not in declared and n not in self.global_names_for_scope()
+                       for n in names) and len(set(names)) == len(names):
+                    # lo, hi = min_max(…)  →  auto [lo, hi] = min_max(…);
+                    for n, xt in zip(names, vt[1:]):
+                        declared.add(n)
+                        self.env[n] = xt
+                    out.append(f"{ind}auto [{', '.join(cname(n) for n in names)}] = {code};")
+                    continue
+                self.tmp += 1
+                tn = f"tmp{self.tmp}"
+                out.append(f"{ind}{cpp_type(vt)} {tn} = {code};")
+                for i, (x, xt) in enumerate(zip(tg.elts, vt[1:])):
+                    part = f"{tn}.{'first' if i == 0 else 'second'}" if len(vt) == 3 else f"get<{i}>({tn})"
+                    if isinstance(x, ast.Name):
+                        out.append(self.declare(x.id, self.env.get(x.id) or xt, part, declared, ind))
+                    else:
+                        out.append(f"{ind}{self.expr(x)[0]} = {part};")
             elif isinstance(tg, (ast.Tuple, ast.List)):
-                if not isinstance(s.value, (ast.Tuple, ast.List)) or len(s.value.elts) != len(tg.elts):
+                if len(s.value.elts) != len(tg.elts):
                     self.unsupported(s, "이런 모양의 나눠 넣기(a, b = …)")
                 pairs = list(zip(tg.elts, s.value.elts))
                 if (len(pairs) == 2 and all(isinstance(x, ast.Name) for x, _ in pairs)
@@ -1792,8 +2221,6 @@ class Converter:
 
     def for_stmt(self, s, depth, declared):
         ind = "    " * depth
-        if s.orelse:
-            self.unsupported(s, "for … else")
         it = s.iter
         inner = set(declared)
 
@@ -1842,6 +2269,8 @@ class Converter:
                     f"{ind}    {cpp_type(elem)} {x_name} = {item};\n{self.reindent(body, -1)}{ind}}}")
         if isinstance(it, ast.Call) and isinstance(it.func, ast.Attribute) and it.func.attr in ("items", "keys", "values"):
             dt = self.type_of(it.func.value, self.env)
+            if dt and dt[0] == "dict":
+                self.dict_order_note(s)
             d = self.expr_paren(it.func.value, 15)
             if it.func.attr == "items" and isinstance(s.target, ast.Tuple) and len(s.target.elts) == 2:
                 kn, _ = loop_var(s.target.elts[0].id, dt[1])
@@ -1871,6 +2300,19 @@ class Converter:
                 lines.append(f"{ind}    {cpp_type(et)} {n} = {q}[{k}];")
             body = self.block(s.body, depth + 1, inner)
             return "\n".join(lines) + "\n" + body + f"{ind}}}"
+        if isinstance(s.target, ast.Tuple) and all(isinstance(x, ast.Name) for x in s.target.elts):
+            et = self.iter_elem_type(it, self.env)
+            if is_tuple(et) and len(et) == len(s.target.elts) + 1 and known(et) and not isinstance(it, ast.Call):
+                self.tuple_type(it, et)
+                vs = [loop_var(x.id, xt) for x, xt in zip(s.target.elts, et[1:])]
+                body = self.block(s.body, depth + 1, inner)
+                if all(fresh for _, fresh in vs):
+                    return f"{ind}for (const auto &[{', '.join(n for n, _ in vs)}] : {self.expr(it)[0]}) {{\n{body}{ind}}}"
+                # 반복이 끝난 뒤에도 쓰는 변수: 하나씩 꺼내서 넣어요
+                self.tmp += 1
+                item = f"item{self.tmp}"
+                sets = "".join(f"{ind}    {n} = {item}.{'first' if i == 0 else 'second'};\n" for i, (n, _) in enumerate(vs))
+                return f"{ind}for ({cpp_type(et)} {item} : {self.expr(it)[0]}) {{\n{sets}{body}{ind}}}"
         if not isinstance(s.target, ast.Name):
             self.unsupported(s, "이런 for 문")
         t = self.type_of(it, self.env)
@@ -1881,6 +2323,7 @@ class Converter:
             self.need("py_chars")
             return f"{ind}for (string {name} : py_chars({self.expr(it)[0]})) {{\n{body}{ind}}}"
         if t and t[0] == "dict":
+            self.dict_order_note(s)
             self.tmp += 1
             return f"{ind}for (const auto &[{name}, v{self.tmp}] : {self.expr(it)[0]}) {{\n{body}{ind}}}"
         if not known(et):
@@ -1917,6 +2360,8 @@ class Converter:
                 catch = "const exception &e" if h.name else "..."
             elif name == "ValueError":
                 catch = "const invalid_argument &e"
+            elif name in ("ZeroDivisionError", "ArithmeticError"):
+                catch = "const domain_error &e"
             elif name in ("IndexError", "KeyError"):
                 catch = "const out_of_range &e"
             else:
@@ -1939,7 +2384,7 @@ class Converter:
             return "throw"
         name = exc.func.id if isinstance(exc, ast.Call) and isinstance(exc.func, ast.Name) else exc.id if isinstance(exc, ast.Name) else None
         cpp = {"ValueError": "invalid_argument", "IndexError": "out_of_range", "KeyError": "out_of_range",
-               "Exception": "runtime_error", "RuntimeError": "runtime_error", "ZeroDivisionError": "runtime_error",
+               "Exception": "runtime_error", "RuntimeError": "runtime_error", "ZeroDivisionError": "domain_error",
                "NotImplementedError": "logic_error", "TypeError": "invalid_argument"}.get(name)
         if cpp is None:
             self.unsupported(s, f"raise {name}")
@@ -1953,7 +2398,44 @@ class Converter:
             return -e.operand.value
         return None
 
-    def print_stmt(self, call):
+    def prints_inside(self, e):
+        """이 식이 부르는 사용자 함수/메서드가 (안에서 또 불러서라도) 화면에 출력하나요?"""
+        if not hasattr(self, "_printers"):
+            bodies = {n: f.node for n, f in self.funcs.items()}
+            for c in self.classes.values():
+                for m, f in c.methods.items():
+                    bodies.setdefault(m, f.node)
+                    bodies[c.name + "." + m] = f.node
+            def called(node):
+                out = set()
+                for n in ast.walk(node):
+                    if isinstance(n, ast.Call):
+                        if isinstance(n.func, ast.Name):
+                            out.add(n.func.id)
+                        elif isinstance(n.func, ast.Attribute):
+                            out.add(n.func.attr)
+                return out
+            calls = {n: called(b) for n, b in bodies.items()}
+            pr = {n for n, cs in calls.items() if cs & {"print", "input"}}
+            changed = True
+            while changed:
+                changed = False
+                for n, cs in calls.items():
+                    if n not in pr and cs & pr:
+                        pr.add(n)
+                        changed = True
+            for c in self.classes.values():  # 객체를 만들 때 __init__이 출력하면
+                if "__init__" in pr and c.methods.get("__init__") is not None and calls.get(c.name + ".__init__", set()) & (pr | {"print", "input"}):
+                    pr.add(c.name)
+            self._printers = pr
+        for n in ast.walk(e):
+            if isinstance(n, ast.Call):
+                name = n.func.id if isinstance(n.func, ast.Name) else n.func.attr if isinstance(n.func, ast.Attribute) else None
+                if name in self._printers or name == "input":
+                    return True
+        return False
+
+    def print_stmt(self, call, ind=""):
         sep = " "
         end = "\\n"
         for kw in call.keywords:
@@ -1963,14 +2445,35 @@ class Converter:
                 end = self.cstr_body(kw.value.value)
             else:
                 self.unsupported(call, f"print의 {kw.arg}=")
-        if any(isinstance(a, ast.Starred) for a in call.args):
-            self.unsupported(call, "print(*리스트)")
-        parts = [self.out_expr(a) for a in call.args]
+        # 파이썬은 값을 모두 계산한 뒤 출력해요. 뒤쪽 값의 함수가 출력하면 앞에서 미리 계산해 둬요
+        pre = []
+        args = list(call.args)
+        last = max((i for i, a in enumerate(args) if i > 0 and self.prints_inside(a)), default=0)
+        for i in range(last + 1 if last else 0):
+            a = args[i]
+            if isinstance(a, (ast.Constant, ast.Name)) or isinstance(a, ast.Starred):
+                continue
+            t = self.type_of(a, self.env)
+            if not known(t):
+                continue
+            self.tmp += 1
+            name = f"tmp{self.tmp}"
+            pre.append(f"{cpp_type(t)} {name} = {self.expr(a, t)[0]};")
+            self.env[name] = t
+            args[i] = ast.copy_location(ast.Name(id=name, ctx=ast.Load()), a)
         pieces = []
-        for i, p in enumerate(parts):
+        for i, a in enumerate(args):
+            if isinstance(a, ast.Starred):
+                t = self.type_of(a.value, self.env)
+                if not (t and t[0] in ("list", "set")) or not known(t[1]) or is_obj(t[1]):
+                    self.unsupported(call, "print(*이런 값)")
+                # print(*리스트): 원소들을 sep로 이어서 (빈 리스트면 아무것도 안 나와요)
+                self.need("py_items")
+                pieces.append(f'py_items({self.expr(a.value, t)[0]}, "{sep}", {"true" if i > 0 else "false"})')
+                continue
             if i > 0 and sep:
                 pieces.append(f'"{sep}"')
-            pieces.append(p)
+            pieces.append(self.out_expr(a))
         if end == "\\n":
             pieces.append("endl")
         elif end:
@@ -1984,7 +2487,7 @@ class Converter:
                 merged[-1] = merged[-1][:-1] + p[1:]
             else:
                 merged.append(p)
-        return "cout << " + " << ".join(merged) + ";"
+        return "".join(p + "\n" + ind for p in pre) + "cout << " + " << ".join(merged) + ";"
 
     def is_literal(self, code):
         if len(code) < 2 or not (code.startswith('"') and code.endswith('"')):
@@ -2007,12 +2510,37 @@ class Converter:
             return self.obj_str(e, t)
         if t == EXC:
             return f"{self.expr_paren(e, 16)}.what()"
-        if t in (FLOAT, BOOL) or (t and t[0] in ("list", "dict", "set")):
-            if t[0] in ("list", "set", "dict") and any(is_obj(x) for x in t[1:]):
-                self.unsupported(e, "객체가 든 리스트 출력")
+        if t in (FLOAT, BOOL) or (t and t[0] in ("list", "dict", "set", "tuple")):
+            if t[0] == "dict":
+                self.dict_order_note(e)
+            self.need_repr(e, t)
             self.need("py_str")
             return f"py_str({self.expr(e, t)[0]})"
         return self.expr_paren(e, 11)
+
+    def need_repr(self, e, t):
+        """리스트 안의 객체는 파이썬처럼 __repr__ 로 보여요 → py_repr(객체) 함수를 만들어 둬요"""
+        if is_obj(t):
+            meth = self.find_method(t[1], "__repr__")
+            if meth is None:
+                self.unsupported(e, f"__repr__이 없는 {t[1]} 객체가 든 것 출력 (파이썬도 <… object at 0x…> 처럼 나와요)")
+            self.repr_needed.add(t[1])
+            return
+        if t and t[0] in ("list", "set", "dict", "tuple"):
+            for x in t[1:]:
+                self.need_repr(e, x)
+
+    def repr_functions(self):
+        out = []
+        for name in [c.name for c in self.class_order() if c.name in self.repr_needed]:
+            meth = self.find_method(name, "__repr__")
+            if name in _ptr_classes:
+                out.append(f"string py_repr(const {name} *x) {{ return x->{self.method_cpp_name(meth)}(); }}")
+            else:
+                out.append(f"string py_repr(const {name} &x) {{ return x.{self.method_cpp_name(meth)}(); }}")
+        if not out:
+            return []
+        return ["// 리스트 안의 객체를 보여 주는 모양 (__repr__)\n" + "\n".join(out)]
 
     def obj_str(self, e, t):
         """print(객체), str(객체): __str__ 이 바뀐 str() 메서드를 불러요."""
@@ -2038,6 +2566,12 @@ class Converter:
         code, prec = self.expr(e, want)
         return f"({code})" if prec < need else code
 
+    def bool_code(self, e):
+        """참/거짓 값 (bool 타입). bool(0)처럼 숫자면 (bool)로 바꿔요"""
+        if self.type_of(e, self.env) == BOOL:
+            return self.cond(e)
+        return f"(bool)({self.cond(e)})"
+
     def to_str(self, e):
         """값을 글자(string)로 (f-string, str())."""
         t = self.type_of(e, self.env)
@@ -2045,6 +2579,9 @@ class Converter:
             return self.expr(e, STR)[0]
         if t == INT:
             return f"to_string({self.expr(e)[0]})"
+        if t == BOOL:
+            self.need("py_str")
+            return f"py_str({self.bool_code(e)})"
         if is_obj(t):
             return self.obj_str(e, t)
         if t == EXC:
@@ -2099,6 +2636,11 @@ class Converter:
         if isinstance(e, ast.Subscript):
             return self.subscript(e), 16
         if isinstance(e, ast.List):
+            kinds = [self.type_of(x, self.env) for x in e.elts]
+            kinds = [k for k in kinds if known(k)]
+            if any(not (a == b or (is_num(a) and is_num(b)) or a[0] == b[0] == "list" or (is_obj(a) and is_obj(b)))
+                   for a in kinds for b in kinds):
+                self.unsupported(e, "여러 종류의 값이 섞인 리스트 (C++의 vector에는 한 종류만 넣어요. 튜플 (3, \"c\")로 바꿔 보세요)")
             t = self.type_of(e, self.env)
             if want and want[0] == "list" and known(want):
                 t = want
@@ -2106,11 +2648,11 @@ class Converter:
                 if not e.elts:
                     return "{}", 17
                 self.unsupported(e, "원소 타입을 알 수 없는 리스트")
-            return f"{cpp_type(t)}{{{', '.join(self.expr(x, t[1])[0] for x in e.elts)}}}", 16
+            return f"{cpp_type(t)}{{{', '.join(self.elem_code(x, t[1]) for x in e.elts)}}}", 16
         if isinstance(e, ast.Set):
             t = want if want and want[0] == "set" and known(want) else self.type_of(e, self.env)
             self.includes.add("set")
-            return f"{cpp_type(t)}{{{', '.join(self.expr(x, t[1])[0] for x in e.elts)}}}", 16
+            return f"{cpp_type(t)}{{{', '.join(self.elem_code(x, t[1]) for x in e.elts)}}}", 16
         if isinstance(e, ast.Dict):
             t = want if want and want[0] == "dict" and known(want) else self.type_of(e, self.env)
             self.includes.add("map")
@@ -2118,7 +2660,8 @@ class Converter:
                 return "{}", 17
             items = ", ".join(f"{{{self.expr(k, t[1])[0]}, {self.expr(v, t[2])[0]}}}" for k, v in zip(e.keys, e.values))
             return f"{cpp_type(t)}{{{items}}}", 16
-        if isinstance(e, ast.ListComp):
+        if isinstance(e, (ast.ListComp, ast.GeneratorExp)):
+            # (x for x in …)는 리스트로 만들어서 써요
             return self.listcomp(e), 16
         if isinstance(e, ast.Attribute):
             if isinstance(e.value, ast.Name) and e.value.id == "math":
@@ -2131,8 +2674,27 @@ class Converter:
                     return "INFINITY", 17
             return self.attribute(e), 16
         if isinstance(e, ast.Tuple):
-            self.unsupported(e, "튜플")
+            t = want if is_tuple(want) and len(want) == len(e.elts) + 1 and known(want) else self.type_of(e, self.env)
+            return f"{self.tuple_type(e, t)}({self.tuple_items(e, t)})", 16
         self.unsupported(e, type(e).__name__)
+
+    def tuple_type(self, e, t):
+        if not known(t):
+            self.unsupported(e, "원소 타입을 알 수 없는 튜플")
+        if len(t) != 3:
+            self.unsupported(e, "세 개 이상을 묶은 튜플 (두 개는 pair로 바꿔요)")
+        self.includes.add("utility")
+        return cpp_type(t)
+
+    def tuple_items(self, e, t):
+        return ", ".join(self.expr(x, xt)[0] for x, xt in zip(e.elts, t[1:]))
+
+    def elem_code(self, x, t):
+        """컨테이너 { … } 안의 원소: 튜플은 {a, b}로 짧게 써요"""
+        if isinstance(x, ast.Tuple) and is_tuple(t) and len(t) == len(x.elts) + 1:
+            self.tuple_type(x, t)
+            return f"{{{self.tuple_items(x, t)}}}"
+        return self.expr(x, t)[0]
 
     def attribute(self, e):
         """self.x → x (또는 this->x), 객체.x → 객체.x / 객체->x, 클래스.x → 클래스::x"""
@@ -2191,9 +2753,40 @@ class Converter:
         else:
             args = call.args
         out = []
+        extra = []
+        if fi is not None and getattr(fi, "vararg", None):
+            args, extra = list(args[:len(fi.params)]), list(args[len(fi.params):])
+            if any(isinstance(a, ast.Starred) for a in extra):
+                self.unsupported(call, "f(*리스트)처럼 풀어서 넘기기")
         for i, a in enumerate(args):
-            out.append(self.expr(a, fi.param_types[i] if fi is not None and i < len(fi.param_types) else None)[0])
+            pt = fi.param_types[i] if fi is not None and i < len(fi.param_types) else None
+            code = self.expr(a, pt)[0]
+            if self.arg_temps and pt is not None and known(pt) and not isinstance(a, (ast.Name, ast.Attribute, ast.Subscript)):
+                decl = self.param_cpp_type(fi, fi.params[i], pt)
+                if decl.endswith("&") and not decl.startswith("const"):
+                    # 바꾸는 매개변수(참조)에 계산 결과를 넘기면: 이름 있는 복사본을 만들어 넘겨요
+                    self.tmp += 1
+                    name = f"tmp_arg{self.tmp}"
+                    self.arg_temps[-1].append((cpp_type(pt), name, code))
+                    code = name
+            out.append(code)
+        if fi is not None and getattr(fi, "vararg", None):
+            vt = list_of(fi.vararg_type if known(fi.vararg_type) else INT)
+            out.append(f"{cpp_type(vt)}{{{', '.join(self.expr(a, vt[1])[0] for a in extra)}}}")
         return ", ".join(out)
+
+    def user_call(self, fi, e, make):
+        """사용자 함수 부르기. 참조 매개변수에 계산 결과를 넘기면 [&](T tmp_arg1) { return f(tmp_arg1); }(값) 으로 감싸요."""
+        self.arg_temps.append([])
+        try:
+            code = make(self.call_args(fi, e))
+        finally:
+            temps = self.arg_temps.pop()
+        if not temps:
+            return code
+        ps = ", ".join(f"{ty} {nm}" for ty, nm, _ in temps)
+        vs = ", ".join(c for _, _, c in temps)
+        return f"[&]({ps}) {{ return {code}; }}({vs})"
 
     def cond_paren(self, e, need=15):
         code = self.cond(e)
@@ -2210,21 +2803,79 @@ class Converter:
                     parts.append(self.strlit(v.value))
             else:
                 spec = v.format_spec
+                if v.conversion == ord("r") and spec is None:
+                    # {x!r}: 글자는 '따옴표'까지 (repr)
+                    t = self.type_of(v.value, self.env)
+                    if is_obj(t):
+                        self.need_repr(e, t)
+                    elif not known(t):
+                        self.unsupported(e, "타입을 알 수 없는 값의 !r")
+                    self.need("py_str")
+                    parts.append(f"py_repr({self.expr(v.value, t)[0]})")
+                    continue
+                if v.conversion not in (-1, ord("s")):
+                    self.unsupported(e, "f-string의 !a 같은 변환")
                 if spec is not None:
-                    fmt = "".join(x.value for x in spec.values if isinstance(x, ast.Constant))
-                    if fmt.startswith(".") and fmt.endswith("f") and fmt[1:-1].isdigit():
-                        self.need("py_fixed")
-                        parts.append(f"py_fixed({self.expr(v.value)[0]}, {fmt[1:-1]})")
-                        continue
-                    self.unsupported(e, f"f-string의 형식 {{:{fmt}}}")
-                if v.conversion != -1:
-                    self.unsupported(e, "f-string의 !r 같은 변환")
+                    if any(not isinstance(x, ast.Constant) for x in spec.values):
+                        self.unsupported(e, "f-string 형식 안의 {값}")
+                    fmt = "".join(x.value for x in spec.values)
+                    parts.append(self.format_code(v.value, fmt, e))
+                    continue
                 parts.append(self.to_str(v.value))
         if not parts:
             return 'string("")'
         if parts[0].startswith('"'):
             parts[0] = f"string({parts[0]})"
         return " + ".join(parts)
+
+    def format_to_fstring(self, text, call):
+        """"{} 님은 {:>3}살".format(a, b) → f"{a} 님은 {b:>3}살" 로 바꿔서 같은 방법으로 만들어요"""
+        import string as _string
+        if call.keywords:
+            self.unsupported(call, "이름을 붙인 .format(이름=값)")
+        values = []
+        auto = 0
+        try:
+            pieces = list(_string.Formatter().parse(text))
+        except ValueError:
+            self.unsupported(call, "형식이 맞지 않는 .format()")
+        for lit, field, spec, conv in pieces:
+            if lit:
+                values.append(ast.Constant(value=lit))
+            if field is None:
+                continue
+            if conv:
+                self.unsupported(call, ".format()의 !r 같은 변환")
+            if field == "":
+                idx = auto
+                auto += 1
+            elif field.isdigit():
+                idx = int(field)
+            else:
+                self.unsupported(call, f".format()의 {{{field}}}")
+            if idx >= len(call.args):
+                self.unsupported(call, ".format()에 넣은 값이 모자라요")
+            fs = ast.JoinedStr(values=[ast.Constant(value=spec)]) if spec else None
+            values.append(ast.FormattedValue(value=call.args[idx], conversion=-1, format_spec=fs))
+        node = ast.JoinedStr(values=values)
+        return ast.copy_location(node, call)
+
+    def format_code(self, value, fmt, node):
+        """값 하나를 형식 fmt로 글자로 (f"{x:>5}", format(x, ">5"))"""
+        if fmt == "":
+            return self.to_str(value)
+        t = self.type_of(value, self.env)
+        if fmt.startswith(".") and fmt.endswith("f") and fmt[1:-1].isdigit() and t in (INT, FLOAT):
+            self.need("py_fixed")
+            return f"py_fixed({self.expr(value)[0]}, {fmt[1:-1]})"
+        if t not in (INT, FLOAT, STR, BOOL):
+            self.unsupported(node, f"이런 값의 형식 {{:{fmt}}}")
+        self.need("py_format")
+        self.includes.add("cctype")
+        code = self.expr(value, t)[0]
+        if t == BOOL:
+            code = f"(int)({code})"
+        return f"py_format({code}, {self.strlit(fmt)})"
 
     def binop(self, e):
         a = self.type_of(e.left, self.env)
@@ -2236,6 +2887,11 @@ class Converter:
                 self.unsupported(e, f"{a[1]} 객체의 이 계산 (__add__ 같은 메서드가 필요해요)")
             left = f"*{self.expr_paren(e.left, 15)}" if is_ptr_obj(a) else self.expr_paren(e.left, prec)
             return f"{left} {sym} {self.expr_paren(e.right, prec + 1, a)}", prec
+        if a and a[0] == "set" and b and b[0] == "set" and type(op) in (ast.BitAnd, ast.BitOr, ast.Sub, ast.BitXor):
+            t = merge(a, b)
+            name = {ast.BitAnd: "and", ast.BitOr: "or", ast.Sub: "sub", ast.BitXor: "xor"}[type(op)]
+            self.need("py_set_ops")
+            return f"py_set_{name}({self.expr(e.left, t)[0]}, {self.expr(e.right, t)[0]})", 16
         if isinstance(op, ast.Add):
             if a == STR or b == STR:
                 left = self.expr_paren(e.left, 12, STR)
@@ -2243,7 +2899,11 @@ class Converter:
                     left = f"string({left})"
                 return f"{left} + {self.expr_paren(e.right, 13, STR)}", 12
             if a and a[0] == "list":
-                self.unsupported(e, "리스트 + 리스트 (새 리스트 만들기)")
+                t = self.type_of(e, self.env)
+                if not known(t):
+                    self.unsupported(e, "원소 타입을 알 수 없는 리스트 + 리스트")
+                self.need("py_concat")
+                return f"py_concat({self.expr(e.left, t)[0]}, {self.expr(e.right, t)[0]})", 16
             return f"{self.expr_paren(e.left, 12)} + {self.expr_paren(e.right, 13)}", 12
         if isinstance(op, ast.Sub):
             return f"{self.expr_paren(e.left, 12)} - {self.expr_paren(e.right, 13)}", 12
@@ -2259,6 +2919,9 @@ class Converter:
                 self.unsupported(e, "리스트 * 숫자")
             return f"{self.expr_paren(e.left, 13)} * {self.expr_paren(e.right, 14)}", 13
         if isinstance(op, ast.Div):
+            if self.check_div and self.const_int(e.right) in (None, 0) and not (isinstance(e.right, ast.Constant) and e.right.value):
+                self.need("py_div")
+                return f"py_div({self.expr(e.left)[0]}, {self.expr(e.right)[0]})", 16
             left = self.expr_paren(e.left, 13)
             if a in (INT, BOOL) and b in (INT, BOOL):
                 left = f"(double){self.expr_paren(e.left, 15)}"
@@ -2304,7 +2967,8 @@ class Converter:
             t = self.type_of(b, self.env)
             neg = isinstance(op, ast.NotIn)
             if t == STR:
-                code = f"{self.expr_paren(b, 15)}.find({self.expr(a, STR)[0]}) {'==' if neg else '!='} string::npos"
+                hay = f"string({self.expr(b)[0]})" if isinstance(b, ast.Constant) else self.expr_paren(b, 15)
+                code = f"{hay}.find({self.expr(a, STR)[0]}) {'==' if neg else '!='} string::npos"
                 return code, 9
             if t and t[0] in ("dict", "set"):
                 return f"{self.expr_paren(b, 15)}.count({self.expr(a, t[1])[0]}) {'==' if neg else '>'} 0", 10
@@ -2346,15 +3010,32 @@ class Converter:
     def subscript(self, e, store=False):
         base_t = self.type_of(e.value, self.env)
         base = self.expr_paren(e.value, 16)
+        if isinstance(e.slice, ast.Slice) and e.slice.step is not None:
+            if store:
+                self.unsupported(e, "간격이 있는 슬라이스에 값 넣기")
+            self.need("py_slice_step")
+            self.includes.add("stdexcept")
+            args = [self.expr(e.slice.step, INT)[0]]
+            if e.slice.lower is not None or e.slice.upper is not None:
+                for part in (e.slice.lower, e.slice.upper):
+                    args += ["false", "0"] if part is None else ["true", self.expr(part, INT)[0]]
+                if e.slice.upper is None:
+                    args = args[:3]
+            return f"py_slice_step({self.expr(e.value)[0]}, {', '.join(args)})"
         if isinstance(e.slice, ast.Slice):
-            if e.slice.step is not None:
-                self.unsupported(e, "간격이 있는 슬라이스 [a:b:c]")
             self.need("py_slice")
             lo = self.expr(e.slice.lower, INT)[0] if e.slice.lower is not None else "0"
             hi = self.expr(e.slice.upper, INT)[0] if e.slice.upper is not None else f"(int){base}.size()"
             return f"py_slice({self.expr(e.value)[0]}, {lo}, {hi})"
         if base_t and base_t[0] == "dict":
             return f"{base}[{self.expr(e.slice, base_t[1])[0]}]"
+        if is_tuple(base_t):
+            k = self.const_int(e.slice)
+            n = len(base_t) - 1
+            if k is None or not -n <= k < n:
+                self.unsupported(e, "튜플[숫자가 아닌 번호]")
+            k %= n
+            return f"{base}.{'first' if k == 0 else 'second'}" if n == 2 else f"get<{k}>({base})"
         k = self.const_int(e.slice)
         if k is not None and k < 0:
             idx = f"{base}.size() - {-k}"
@@ -2369,13 +3050,40 @@ class Converter:
         if not known(t):
             self.unsupported(e, "원소 타입을 알 수 없는 리스트 만들기")
         saved = dict(self.env)
+        loops = self.comp_loops(e)
+        used = {cname(n) for n in names_in(e)}
+        acc = next(n for n in ["r", "out", "res", "out_list"] + [f"r{i}" for i in range(2, 99)] if n not in used)
+        body = f"{acc}.push_back({self.expr(e.elt, t[1])[0]});"
+        for head, conds in reversed(loops):
+            if conds:
+                body = f"if ({' && '.join(conds)}) {body}"
+            body = f"{head} {body}"
+        self.env = saved
+        return f"[&]() {{ {cpp_type(t)} {acc}; {body} return {acc}; }}()"
+
+    def comp_loops(self, e):
+        """[… for x in … if …] 의 for/if 부분 (self.env에 반복 변수를 넣어 둬요)"""
         loops = []
         for g in e.generators:
             et = self.iter_elem_type(g.iter, self.env)
+            it = g.iter
+            if isinstance(g.target, ast.Tuple) and all(isinstance(x, ast.Name) for x in g.target.elts) and is_tuple(et) \
+                    and len(et) == len(g.target.elts) + 1 and known(et) and not isinstance(it, ast.Call):
+                for x, xt in zip(g.target.elts, et[1:]):
+                    self.env[x.id] = xt
+                head = f"for (const auto &[{', '.join(cname(x.id) for x in g.target.elts)}] : {self.expr(it)[0]})"
+                loops.append((head, [self.cond(c) for c in g.ifs]))
+                continue
+            if isinstance(g.target, ast.Tuple) and isinstance(it, ast.Call) and isinstance(it.func, ast.Attribute) \
+                    and it.func.attr == "items" and len(g.target.elts) == 2 and is_tuple(et):
+                for x, xt in zip(g.target.elts, et[1:]):
+                    self.env[x.id] = xt
+                head = f"for (const auto &[{', '.join(cname(x.id) for x in g.target.elts)}] : {self.expr(it.func.value)[0]})"
+                loops.append((head, [self.cond(c) for c in g.ifs]))
+                continue
             if not isinstance(g.target, ast.Name):
                 self.unsupported(e, "이런 리스트 만들기")
             self.env[g.target.id] = et
-            it = g.iter
             name = cname(g.target.id)
             if isinstance(it, ast.Call) and isinstance(it.func, ast.Name) and it.func.id == "range":
                 args = [self.expr(a, INT)[0] for a in it.args]
@@ -2390,13 +3098,7 @@ class Converter:
                 head = f"for ({cpp_type(et)} {name} : {self.expr(it)[0]})"
             conds = [self.cond(c) for c in g.ifs]
             loops.append((head, conds))
-        body = f"r.push_back({self.expr(e.elt, t[1])[0]});"
-        for head, conds in reversed(loops):
-            if conds:
-                body = f"if ({' && '.join(conds)}) {body}"
-            body = f"{head} {body}"
-        self.env = saved
-        return f"[&]() {{ {cpp_type(t)} r; {body} return r; }}()"
+        return loops
 
     def call(self, e, want):
         f = e.func
@@ -2404,7 +3106,7 @@ class Converter:
         if isinstance(f, ast.Name):
             n = f.id
             if n in self.funcs:
-                return f"{cname(n)}({self.call_args(self.funcs[n], e)})", 16
+                return self.user_call(self.funcs[n], e, lambda a: f"{cname(n)}({a})"), 16
             if n in self.classes:
                 ctor = self.ctor_of(n)
                 if ctor is None and args:
@@ -2415,6 +3117,104 @@ class Converter:
         if isinstance(f, ast.Attribute):
             return self.method_call(e, f, args)
         self.unsupported(e, "이런 함수 부르기")
+
+    def dict_order_note(self, node):
+        """파이썬 딕셔너리는 넣은 순서대로, C++ map은 열쇠 순서대로 돌아요"""
+        line = getattr(node, "lineno", None)
+        if line and line not in self.dict_order_lines:
+            self.dict_order_lines.append(line)
+
+    def as_vector(self, e, ordered=True):
+        """sorted/min/max/map에 넘길 리스트 모양 (집합, 딕셔너리의 열쇠, 글자도 리스트로)"""
+        t = self.type_of(e, self.env)
+        if t and t[0] == "list":
+            if not known(t):
+                self.unsupported(e, "원소 타입을 알 수 없는 리스트")
+            return self.expr(e, t)[0], t[1]
+        if t and t[0] == "set" and known(t):
+            if isinstance(e, ast.Name):
+                return f"vector<{cpp_type(t[1])}>({cname(e.id)}.begin(), {cname(e.id)}.end())", t[1]
+            self.tmp += 1
+            return f"[&]() {{ {cpp_type(t)} s = {self.expr(e, t)[0]}; return vector<{cpp_type(t[1])}>(s.begin(), s.end()); }}()", t[1]
+        if t and t[0] == "dict" and known(t):
+            if ordered:
+                self.dict_order_note(e)
+            self.need("py_keys")
+            return f"py_keys({self.expr(e, t)[0]})", t[1]
+        if t == STR:
+            self.need("py_chars")
+            return f"py_chars({self.expr(e, t)[0]})", STR
+        self.unsupported(e, "무엇이 든 것인지 알 수 없는 값")
+
+    def key_fn(self, k, et):
+        """key=…, map(…)에 넘긴 함수를 C++ 함수 값(람다)으로"""
+        ct = cpp_type(et)
+        arg = f"const {ct} &" if et in (STR,) or (et and et[0] in ("list", "dict", "set", "tuple", "obj")) and not is_ptr_obj(et) else f"{ct} "
+        if isinstance(k, ast.Lambda):
+            if len(k.args.args) != 1 or k.args.defaults or k.args.vararg:
+                self.unsupported(k, "매개변수가 하나가 아닌 lambda")
+            name = k.args.args[0].arg
+            saved = dict(self.env)
+            self.env[name] = et
+            try:
+                body = self.expr(k.body)[0]
+            finally:
+                self.env = saved
+            return f"[&]({arg}{cname(name)}) {{ return {body}; }}"
+        if isinstance(k, ast.Name):
+            if k.id in self.funcs:
+                return cname(k.id)
+            simple = {
+                "len": "(int)x.size()", "str": None, "int": None, "float": None, "abs": None, "bool": None,
+            }
+            if k.id not in simple:
+                self.unsupported(k, f"key={k.id}")
+            fake = ast.Call(func=ast.Name(id=k.id, ctx=ast.Load()), args=[ast.Name(id="x", ctx=ast.Load())], keywords=[])
+            ast.copy_location(fake, k)
+            ast.fix_missing_locations(fake)
+            saved = dict(self.env)
+            self.env["x"] = et
+            try:
+                body = self.expr(fake)[0]
+            finally:
+                self.env = saved
+            return f"[&]({arg}x) {{ return {body}; }}"
+        if isinstance(k, ast.Attribute):
+            if isinstance(k.value, ast.Name) and k.value.id == "str" and k.attr in ("lower", "upper"):
+                self.need("py_upper")
+                return f"[&](const string &x) {{ return py_{k.attr}(x); }}"
+            t = self.type_of(k.value, self.env)
+            if t and t[0] == "dict" and k.attr == "get":
+                d = self.expr_paren(k.value, 16)
+                return f"[&]({arg}k) {{ return {d}.at(k); }}"
+        self.unsupported(k, "이런 key 함수")
+
+    def any_all(self, e, n, arg):
+        """any(조건 for x in …), all(…): 하나라도/모두 참인지 (찾으면 바로 멈춰요)"""
+        if isinstance(arg, (ast.GeneratorExp, ast.ListComp)):
+            saved = dict(self.env)
+            try:
+                loops = self.comp_loops(arg)
+                test = self.cond(arg.elt)
+            finally:
+                self.env = saved
+            hit = f"if ({test}) return true;" if n == "any" else f"if (!({test})) return false;"
+            body = hit
+            for head, conds in reversed(loops):
+                if conds:
+                    body = f"if ({' && '.join(conds)}) {body}"
+                body = f"{head} {body}"
+            return f"[&]() {{ {body} return {'false' if n == 'any' else 'true'}; }}()"
+        seq, et = self.as_vector(arg)
+        saved = dict(self.env)
+        self.env["x"] = et
+        try:
+            test = self.cond(ast.Name(id="x", ctx=ast.Load()))
+        finally:
+            self.env = saved
+        if n == "any":
+            return f"[&]() {{ for (const auto &x : {seq}) if ({test}) return true; return false; }}()"
+        return f"[&]() {{ for (const auto &x : {seq}) if (!({test})) return false; return true; }}()"
 
     def builtin_call(self, e, n, args, want):
         t0 = self.type_of(args[0], self.env) if args else None
@@ -2442,7 +3242,7 @@ class Converter:
         if n == "str":
             return self.to_str(args[0]), 16
         if n == "bool":
-            return self.cond(args[0]), 15
+            return self.bool_code(args[0]), 15
         if n == "abs":
             if t0 == FLOAT:
                 self.includes.add("cmath")
@@ -2451,6 +3251,22 @@ class Converter:
             return f"abs({self.expr(args[0])[0]})", 16
         if n in ("min", "max"):
             self.includes.add("algorithm")
+            key = next((kw.value for kw in e.keywords if kw.arg == "key"), None)
+            if any(kw.arg != "key" for kw in e.keywords):
+                self.unsupported(e, f"{n}의 이런 이름 붙인 값")
+            if key is not None:
+                if len(args) == 1:
+                    seq, et = self.as_vector(args[0])
+                else:
+                    et = self.type_of(e, self.env)
+                    seq = f"{cpp_type(list_of(et))}{{{', '.join(self.expr(x, et)[0] for x in args)}}}"
+                self.need("py_max_by")
+                self.includes.add("stdexcept")
+                return f"py_{n}_by({seq}, {self.key_fn(key, et)})", 16
+            if len(args) == 1 and t0 and t0[0] == "dict":
+                seq, _ = self.as_vector(args[0])
+                self.need("py_sum")
+                return f"py_{n}({seq})", 16
             if len(args) == 1:
                 if not (t0 and t0[0] in ("list", "set")):
                     self.unsupported(e, f"{n}(…)")
@@ -2476,11 +3292,47 @@ class Converter:
             zero = "0.0" if t0 and t0[0] == "list" and t0[1] == FLOAT else "0"
             return f"accumulate({seq}.begin(), {seq}.end(), {zero})", 16
         if n == "sorted":
-            self.need("py_sorted")
             rev = next((kw.value for kw in e.keywords if kw.arg == "reverse"), None)
-            if any(kw.arg != "reverse" for kw in e.keywords):
-                self.unsupported(e, "sorted의 key=")
-            return f"py_sorted({self.expr(args[0])[0]}{', ' + self.cond(rev) if rev is not None else ''})", 16
+            key = next((kw.value for kw in e.keywords if kw.arg == "key"), None)
+            if any(kw.arg not in ("reverse", "key") for kw in e.keywords):
+                self.unsupported(e, "sorted의 이런 이름 붙인 값")
+            seq, et = self.as_vector(args[0], ordered=False)
+            rev_code = ", " + self.cond(rev) if rev is not None else ""
+            if key is not None:
+                self.need("py_sorted_by")
+                self.includes.add("algorithm")
+                return f"py_sorted_by({seq}, {self.key_fn(key, et)}{rev_code})", 16
+            self.need("py_sorted")
+            return f"py_sorted({seq}{rev_code})", 16
+        if n == "format" and len(args) in (1, 2):
+            if len(args) == 2 and not (isinstance(args[1], ast.Constant) and isinstance(args[1].value, str)):
+                self.unsupported(e, "형식이 글자 그대로가 아닌 format()")
+            return self.format_code(args[0], args[1].value if len(args) == 2 else "", e), 16
+        if n == "divmod":
+            self.need("py_divmod")
+            self.includes.add("utility")
+            return f"py_divmod({self.expr(args[0], INT)[0]}, {self.expr(args[1], INT)[0]})", 16
+        if n == "pow" and len(args) == 2:
+            if self.type_of(e, self.env) == INT and not (self.const_int(args[1]) is not None and self.const_int(args[1]) < 0):
+                self.need("py_pow")
+                return f"py_pow({self.expr(args[0])[0]}, {self.expr(args[1])[0]})", 16
+            self.includes.add("cmath")
+            return f"pow({self.expr(args[0])[0]}, {self.expr(args[1])[0]})", 16
+        if n in ("any", "all") and len(args) == 1:
+            return self.any_all(e, n, args[0]), 16
+        if n == "list" and args and isinstance(args[0], ast.Call) and isinstance(args[0].func, ast.Name) \
+                and args[0].func.id in ("map", "filter") and len(args[0].args) == 2:
+            inner = args[0]
+            seq, et = self.as_vector(inner.args[1])
+            fn = self.key_fn(inner.args[0], et)
+            if inner.func.id == "filter":
+                self.need("py_map")
+                return f"py_filter({seq}, {fn})", 16
+            rt = self.key_type(inner.args[0], et, self.env)
+            if not known(rt):
+                self.unsupported(e, "map이 만드는 값의 타입을 알 수 없는 map()")
+            self.need("py_map")
+            return f"py_map<{cpp_type(rt)}>({seq}, {fn})", 16
         if n == "round":
             self.need("py_round")
             if len(args) == 2:
@@ -2491,17 +3343,28 @@ class Converter:
         if n == "chr":
             return f"string(1, (char){self.expr_paren(args[0], 15)})", 16
         if n == "list" and args:
-            if t0 == STR:
-                self.need("py_chars")
-                return f"py_chars({self.expr(args[0])[0]})", 16
-            t = self.type_of(e, self.env)
-            seq = self.expr_paren(args[0], 15)
-            return f"{cpp_type(t)}({seq}.begin(), {seq}.end())", 16
+            if t0 and t0[0] == "list":
+                # list(리스트): 복사본 (C++에서는 그냥 넘기면 복사돼요)
+                return self.expr(args[0], t0)
+            seq, _ = self.as_vector(args[0])
+            return seq, 16
         if n == "set" and args:
             t = self.type_of(e, self.env)
+            if not known(t):
+                self.unsupported(e, "원소 타입을 알 수 없는 set()")
             self.includes.add("set")
-            seq = self.expr_paren(args[0], 15)
-            return f"{cpp_type(t)}({seq}.begin(), {seq}.end())", 16
+            if isinstance(args[0], (ast.List, ast.Tuple, ast.Set)):
+                # set([3, 1, 3]) → set<int>{3, 1, 3}
+                return f"{cpp_type(t)}{{{', '.join(self.expr(x, t[1])[0] for x in args[0].elts)}}}", 16
+            if t0 == STR:
+                self.need("py_chars")
+                seq = f"py_chars({self.expr(args[0])[0]})"
+                return f"[&]() {{ vector<string> v = {seq}; return {cpp_type(t)}(v.begin(), v.end()); }}()", 16
+            if isinstance(args[0], ast.Name):
+                seq = cname(args[0].id)
+                return f"{cpp_type(t)}({seq}.begin(), {seq}.end())", 16
+            # 계산한 값은 한 번만 만들어 두고 처음과 끝을 써요
+            return f"[&]() {{ auto v = {self.expr(args[0])[0]}; return {cpp_type(t)}(v.begin(), v.end()); }}()", 16
         if n in ("list", "dict", "set") and not args:
             return "{}", 17
         if n == "print":
@@ -2548,12 +3411,12 @@ class Converter:
             meth = self.find_method(t[1], m)
             if meth is None:
                 self.unsupported(e, f"{t[1]}에 없는 메서드 .{m}()")
-            call = f"{self.method_cpp_name(meth)}({self.call_args(meth, e)})"
-            if self.is_self(obj):
-                return call, 16
-            return f"{self.expr_paren(obj, 16)}{'->' if is_ptr_obj(t) else '.'}{call}", 16
+            prefix = "" if self.is_self(obj) else f"{self.expr_paren(obj, 16)}{'->' if is_ptr_obj(t) else '.'}"
+            return self.user_call(meth, e, lambda a: f"{prefix}{self.method_cpp_name(meth)}({a})"), 16
         o = self.expr_paren(obj, 16)
-        a = [self.expr(x)[0] for x in args]
+        a = [self.expr(x)[0] if not isinstance(x, ast.Lambda) else None for x in args]
+        if isinstance(obj, ast.Constant) and isinstance(obj.value, str) and m == "format":
+            return self.fstring(self.format_to_fstring(obj.value, e)), 12
         if isinstance(obj, ast.Constant) and isinstance(obj.value, str) and m == "join":
             self.need("py_join")
             return f"py_join({self.strlit(obj.value)}, {a[0]})", 16
@@ -2579,6 +3442,10 @@ class Converter:
             if m in ("startswith", "endswith"):
                 self.need("py_starts")
                 return f"py_{m}({o}, {self.expr(args[0], STR)[0]})", 16
+            if m == "capitalize" and not args:
+                self.need("py_capitalize")
+                self.includes.add("cctype")
+                return f"py_capitalize({o})", 16
             if m == "count":
                 self.need("py_count_str")
                 return f"py_count({o}, {self.expr(args[0], STR)[0]})", 16
@@ -2604,8 +3471,12 @@ class Converter:
             if m == "sort":
                 self.includes.add("algorithm")
                 rev = next((kw.value for kw in e.keywords if kw.arg == "reverse"), None)
-                if any(kw.arg != "reverse" for kw in e.keywords):
-                    self.unsupported(e, "sort의 key=")
+                key = next((kw.value for kw in e.keywords if kw.arg == "key"), None)
+                if any(kw.arg not in ("reverse", "key") for kw in e.keywords):
+                    self.unsupported(e, "sort의 이런 이름 붙인 값")
+                if key is not None:
+                    self.need("py_sort_by")
+                    return f"py_sort_by({o}, {self.key_fn(key, et)}{', ' + self.cond(rev) if rev is not None else ''})", 16
                 if rev is not None and isinstance(rev, ast.Constant) and rev.value:
                     return f"sort({o}.begin(), {o}.end(), greater<{cpp_type(et)}>())", 16
                 return f"sort({o}.begin(), {o}.end())", 16
@@ -2625,7 +3496,19 @@ class Converter:
                 d = self.expr(args[1], t[2])[0] if len(args) > 1 else default_value(t[2]) or "{}"
                 return f"({o}.count({k}) ? {o}.at({k}) : {d})", 16
             if m == "pop":
-                self.unsupported(e, "딕셔너리.pop()")
+                self.need("py_dict_pop")
+                self.includes.add("stdexcept")
+                k = self.expr(args[0], t[1])[0]
+                if not isinstance(args[0], ast.Name):
+                    k = f"{cpp_type(t[1])}({k})"
+                return f"py_dict_pop({o}, {k}{', ' + cpp_type(t[2]) + '(' + self.expr(args[1], t[2])[0] + ')' if len(args) > 1 else ''})", 16
+            if m in ("keys", "values"):
+                self.dict_order_note(e)
+                self.need("py_keys")
+                return f"py_{m}({o})", 16
+            if m == "items":
+                self.dict_order_note(e)
+                return f"{cpp_type(list_of(('tuple', t[1], t[2])))}({o}.begin(), {o}.end())", 16
             if m == "clear":
                 return f"{o}.clear()", 16
             self.unsupported(e, f"딕셔너리.{m}()")

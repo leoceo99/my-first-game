@@ -2265,6 +2265,22 @@ export class Compiler {
           }
           const kOne = cells(type.key) === 1 && !isStruct(type.key);
           item = (f) => [...(kOne ? [K.ev(f)] : K.ev(f)), ...V(f)];
+        } else if (name === "insert" && args.length === 2) {
+          // s.insert(다른것.begin(), 다른것.end()) : 범위의 원소를 모두 넣어요
+          const A = this.value(this.expr(args[0]), line);
+          const Z = this.value(this.expr(args[1]), line);
+          if (!isPtr(A.t) || !isPtr(Z.t)) throw compileError(line, `${who}.insert(처음, 끝)에는 위치(반복자) 두 개를 넣어요`);
+          return {
+            t: T.void,
+            ev: (f) => {
+              const st = S(f);
+              const a = A.ev(f);
+              const z = Z.ev(f);
+              if (!a || !z || a.store !== z.store || z.off < a.off) throw runtimeError(line, `${who}.insert(): 넣을 범위의 처음과 끝이 맞지 않아요`);
+              const src = a.store.cells.slice(a.off, z.off);
+              for (let j = 0; j < src.length; j += unit) this.insertSorted(st, tools(f), cloneCells(elem, src.slice(j, j + unit)), true);
+            },
+          };
         } else {
           want(1);
           item = this.elemValue(elem, args[0], line, `${who}.${name}의 값`);
@@ -2733,6 +2749,29 @@ export class Compiler {
           },
         };
       }
+      case "find_first_of": case "find_first_not_of": case "find_last_of": case "find_last_not_of": {
+        // 넣은 글자들 중 하나(또는 아닌 것)가 처음/마지막으로 나오는 위치
+        want(1, 2);
+        const X = text(0);
+        const back = name.startsWith("find_last");
+        const not = name.endsWith("not_of");
+        const P = num(1, back ? NPOS : 0n);
+        return {
+          t: T.ulong,
+          ev: (f) => {
+            const hay = strBytes(S(f));
+            const set = new Set(X(f));
+            const from = count(P(f));
+            const hit = (c) => set.has(c) !== not;
+            if (back) {
+              for (let i = Math.min(from, hay.length - 1); i >= 0; i--) if (hit(hay[i])) return BigInt(i);
+            } else {
+              for (let i = from; i < hay.length; i++) if (hit(hay[i])) return BigInt(i);
+            }
+            return NPOS;
+          },
+        };
+      }
       case "append": {
         want(1); mutating();
         const X = text(0);
@@ -2764,7 +2803,7 @@ export class Compiler {
       }
       default:
         throw compileError(line, `string에는 ${name}() 함수가 없어요`,
-          "쓸 수 있는 것: size, length, empty, push_back, pop_back, append, substr, find, rfind, insert, erase, replace, compare, c_str, at, front, back, clear, resize, begin, end");
+          "쓸 수 있는 것: size, length, empty, push_back, pop_back, append, substr, find, rfind, find_first_of, find_first_not_of, find_last_of, find_last_not_of, insert, erase, replace, compare, c_str, at, front, back, clear, resize, begin, end");
     }
   }
 
@@ -2801,6 +2840,44 @@ export class Compiler {
         return { t: T.void, ev: (f) => { const st = S(f); st.cells.unshift(...item(f)); vecResized(st); } };
       }
       case "insert": {
+        if (args.length === 3) {
+          // v.insert(위치, 다른것.begin(), 다른것.end()) : 범위를 통째로 끼워 넣어요
+          mutating();
+          const It = iter(0);
+          const A = iter(1);
+          const Z = iter(2);
+          const L = this.elemLife(elem, line);
+          return {
+            t: ptr(elem),
+            ev: (f) => {
+              const st = S(f);
+              const i = indexOf(st, It(f), true);
+              const a = A(f);
+              const z = Z(f);
+              if (!a || !z || a.store !== z.store || z.off < a.off) throw runtimeError(line, `${who}.insert(): 넣을 범위의 처음과 끝이 맞지 않아요`, "같은 것의 begin()과 end()처럼 넣어요.");
+              const k = (z.off - a.off) / unit;
+              let v = [];
+              for (let j = 0; j < k; j++) {
+                const p = new Ptr(a.store, a.off + j * unit);
+                v.push(...(L && L.cc ? L.copy(p) : cloneCells(elem, a.store.cells.slice(p.off, p.off + unit))));
+              }
+              const n = vecLen(st);
+              const cap = st.cap ?? n;
+              if (n + k > cap && !B.t.deque) {
+                if (L) {
+                  const moved = [];
+                  for (let q = 0; q < n; q++) moved.push(...L.copy(new Ptr(st, q * unit)));
+                  for (let q = 0; q < n; q++) L.destroy(new Ptr(st, q * unit));
+                  st.cells = moved;
+                }
+                st.cap = n + Math.max(n, k);
+              }
+              st.cells.splice(i * unit, 0, ...v);
+              vecResized(st);
+              return new Ptr(st, i * unit);
+            },
+          };
+        }
         want(2); mutating();
         const It = iter(0);
         const item = this.elemValue(elem, args[1], line, `${who}.insert의 값`);
@@ -3646,7 +3723,8 @@ export class Compiler {
     if (name === "true" || name === "false") {
       this.needHeader("stdbool.h", name, line);
       const v = name === "true" ? 1 : 0;
-      return { t: T.int, ev: () => v, cv: v };
+      // C에서는 int 1/0이지만, C++에서는 bool 타입이에요 (f(true)가 f(bool)을 골라요)
+      return { t: this.cpp ? T.bool : T.int, ev: () => v, cv: v };
     }
     if (name === "nullptr" && this.cpp) return { t: ptr(T.void), ev: () => null, isNull: true, cv: null };
     if (name === "NULL") {

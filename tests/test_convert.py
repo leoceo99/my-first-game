@@ -435,6 +435,227 @@ PROGRAMS = [
 ]
 
 
+# R3(초보자 예제로 변환기 시험, design/roadmap.md)에서 나온 모양들
+PROGRAMS += [
+    ('정렬 key=lambda, reverse, 튜플 리스트', """
+        students = [("민지", 90), ("철수", 75), ("영희", 85)]
+        students.sort(key=lambda s: s[1], reverse=True)
+        for name, score in students:
+            print(name, score)
+        print(sorted([3, 1, 2]))
+        words = ["banana", "kiwi", "apple"]
+        print(sorted(words, key=len))
+    """, []),
+    ('튜플 돌려주기와 나눠 넣기', """
+        def min_max(nums):
+            return min(nums), max(nums)
+        lo, hi = min_max([4, 8, 1, 9])
+        print(lo, hi)
+        a, b = 1, 2
+        a, b = b, a
+        print(a, b)
+    """, []),
+    ('f-string 형식 (너비, 정렬, 천 단위 쉼표)', """
+        items = [("사과", 1200), ("바나나", 800), ("수박", 15000)]
+        for name, price in items:
+            print(f"{name:<5}|{price:>7,}원")
+        print(f"{3.14159:8.2f}|{42:05d}|{255:x}")
+    """, []),
+    ('리스트 + 리스트, print(*리스트), 간격 있는 슬라이스', """
+        a = [1, 2, 3]
+        b = [4, 5]
+        c = a + b
+        print(c)
+        print(*c)
+        print(c[::-1], c[::2])
+        print(c[-1], c[1:3])
+        c.insert(0, 0)
+        c.remove(3)
+        print(c, len(c), c.index(4), 5 in c)
+        print(sum(c), max(c), min(c))
+    """, []),
+    ('for … else, while … else', """
+        for n in range(2, 20):
+            for d in range(2, n):
+                if n % d == 0:
+                    break
+            else:
+                print(n, end=" ")
+        print()
+        i = 0
+        while i < 3:
+            i += 1
+        else:
+            print("끝", i)
+    """, []),
+    ('단어 세기: get, pop, max(key=딕셔너리.get)', """
+        text = "the cat and the hat and the bat"
+        count = {}
+        for w in text.split():
+            count[w] = count.get(w, 0) + 1
+        for w in sorted(count):
+            print(w, count[w])
+        print(count.pop("cat"))
+        print(len(count), "cat" in count)
+        best = max(count, key=count.get)
+        print(best)
+    """, []),
+    ('글자 메서드와 [::-1]', """
+        s = "  Hello, World  "
+        t = s.strip()
+        print(t.upper(), t.lower(), t.replace("World", "Python"))
+        print(t.split(", "))
+        print("-".join(["a", "b", "c"]))
+        print(t.startswith("Hello"), t.find("World"), t.count("l"))
+        print(t[::-1])
+        print("abc".isalpha(), "123".isdigit())
+    """, []),
+    ('2차원 리스트 만들기', """
+        m = [[1, 2, 3], [4, 5, 6]]
+        t = [[m[r][c] for r in range(2)] for c in range(3)]
+        for row in t:
+            print(row)
+        grid = [[0] * 3 for _ in range(2)]
+        grid[1][2] = 5
+        print(grid)
+    """, []),
+    ('객체가 든 리스트 출력 (__repr__)', """
+        class Point:
+            def __init__(self, x, y):
+                self.x = x
+                self.y = y
+            def __repr__(self):
+                return f"Point({self.x}, {self.y})"
+        pts = [Point(1, 2), Point(3, 4)]
+        print(pts)
+        print(pts[0])
+    """, []),
+    ('집합 계산 & | -', """
+        a = {1, 2, 3, 4}
+        b = {3, 4, 5}
+        print(sorted(a & b), sorted(a | b), sorted(a - b))
+        a.add(10)
+        a.discard(1)
+        print(len(a), 10 in a)
+        uniq = sorted(set([3, 1, 3, 2, 1]))
+        print(uniq)
+    """, []),
+    ('any, all, zip, enumerate, map, filter', """
+        nums = [2, 4, 6, 7]
+        print(any(n % 2 == 1 for n in nums), all(n > 0 for n in nums))
+        names = ["a", "b", "c"]
+        for n, v in zip(names, nums):
+            print(n, v)
+        for i, n in enumerate(names, 1):
+            print(i, n)
+        print(list(map(str, nums)), list(filter(lambda x: x > 3, nums)))
+    """, []),
+    ('버블 정렬 (리스트를 바꾸는 함수에 바로 만든 리스트 넘기기)', """
+        def bubble(a):
+            n = len(a)
+            for i in range(n):
+                for j in range(n - 1 - i):
+                    if a[j] > a[j + 1]:
+                        a[j], a[j + 1] = a[j + 1], a[j]
+            return a
+        print(bubble([5, 2, 9, 1, 3]))
+    """, []),
+    ('stack, queue라는 변수 이름', """
+        stack = []
+        stack.append(1)
+        stack.append(2)
+        print(stack.pop(), stack)
+        queue = [1, 2, 3]
+        first = queue.pop(0)
+        print(first, queue)
+    """, []),
+    ('기본값, 이름 붙인 값, *매개변수', """
+        def greet(name, greeting="안녕"):
+            print(f"{greeting}, {name}!")
+        greet("민지")
+        greet("철수", greeting="반가워")
+        def total(*nums):
+            return sum(nums)
+        print(total(1, 2, 3))
+    """, []),
+    ('divmod, pow, bool(), str(True)', """
+        q, r = divmod(17, 5)
+        print(q, r, abs(-3), pow(2, 8), max(3, 7, 5), round(7 / 3, 2))
+        print(10 / 4, 10 // 4, 10 % 4, -10 // 4)
+        print(int(3.9), float(2), bool(0), str(True))
+    """, []),
+    ('글자 in "aeiou", capitalize', """
+        word = input("단어: ")
+        vowels = 0
+        for ch in word:
+            if ch in "aeiou":
+                vowels += 1
+        print(f"모음 {vowels}개")
+        print(word.capitalize(), word * 2, len(word))
+        print(ord("A"), chr(66), str(12) + "3", int("7") + 1, float("2.5"))
+    """, ['banana']),
+    ('튜플: pair, 구조 분해, 튜플 리스트 출력, 슬라이스 간격', """
+        def min_max(nums):
+            return min(nums), max(nums)
+        lo, hi = min_max([4, 8, 1, 9])
+        print(lo, hi)
+        p = min_max([3, 5])
+        print(p, p[0], p[1])
+        students = [("민지", 90), ("철수", 75)]
+        for name, score in students:
+            print(name, score)
+        print(students, students[1][0])
+        s = "hello"
+        print(s[::-1], s[::2], s[1:4:2], [1, 2, 3, 4, 5][::-2], s[3::-1])
+        d = {"a": [1, 2], "b": [3]}
+        print(d)
+        q, r = divmod(17, 5)
+        print(q, r, divmod(-7, 2))
+    """, []),
+    ('형식 지정 모두: f-string, .format(), format()', """
+        items = [("사과", 1200), ("바나나", 800), ("수박", 15000)]
+        for name, price in items:
+            print(f"{name:<5}|{price:>7,}원")
+        x = 3.14159
+        n = 42
+        print(f"{x:8.2f}|{n:05d}|{255:x}|{255:#x}|{n:+d}|{-n:6}|{x:.3}|{x:e}|{0.25:.1%}|{n:^9}|{n:*^9}|{'ab':>4}|{'ab':.1}|")
+        print(f"{1234567.891:,.2f}|{-3.5:08.2f}|{2.0:5}|{1e20:,}|{x:10}|{True:>3}|{7:b}|{1234567:_}")
+        print("{} 님은 {:>3}살, {}".format("민지", 15, 2.5))
+        print("{0}-{1}-{0}".format("a", "b"))
+        print(format(3.14159, ".2f"), format(42, ">6"), format(1234, ","))
+    """, []),
+    ('__str__과 __repr__, 상속한 클래스의 리스트 출력', """
+        class Point:
+            def __init__(self, x, y):
+                self.x = x
+                self.y = y
+            def __repr__(self):
+                return f"Point({self.x}, {self.y})"
+        class Item:
+            def __init__(self, name):
+                self.name = name
+            def __str__(self):
+                return "아이템 " + self.name
+            def __repr__(self):
+                return f"Item({self.name!r})"
+        class Animal:
+            def __init__(self, n):
+                self.n = n
+            def __repr__(self):
+                return "Animal:" + self.n
+        class Dog(Animal):
+            def __repr__(self):
+                return "Dog:" + self.n
+        pts = [Point(1, 2), Point(3, 4)]
+        print(pts)
+        print(pts[0])
+        its = [Item("칼")]
+        print(its, its[0])
+        zoo = [Animal("a"), Dog("b")]
+        print(zoo)
+    """, []),
+]
+
 class ConvertTest(unittest.TestCase):
     def test_programs_give_the_same_output(self):
         for name, code, inputs in PROGRAMS:
@@ -478,6 +699,25 @@ class ConvertTest(unittest.TestCase):
         result = convert.convert("class Dog:\n    pass\nd = Dog()\nprint(d)\n")
         self.assertTrue(any("__str__" in n for n in result["notes"]))
         self.assertIn("class Dog {", result["code"])
+
+    def test_dict_order_note(self):
+        # 파이썬 딕셔너리는 넣은 순서, C++ map은 열쇠 순서: 순서가 보이는 곳이면 알려 줘요
+        result = convert.convert("d = {'b': 1, 'a': 2}\nfor k in d:\n    print(k)\nprint(sorted(d))\n")
+        self.assertTrue(any("열쇠 순서" in n and n.startswith("2번째 줄") for n in result["notes"]), result["notes"])
+        result = convert.convert("d = {'b': 1}\nprint(sorted(d), d['b'])\n")
+        self.assertFalse(any("열쇠 순서" in n for n in result["notes"]), result["notes"])
+
+    def test_mixed_list_and_number_types(self):
+        result = convert.convert("a = [3, 'c']\nprint(a)\n")
+        self.assertTrue(any("섞인 리스트" in n for n in result["notes"]), result["notes"])
+        result = convert.convert("def f(a, b):\n    if b == 0:\n        return 0\n    return a / b\nprint(f(1, 2))\n")
+        self.assertTrue(any("실수(double)" in n for n in result["notes"]), result["notes"])
+
+    def test_zero_division_is_caught(self):
+        code = "try:\n    x = 1 / 0\nexcept ZeroDivisionError:\n    print('0으로 나눌 수 없어요')\n"
+        result = convert.convert(code)
+        self.assertIn("py_div(1, 0)", result["code"])
+        self.assertEqual(run_cpp(result["code"], [])["out"], run_python(code, []))
 
     def test_syntax_error(self):
         result = convert.convert("if True print(1)")

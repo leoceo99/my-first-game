@@ -39,6 +39,7 @@ class Parser {
     this.usingStd = false; // using namespace std; 뒤인가요?
     this.classes = []; // C++ 클래스들 (멤버 함수가 있는 구조체)
     this.templates = new Map(); // 템플릿 이름 → 템플릿
+    this.templateProtos = []; // 몸통 없이 미리 알린 함수 템플릿
     this.usingNames = new Set();
     this.tags = new Map(); // struct 이름들
     this.typedefs = [new Map()]; // typedef 이름들 (블록마다 한 층)
@@ -482,6 +483,12 @@ class Parser {
       const specs = this.declSpecs();
       if (!specs) throw compileError(line, "template 뒤에는 함수나 클래스가 와요");
       const d = this.declarator(specs.type, false, specs.isConst);
+      if (d.type.k === "func" && this.accept(";")) {
+        // template <typename T> string f(const T &x); : 미리 알려 두기만 해요 (몸통은 아래에서)
+        this.typedefs.pop();
+        this.templateProtos.push({ name: this.nsName(d.name), line });
+        return { k: "template", tmpl: null, line };
+      }
       if (d.type.k !== "func" || !this.is("{")) {
         if (d.name && d.name.includes("::")) throw compileError(line, "클래스 템플릿의 멤버 함수는 클래스 안에서 만들어 주세요");
         throw compileError(line, "template 뒤에는 몸통 { } 이 있는 함수나 클래스가 와요");
@@ -855,6 +862,8 @@ class Parser {
         items.push(decl);
       }
     }
+    const missing = this.templateProtos.find((p) => !this.templates.has(p.name));
+    if (missing) throw compileError(missing.line, `함수 템플릿 '${missing.name}'의 몸통이 없어요`, "미리 알린 뒤에는 아래쪽에 { } 몸통까지 있는 정의를 넣어 주세요.");
     return { items, builtinTypes: this.builtinTypes, classes: this.classes, templates: this.templates };
   }
 
