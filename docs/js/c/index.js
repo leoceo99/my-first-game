@@ -19,6 +19,15 @@ function kindOf(t) {
 }
 
 function collectVariables(rt, program) {
+  // 변수 탭은 보여 주기만 해요: 값 하나를 못 읽어도 실행 결과는 그대로 보여 줘요
+  try {
+    return collectVariablesUnsafe(rt, program);
+  } catch {
+    return [];
+  }
+}
+
+function collectVariablesUnsafe(rt, program) {
   const out = [];
   if (!program) return out;
   const top = rt.stack.length ? rt.stack[rt.stack.length - 1] : null;

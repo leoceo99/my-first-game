@@ -71,7 +71,9 @@ function readEscape(src, i, line) {
 }
 
 function numberToken(text, line, col) {
-  const m = text.match(/[uUlLfF]*$/);
+  // 16진수의 F는 숫자예요 (0xFF): 16진 정수 뒤에는 u, l 만 붙어요
+  const hexInt = /^0[xX]/.test(text) && !/[pP]/.test(text);
+  const m = text.match(hexInt ? /[uUlL]*$/ : /[uUlLfF]*$/);
   const suffix = m[0].toLowerCase();
   const body = text.slice(0, text.length - m[0].length);
   const isHex = /^0[xX]/.test(body);

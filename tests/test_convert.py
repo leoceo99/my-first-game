@@ -9,8 +9,10 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 import unittest
 
@@ -445,6 +447,24 @@ class ConvertTest(unittest.TestCase):
                 self.assertEqual(got["status"], "ok", f"{got['error']}\n{result['code']}")
                 # 파이썬의 input("질문")은 질문을 출력으로 보내요. C++ 쪽도 cout으로 보내서 같아요.
                 self.assertEqual(got["out"], want, result["code"])
+
+    @unittest.skipUnless(shutil.which("g++"), "g++가 없어요")
+    def test_real_compiler_gives_the_same_output(self):
+        """바꾼 코드는 진짜 C++ 컴파일러(g++)로도 경고 없이 컴파일되고, 같은 결과가 나와야 해요."""
+        with tempfile.TemporaryDirectory() as d:
+            for i, (name, code, inputs) in enumerate(PROGRAMS):
+                with self.subTest(name):
+                    code = textwrap.dedent(code)
+                    result = convert.convert(code)
+                    src = os.path.join(d, f"p{i}.cpp")
+                    exe = os.path.join(d, f"p{i}")
+                    with open(src, "w", encoding="utf-8") as f:
+                        f.write(result["code"])
+                    c = subprocess.run(["g++", "-std=c++17", "-Wall", "-o", exe, src], capture_output=True, text=True)
+                    self.assertEqual(c.returncode, 0, c.stderr)
+                    self.assertNotIn("warning", c.stderr, c.stderr)
+                    out = subprocess.run([exe], input="\n".join(inputs) + "\n", capture_output=True, text=True, timeout=30).stdout
+                    self.assertEqual(out, run_python(code, inputs), result["code"])
 
     def test_unsupported_lines_are_reported(self):
         result = convert.convert("import os\nx = lambda a: a\nprint(1)\n")

@@ -56,7 +56,8 @@ C++ 코드의 대부분은 C 문법이라서, 단단한 C 실행기가 가장 �
    - 템플릿: 함수 템플릿(넣은 값으로 T 정하기, `half<double>(7)`, T가 둘로 갈리면 알려 줘요), 클래스 템플릿(`Box<int>`,
      타입마다 따로 만들어요), 템플릿 매개변수 여러 개. 아직 아닌 것: `template <int N>`, 클래스 템플릿의 멤버를 클래스 밖에서 만들기.
    - 람다: `[](int a, int b) { return a < b; }`, `[&]` 캡처(만든 자리의 변수를 그대로 써요), `-> 타입`, `auto`에 담기, 템플릿에 넘기기.
-     아직 아닌 것: 매개변수의 `auto`, `[=]`의 '복사해 두기'(지금은 `[&]`처럼 동작해요).
+     캡처: `[=]`·`[x]`는 람다를 만드는 순간의 값을 복사해 두고, `[&]`·`[&x]`는 바깥 변수를 그대로 써요. 캡처하지 않은 바깥 변수를 쓰면 알려 줘요.
+     아직 아닌 것: 매개변수의 `auto`, `[x = 값]` 캡처.
    - `<algorithm>`/`<numeric>`: `sort`(기본 `<`, `greater<T>()`, 람다, 함수 이름, 구조체의 `operator<`), `stable_sort`, `reverse`,
      `find`, `find_if`, `count`, `count_if`, `max_element`, `min_element`, `fill`, `binary_search`, `accumulate`, `swap`, `min`, `max`
    - `pair`(`make_pair`, `{a, b}`, 비교, 정렬), 구조화 바인딩(`auto [a, b] = p;`, `for (auto &[k, v] : m)`)

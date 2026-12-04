@@ -28,7 +28,7 @@ const NULL_HEADERS = ["stdio.h", "stdlib.h", "string.h", "stddef.h", "time.h"];
 const STR_FUNCS = new Set(["getline", "to_string", "stoi", "stol", "stoll", "stod", "stof"]);
 /** <algorithm>, <numeric>, <utility> 함수들 */
 const ALGOS = new Set(["sort", "stable_sort", "reverse", "find", "find_if", "count", "count_if", "accumulate", "max_element",
-  "min_element", "fill", "binary_search", "make_pair"]);
+  "min_element", "fill", "binary_search", "make_pair", "iota"]);
 
 function editDistance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -276,7 +276,11 @@ export class Compiler {
     this.scope.vars.set(info.name, info);
   }
 
-  hasHeader(h) { return this.includes.has(h); }
+  hasHeader(h) {
+    if (this.includes.has(h)) return true;
+    // g++처럼: <iostream>을 넣으면 stdlib.h, stdio.h, ctype.h, time.h 의 함수도 함께 쓸 수 있어요 (cmath, cstring은 따로 넣어야 해요)
+    return this.cpp && this.includes.has("iostream") && ["stdlib.h", "stdio.h", "ctype.h", "time.h"].includes(h);
+  }
 
   needHeader(h, what, line) {
     if (!this.hasHeader(h)) {
@@ -999,8 +1003,11 @@ export class Compiler {
     const user = (cls.ctors || []).filter((c) => !c.implicit);
     const implicit = (cls.ctors || []).find((c) => c.implicit);
     if (init && init.k !== "initlist" && init.k !== "ctor") {
-      const V = this.value(this.expr(init), line);
-      if ((sameType(V.t, cls) || (isStruct(V.t) && this.baseOff(V.t, cls) !== null)) && !this.copyCtor(cls)) {
+      const raw = this.expr(init);
+      const V = this.value(raw, line);
+      // T c = make(); T d = T(1); : 방금 만든 값(임시 값)은 복사하지 않고 그대로 써요 (C++17 복사 생략)
+      const fresh = this.cpp && !raw.lv && sameType(V.t, cls);
+      if (((sameType(V.t, cls) || (isStruct(V.t) && this.baseOff(V.t, cls) !== null)) && !this.copyCtor(cls)) || fresh) {
         // 같은 클래스(또는 자식 클래스의 부모 부분)를 그대로 복사해요
         const ev = this.conv(V, cls, line).ev;
         return (f, p) => rt.storeStruct(p, ev(f), line);
@@ -1032,7 +1039,7 @@ export class Compiler {
       return (f, p) => { this.invoke(implicit, [p], line, false); };
     }
     const pre = args.map((a) => (a.k === "initlist" ? { t: { k: "initlist" }, initlist: true } : this.expr(a)));
-    if (args.length === 1 && !pre[0].initlist && sameType(pre[0].t, cls) && !this.copyCtor(cls)) {
+    if (args.length === 1 && !pre[0].initlist && sameType(pre[0].t, cls) && (!this.copyCtor(cls) || (this.cpp && !pre[0].lv))) {
       // T b(a): 복사 생성자를 만들지 않았으면 멤버를 그대로 복사해요
       const ev = this.value(pre[0], line).ev;
       return (f, p) => rt.storeStruct(p, ev(f), line);
@@ -1391,6 +1398,17 @@ export class Compiler {
     const { line } = node;
     const rt = this.rt;
     if (!this.fn) throw compileError(line, "람다는 함수 안에서 만들어요");
+    // 캡처: [=] [&] [x] [&x] [=, &x] [this]
+    let defaultMode = null;
+    const explicit = new Map();
+    for (const item of (node.capture || "").split(",").map((x) => x.trim()).filter(Boolean)) {
+      if (item === "=") defaultMode = "val";
+      else if (item === "&") defaultMode = "ref";
+      else if (item === "this" || item === "*this") continue;
+      else if (/^&?[A-Za-z_]\w*$/.test(item)) explicit.set(item.replace("&", ""), item.startsWith("&") ? "ref" : "val");
+      else throw compileError(line, `람다의 캡처 [${item}]는 아직 지원하지 않아요`, "[=], [&], [x], [&x] 처럼 써 주세요.");
+    }
+    const boundary = this.scope;
     this.push();
     const params = node.params.map((p, i) => {
       if (!p.name) p = { ...p, name: ` 람다값${i}` };
@@ -1405,7 +1423,8 @@ export class Compiler {
     });
     const ftype = { k: "func", ret: node.ret ? this.resolveType(node.ret, { line }) : { k: "autoRet" }, params: params.map((i) => ({ name: i.name, type: i.type })) };
     const saved = [this.lambda, this.loops, this.switches];
-    this.lambda = { ftype };
+    this.lambda = { ftype, boundary, used: new Map(), parent: saved[0] };
+    const lam = this.lambda;
     this.loops = 0;
     this.switches = 0;
     let body;
@@ -1416,17 +1435,55 @@ export class Compiler {
       this.pop();
     }
     if (ftype.ret.k === "autoRet") ftype.ret = T.void;
+    // 바깥 변수: 값으로 캡처하면 람다를 만드는 순간의 값을 복사해 둬요
+    const copies = [];
+    for (const [name, { info, line: useLine }] of lam.used) {
+      if (name === "this") continue;
+      const mode = explicit.get(name) || defaultMode;
+      if (!mode) {
+        throw compileError(useLine, `람다 안에서 바깥 변수 '${name}'를 쓰려면 캡처해야 해요`,
+          `[${name}] (값 복사), [&${name}] (그대로 쓰기), 또는 [=], [&] 처럼 써 주세요.`);
+      }
+      if (mode === "val") copies.push(info);
+    }
+    for (const name of explicit.keys()) {
+      if (!this.lookup(name)) throw compileError(line, `캡처한 '${name}'라는 변수가 없어요`);
+    }
+    const snapshot = (f) => copies.map((info) => {
+      const old = f[info.slot];
+      if (info.type.k === "ref") {
+        const p = old.cells[0];
+        const to = info.type.to;
+        const n = cells(to);
+        const val = new Store(n, info.name, to);
+        val.cells = cloneCells(to, p.store.cells.slice(p.off, p.off + n));
+        const r = new Store(1, info.name, info.type);
+        r.cells[0] = new Ptr(val, 0);
+        return r;
+      }
+      const st = new Store(old.cells.length, info.name, info.type);
+      st.cells = cloneCells(info.type, old.cells);
+      return st;
+    });
     const type = { k: "lambda", name: "람다", ftype, size: 8, node };
     return {
       t: type,
-      ev: (f) => ({
+      ev: (f) => {
+        const mine = copies.length ? snapshot(f) : null;
+        return {
         lambda: true,
         ftype,
         call: (vals) => {
+          let outer = null;
+          if (mine) {
+            outer = copies.map((info) => f[info.slot]);
+            copies.forEach((info, i) => { f[info.slot] = mine[i]; });
+          }
+          try {
           for (let i = 0; i < params.length; i++) {
             const p = params[i];
             const st = new Store(p.cells, p.name, p.type);
-            if (p.cells === 1) st.cells[0] = vals[i];
+            if (p.cells === 1 && !isStruct(p.type)) st.cells[0] = vals[i];
             else st.cells = vals[i].slice();
             f[p.slot] = st;
           }
@@ -1437,9 +1494,25 @@ export class Compiler {
             return v;
           }
           return undefined;
+          } finally {
+            if (outer) copies.forEach((info, i) => { f[info.slot] = outer[i]; });
+          }
         },
-      }),
+        };
+      },
     };
+  }
+
+  /** 람다 안에서 바깥 지역 변수를 쓰면 적어 둬요 (캡처 확인과 값 복사에 써요). */
+  noteLambdaUse(name, info, line) {
+    for (let L = this.lambda; L; L = L.parent) {
+      let inside = false;
+      for (let s = this.scope; s && s !== L.boundary; s = s.parent) {
+        if (s.vars.get(name) === info) { inside = true; break; }
+      }
+      if (inside) break;
+      if (!L.used.has(name)) L.used.set(name, { info, line });
+    }
   }
 
   /** a < b 를 계산하는 함수 (원소 값 두 개) */
@@ -1546,7 +1619,7 @@ export class Compiler {
       const flat = (V, v) => (isStruct(V.t) ? v : [v]);
       return { t: type, ev: (f) => [...flat(A, A.ev(f)), ...flat(B, B.ev(f))] };
     }
-    if (!this.hasHeader("algorithm") && !this.hasHeader("numeric")) this.needHeader(name === "accumulate" ? "numeric" : "algorithm", `std::${name}`, line);
+    if (!this.hasHeader("algorithm") && !this.hasHeader("numeric")) this.needHeader(name === "accumulate" || name === "iota" ? "numeric" : "algorithm", `std::${name}`, line);
     const want = (min, max) => {
       if (args.length < min || args.length > max) throw compileError(line, `${name}에는 값 ${min === max ? min : `${min}~${max}`}개를 넣어요`, `예: ${name}(v.begin(), v.end()${min > 2 ? ", …" : ""})`);
     };
@@ -1604,6 +1677,13 @@ export class Compiler {
         want(3, 3);
         const V = valueArg(2);
         return { t: T.void, ev: (f) => { const r = range(f); const v = V(f); for (let i = 0; i < r.n; i++) put(r, i, multi ? cloneCells(elem, v) : cloneValue(elem, v)); } };
+      }
+      case "iota": {
+        // iota(v.begin(), v.end(), 1): 1, 2, 3, … 차례로 넣어요
+        want(3, 3);
+        if (!isArith(elem)) throw compileError(line, "iota는 숫자 원소에 써요");
+        const V = this.conv(this.value(this.expr(args[2]), line), elem, line, "iota의 처음 값").ev;
+        return { t: T.void, ev: (f) => { const r = range(f); let v = V(f); for (let i = 0; i < r.n; i++) { put(r, i, v); v = typeof v === "bigint" ? v + 1n : v + 1; } } };
       }
       case "find": case "count": case "binary_search": {
         want(3, 3);
@@ -2015,12 +2095,12 @@ export class Compiler {
     const one = unit === 1 && !isStruct(type.of);
     return (f) => {
       const l = less(f);
-      return { lt: type.greater ? (a, b) => l(b, a) : l, unit, at: (st, i) => (one ? st.cells[i] : st.cells.slice(i * unit, (i + 1) * unit)) };
+      return { lt: type.greater ? (a, b) => l(b, a) : l, unit, one, at: (st, i) => (one ? st.cells[i] : st.cells.slice(i * unit, (i + 1) * unit)) };
     };
   }
 
   pqPush(st, tl, v) {
-    const x = tl.unit === 1 && v.length === 1 ? v[0] : v;
+    const x = tl.one && Array.isArray(v) ? v[0] : v;
     let lo = 0;
     let hi = vecLen(st);
     while (lo < hi) {
@@ -2242,7 +2322,7 @@ export class Compiler {
     }
     const V = this.conv(this.value(this.expr(node), line), of, line, what);
     const ev = V.ev;
-    return unit === 1 ? (f) => [ev(f)] : (f) => ev(f).slice();
+    return unit === 1 && !isStruct(of) ? (f) => [ev(f)] : (f) => ev(f).slice();
   }
 
   /** string/vector의 처음 값: = 값, (괄호 값들), {목록} */
@@ -2402,6 +2482,12 @@ export class Compiler {
             vecResized(st);
           },
         };
+      }
+      case "reserve": case "shrink_to_fit": {
+        // 미리 자리 잡기: 이 앱에서는 할 일이 없어요 (결과는 같아요)
+        want(name === "reserve" ? 1 : 0, name === "reserve" ? 1 : 0); mutating();
+        const N = name === "reserve" ? num(0) : null;
+        return { t: T.void, ev: (f) => { if (N) N(f); } };
       }
       case "resize": {
         want(1, 2); mutating();
@@ -2568,7 +2654,7 @@ export class Compiler {
       default:
         void rt;
         throw compileError(line, `vector에는 ${name}() 함수가 없어요`,
-          "쓸 수 있는 것: size, empty, push_back, pop_back, front, back, at, clear, resize, insert, erase, begin, end, data");
+          "쓸 수 있는 것: size, empty, push_back, pop_back, front, back, at, clear, resize, reserve, insert, erase, begin, end, data");
     }
   }
 
@@ -3238,6 +3324,9 @@ export class Compiler {
     }
     const name = this.resolveName(node.name);
     const info = this.lookup(name);
+    if (info && this.lambda && info.slot !== undefined && !info.store && info.enumConst === undefined && info.constValue === undefined) {
+      this.noteLambdaUse(name, info, line);
+    }
     if (info) {
       if (info.enumConst !== undefined) {
         const v = info.enumConst;
@@ -4016,7 +4105,7 @@ export class Compiler {
       }
       const raw = pre && pre[i] && !pre[i].initlist ? pre[i] : this.expr(a);
       if (params[i] && params[i].type.k === "ref") return { ev: this.bindRef(params[i].type, raw, line, `'${name}'의 ${i + 1}번째 값`) };
-      if (this.cpp && params[i] && isStruct(params[i].type) && this.copyCtor(params[i].type) && sameType(raw.t, params[i].type) && a && a.k) {
+      if (this.cpp && params[i] && isStruct(params[i].type) && this.copyCtor(params[i].type) && sameType(raw.t, params[i].type) && a && a.k && raw.lv) {
         // 값으로 넘기면 복사 생성자로 복사본을 만들어요
         const pt = params[i].type;
         const make = this.classInit(pt, { k: "ctor", args: [a], line }, line, `'${name}'의 ${i + 1}번째 값`);
@@ -4057,7 +4146,7 @@ export class Compiler {
     for (let i = 0; i < fi.params.length; i++) {
       const p = fi.params[i];
       const st = new Store(p.cells, p.name, p.type);
-      if (p.cells === 1) st.cells[0] = vals[i];
+      if (p.cells === 1 && !isStruct(p.type)) st.cells[0] = vals[i]; // 멤버가 하나인 구조체도 칸 배열이에요
       else st.cells = vals[i].slice(); // 구조체는 복사해서 넘겨요
       frame[p.slot] = st;
     }
