@@ -5,6 +5,7 @@ import { Engine } from "./engine.js";
 import { Store } from "./store.js";
 import { EXAMPLES } from "./examples.js";
 import { explainError } from "./errors.js";
+import { NATIVE, tellNative } from "./native.js";
 
 const $ = (selector) => document.querySelector(selector);
 const app = $("#app");
@@ -636,6 +637,8 @@ $("#btn-copy").addEventListener("click", async () => {
     await navigator.clipboard.writeText(editor.value);
     toast("코드를 복사했어요");
   } catch {
+    // 앱 안에서는 기기의 복사 기능을 직접 써요
+    if (NATIVE) { tellNative("copy", { text: editor.value }); toast("코드를 복사했어요"); return; }
     toast("이 환경에서는 복사할 수 없어요");
   }
 });
@@ -643,6 +646,8 @@ $("#btn-copy").addEventListener("click", async () => {
 $("#btn-export").addEventListener("click", () => {
   const file = store.current();
   const info = LANGS[file.lang];
+  // 앱 안에서는 기기의 저장·공유 창으로 내보내요
+  if (NATIVE) { tellNative("saveFile", { name: `${file.name}.${info.ext}`, text: editor.value }); return; }
   const url = URL.createObjectURL(new Blob([editor.value], { type: `${info.mime};charset=utf-8` }));
   const a = el("a");
   a.href = url;
@@ -721,7 +726,8 @@ document.addEventListener("visibilitychange", () => {
 // ---------- 시작 ----------
 function registerServiceWorker() {
   try {
-    if ("serviceWorker" in navigator && window.isSecureContext) {
+    // 앱 안에서는 파일이 모두 앱에 들어 있어서 서비스 워커가 필요 없어요
+    if ("serviceWorker" in navigator && window.isSecureContext && !NATIVE) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
   } catch { /* 서비스 워커를 쓸 수 없는 환경 (예: 미리보기 창) */ }

@@ -456,3 +456,39 @@ test("파이썬 → C++ 바꾸기: 버튼 하나로 새 C++ 파일이 생기고 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test("앱 모드: 내장 엔진만 쓰고, 서비스 워커 없이, 복사·내보내기는 기기에 부탁", { skip: !haveEngine }, async () => {
+  const context = await browser.newContext(IPAD);
+  // 앱 껍데기가 하는 일을 흉내 내요: 표시 넣기 + 기기 쪽 메시지 받기
+  await context.addInitScript(() => {
+    window.PYBRIDGE_NATIVE = { platform: "ios", version: "test" };
+    window.__native = [];
+    window.webkit = { messageHandlers: { pybridge: { postMessage: (m) => window.__native.push(m) } } };
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("no")) } });
+  });
+  // 인터넷이 없어도 돼야 해요: 엔진 CDN 은 막아요
+  const cdn = [];
+  await context.route(/cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com/, (route) => { cdn.push(route.request().url()); route.abort(); });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(`http://localhost:${PORT}/`); // ?engine=local 없이
+  await page.waitForFunction(() => window.pybridge?.engine.state === "ready", null, { timeout: 60000 });
+  assert.equal(cdn.filter((u) => u.includes("pyodide")).length, 0);
+
+  await setCode(page, "print(sum(range(10)))");
+  await page.click("#btn-run");
+  await waitIdle(page);
+  assert.match(await consoleText(page), /45/);
+  assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+
+  await page.evaluate(() => { document.querySelector("#btn-copy").click(); document.querySelector("#btn-export").click(); });
+  await page.waitForFunction(() => window.__native.length >= 2);
+  const sent = Object.fromEntries((await page.evaluate(() => window.__native)).map((m) => [m.type, m]));
+  assert.deepEqual(Object.keys(sent).sort(), ["copy", "saveFile"]);
+  assert.equal(sent.copy.text, "print(sum(range(10)))");
+  assert.match(sent.saveFile.name, /\.py$/);
+  assert.equal(sent.saveFile.text, "print(sum(range(10)))");
+  assert.deepEqual(errors, []);
+  await context.close();
+});
