@@ -1,0 +1,197 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공구 추천기 코드 설명</title><style>
+body{font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;max-width:860px;margin:0 auto;padding:18px;line-height:1.65;color:#222;background:#fafafa;font-size:17px}
+h1{font-size:26px;margin:.3em 0} h2{font-size:21px;border-left:6px solid #e8590c;padding-left:10px;margin-top:0}
+section{background:#fff;border-radius:12px;padding:16px 18px;margin:18px 0;box-shadow:0 1px 4px #0001}
+pre{background:#1e1e2e;color:#e6e6e6;padding:12px;border-radius:8px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+code{font-family:Menlo,Consolas,monospace} td code{background:#f1f3f5;padding:1px 4px;border-radius:4px;font-size:14px;word-break:break-all}
+table.ln{border-collapse:collapse;width:100%;font-size:15.5px} table.ln td{border-bottom:1px solid #eee;padding:7px 6px;vertical-align:top}
+table.ln td:first-child{width:42%}
+.key{background:#fff4e6;border:1px solid #ffd8a8;border-radius:8px;padding:10px 12px;margin:12px 0}
+.qa{background:#f3f9ff;border-radius:8px;padding:6px 12px;margin-top:12px} .q{font-weight:700;color:#1864ab;margin:.7em 0 .2em} .a{margin:0 0 .5em}
+#toc a{display:block;padding:6px 0;color:#1864ab;text-decoration:none;border-bottom:1px solid #eee}
+.top{display:block;text-align:right;font-size:14px;color:#868e96;text-decoration:none;margin-top:8px}
+</style></head><body>
+<h1>🧰 공구 추천기 – 코드 설명 노트</h1>
+<p>선생님 질문 대비용. 각 부분마다 <b>실제 코드 → 줄별 설명 → 예상 질문</b> 순서예요. ⭐ 표시(matches, collect)가 제일 중요해요.</p>
+<section id="toc"><h2>목차</h2><a href='#all'>0. 한눈에 보는 원리 (제일 먼저 외우기)</a><a href='#c1'>1. 셀 1 – 공구 정보 (TOOLS, INSTEAD)</a><a href='#c2'>2. 셀 2 – 질문과 규칙 (QUESTIONS, RULES, STEPS)</a><a href='#f1'>3. choose – 번호 하나 고르기</a><a href='#f2'>4. choose_many – 여러 개 고르기</a><a href='#f3'>5. matches – 조건이 맞는지 검사 ⭐ 핵심</a><a href='#f4'>6. collect – 추천 공구 모으기 ⭐ 핵심</a><a href='#f5'>7. danger – 위험도 그림</a><a href='#f6'>8. show_tools – 추천 공구 출력</a><a href='#f7'>9. show_steps – 작업 순서 출력</a><a href='#f8'>10. shopping – 장바구니와 비용</a><a href='#main'>11. 셀 4 – 실행 (메인 반복문)</a><a href='#words'>12. 꼭 알아야 할 문법 정리</a><a href='#more'>13. 그 밖에 나올 만한 질문</a></section><section id='all'><h2>0. 한눈에 보는 원리 (제일 먼저 외우기)</h2><div class='key'><b>한 줄 요약</b><br>
+사용자의 답을 <b>규칙표(RULES)</b>의 조건과 하나씩 비교해서, 조건이 맞는 규칙의 공구만 모아 보여 준다.</div>
+<p>프로그램은 코랩 셀 4개로 나뉘어 있어요.</p>
+<table class='ln'>
+<tr><td><b>셀 1</b></td><td><b>공구 정보</b>: 공구 69개의 요령·위험도·전동 여부·가격 (딕셔너리 TOOLS)</td></tr>
+<tr><td><b>셀 2</b></td><td><b>질문과 규칙</b>: 목적별 질문(QUESTIONS), 추천 규칙 95개(RULES), 작업 순서 45개(STEPS)</td></tr>
+<tr><td><b>셀 3</b></td><td><b>함수</b>: 입력 받기, 조건 비교, 공구 모으기, 출력, 장바구니</td></tr>
+<tr><td><b>셀 4</b></td><td><b>실행</b>: 목적 고르기 → 질문 → 추천 → 순서 → 장바구니를 반복</td></tr>
+</table>
+<p><b>핵심 아이디어: 데이터와 코드를 나눴다.</b> 공구나 규칙을 추가할 때 함수는 손대지 않고 표에 한 줄만 넣으면 돼요.
+if문을 95개 쓰는 대신, 규칙을 <b>데이터</b>로 만들고 함수 하나(<code>matches</code>)가 똑같은 방법으로 검사합니다.</p>
+<p><b>흐름</b>: 입력(choose) → 비교(matches) → 수집(collect) → 출력(show_tools, show_steps) → 장바구니(shopping)</p>
+<div class='qa'><p class='q'>Q. 이 프로그램은 어떤 원리로 공구를 추천하나요?</p><p class='a'>A. 목적별로 질문을 하고 답을 딕셔너리에 저장해요. 그다음 규칙표의 규칙을 처음부터 끝까지 보면서, 목적이 같고 조건이 내 답과 맞는 규칙의 공구만 모읍니다. 이것을 '규칙 기반 추천'이라고 해요.</p><p class='q'>Q. 왜 if문으로 안 짜고 표(리스트)로 만들었나요?</p><p class='a'>A. if문으로 하면 규칙 95개마다 if를 써야 해서 길고 고치기 어려워요. 표로 만들면 검사하는 코드는 matches 함수 하나뿐이고, 규칙을 추가할 때 표에 한 줄만 넣으면 됩니다.</p><p class='q'>Q. 셀을 왜 4개로 나눴나요?</p><p class='a'>A. 코랩에서 위에서부터 차례로 실행하게 했어요. 데이터 → 함수 → 실행 순서여야 실행 셀에서 앞의 변수와 함수를 쓸 수 있어요. 셀마다 '준비 완료'를 출력해서 제대로 실행됐는지 알 수 있게 했어요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='c1'><h2>1. 셀 1 – 공구 정보 (TOOLS, INSTEAD)</h2><pre><code>TOOLS = {
+    # 재기·표시
+    &quot;줄자&quot;: (&quot;끝의 쇠고리를 걸고 당겨서 재요. 고리가 조금 움직이는 건 정상이에요&quot;,
+        1, False, 5000),
+    &quot;수평계&quot;: (&quot;가운데 기포가 두 줄 사이에 오면 수평이에요&quot;,
+        1, False, 8000),
+    ...  (총 69개)
+}
+
+INSTEAD = {
+    &quot;전동 드릴 드라이버&quot;: &quot;십자 드라이버로 천천히 (나무엔 송곳으로 먼저 자리 내기)&quot;,
+    &quot;해머 드릴&quot;: &quot;콘크리트는 손 공구로 뚫기 어려워요. ...&quot;,
+    &quot;직소&quot;: &quot;목공 톱으로 자르기 (곡선은 조금씩 나눠 자르기)&quot;,
+    &quot;전동 샌더&quot;: &quot;사포 세트와 샌딩 블록으로 손으로 다듬기&quot;,
+}
+
+print(f&quot;✅ 공구 {len(TOOLS)}개 준비 완료 → 다음 셀을 실행하세요&quot;)</code></pre><table class='ln'><tr><td><code>TOOLS = { ... }</code></td><td><b>딕셔너리</b>. 키 = 공구 이름, 값 = 공구 정보</td></tr><tr><td><code>(&quot;요령&quot;, 1, False, 5000)</code></td><td><b>튜플</b> 하나에 정보 4개: ① 쓰는 요령(문자열) ② 위험도 1~3(정수) ③ 전동 공구인지(True/False) ④ 대략 가격(원, 0이면 집에 있는 물건)</td></tr><tr><td><code>INSTEAD</code></td><td>전동 공구 4개를 못 쓸 때 대신 쓸 방법. 키 = 전동 공구 이름</td></tr><tr><td><code>len(TOOLS)</code></td><td>딕셔너리 항목 개수 → 69</td></tr><tr><td><code>f&quot;...{len(TOOLS)}...&quot;</code></td><td><b>f-문자열</b>: { } 안의 값을 문자열 속에 넣어 줌</td></tr></table><div class='qa'><p class='q'>Q. 왜 딕셔너리를 썼나요?</p><p class='a'>A. 공구 이름으로 바로 정보를 찾을 수 있어서요. <code>TOOLS["줄자"]</code>처럼 쓰면 리스트를 처음부터 뒤질 필요가 없어요.</p><p class='q'>Q. 값을 왜 리스트가 아니라 튜플로 했나요?</p><p class='a'>A. 공구 정보는 프로그램 실행 중에 바뀌지 않는 고정된 값이라 바꿀 수 없는 튜플이 알맞아요.</p><p class='q'>Q. 가격이 0인 건 뭔가요?</p><p class='a'>A. 헤어드라이어, 수건처럼 집에 있는 물건이에요. 화면에 '집에 있는 것'으로 나오고, 장바구니에서는 '집에서 챙기기'로 따로 빠집니다.</p><p class='q'>Q. 위험도는 어디에 쓰이나요?</p><p class='a'>A. danger 함수가 ●○ 모양으로 바꿔 보여 주고, 위험도가 3이면 '어른과 함께 쓰세요' 경고를 띄워요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='c2'><h2>2. 셀 2 – 질문과 규칙 (QUESTIONS, RULES, STEPS)</h2><pre><code>FURNITURE = &quot;가구 조립하기&quot;
+WALL = &quot;벽에 걸기 (액자·선반·거울)&quot;
+...
+CONCRETE, GYPSUM = &quot;콘크리트 (딱딱)&quot;, &quot;석고보드 (통통 울림)&quot;
+MID = &quot;보통 (5~20kg, 선반·거울)&quot;
+
+# 목적 → [(질문 이름, 질문, 선택지, 여러 개 고르기)]
+QUESTIONS = {
+    WALL: [
+        (&quot;벽&quot;, &quot;벽 종류는? (두드려 보세요)&quot;, [CONCRETE, GYPSUM, &quot;나무&quot;, &quot;타일&quot;], False),
+        (&quot;무게&quot;, &quot;걸 물건의 무게는?&quot;, [LIGHT, MID, HEAVY], False),
+    ],
+    ...
+}
+
+# 추천 규칙: (목적, 조건, 공구, 꼭 필요한지, 왜 필요한지)
+RULES = [
+    (FURNITURE, {&quot;나사&quot;: [&quot;육각 구멍&quot;, &quot;둘 다&quot;, &quot;모르겠어요&quot;]}, &quot;육각 렌치 세트&quot;, True,
+     &quot;조립 가구는 대부분 육각 구멍 볼트를 써요&quot;),
+    (FURNITURE, {}, &quot;커터칼&quot;, False,
+     &quot;포장 상자와 끈을 뜯어요&quot;),
+    (WALL, {&quot;무게&quot;: [MID, HEAVY], &quot;벽&quot;: [CONCRETE]}, &quot;해머 드릴&quot;, True,
+     &quot;콘크리트는 망치 기능이 있는 드릴로만 뚫려요&quot;),
+    ...  (총 95개)
+]
+
+# 작업 순서: (목적, 조건, 할 일)
+STEPS = [
+    (FURNITURE, {&quot;크기&quot;: [&quot;큰 것 (옷장·책장)&quot;]},
+     &quot;큰 가구는 눕혀서 조립하고 두 사람이 함께 세워요&quot;),
+    ...  (총 45개)
+]</code></pre><table class='ln'><tr><td><code>FURNITURE = &quot;가구 조립하기&quot;</code></td><td><b>상수</b>. 같은 문자열을 여러 번 쓰니 변수에 담아 둠 → 오타가 나면 바로 오류가 나서 실수를 잡기 쉬움</td></tr><tr><td><code>CONCRETE, GYPSUM = ..., ...</code></td><td>한 줄에 변수 두 개를 동시에 저장 (다중 대입)</td></tr><tr><td><code>QUESTIONS</code></td><td>딕셔너리: 키 = 목적, 값 = 질문 튜플들의 <b>리스트</b></td></tr><tr><td><code>(&quot;벽&quot;, &quot;벽 종류는?&quot;, [...], False)</code></td><td>① 질문 이름(답을 저장할 키) ② 화면에 보일 질문 ③ 선택지 리스트 ④ True면 여러 개 고르기</td></tr><tr><td><code>RULES</code></td><td>튜플 5칸: ① 목적 ② 조건 ③ 공구 ④ 꼭 필요(True)/있으면 좋음(False) ⑤ 이유</td></tr><tr><td><code>{&quot;무게&quot;: [MID, HEAVY], &quot;벽&quot;: [CONCRETE]}</code></td><td><b>조건</b>: 무게가 보통 또는 무거움 <b>이고</b>, 벽이 콘크리트일 때만</td></tr><tr><td><code>{}</code></td><td>빈 조건 = 검사할 게 없으니 <b>항상 추천</b></td></tr><tr><td><code>STEPS</code></td><td>RULES와 같은 방식. 공구 대신 할 일 문장</td></tr></table><div class='key'><b>조건 읽는 법</b>: 딕셔너리 안 <b>서로 다른 질문끼리는 AND</b>(모두 맞아야 함), 한 질문의 리스트 안은 <b>OR</b>(하나만 맞아도 됨).</div><div class='qa'><p class='q'>Q. 조건을 왜 딕셔너리로 했나요?</p><p class='a'>A. '질문 이름 → 허용되는 답 목록'의 짝이라 딕셔너리가 자연스러워요. 질문을 몇 개든 넣을 수 있어요.</p><p class='q'>Q. {}는 무슨 뜻인가요?</p><p class='a'>A. 조건이 없다는 뜻이에요. matches 함수의 for문이 한 번도 돌지 않아 바로 True가 나와서, 그 목적이면 항상 추천돼요.</p><p class='q'>Q. 같은 공구가 규칙 여러 개에 있으면요?</p><p class='a'>A. collect 함수가 한 번만 담아요. 그중 하나라도 '꼭 필요'면 '꼭 필요'로 올려요.</p><p class='q'>Q. 규칙은 어떻게 만들었나요?</p><p class='a'>A. 목적별로 실제 작업에 필요한 공구를 정리하고, 답에 따라 달라지는 공구(벽 종류, 무게 등)에 조건을 붙였어요. check.py라는 검사 코드로 규칙의 공구 이름이 TOOLS에 다 있는지, 142가지 답 조합에서 오류가 없는지 확인했어요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='f1'><h2>3. choose – 번호 하나 고르기</h2><pre><code>def choose(title, options):
+    &quot;&quot;&quot;번호 목록을 보여 주고 올바른 번호를 받을 때까지 묻는다&quot;&quot;&quot;
+    print(f&quot;\n❓ {title}&quot;)
+    for i, o in enumerate(options, 1):
+        print(f&quot;   {i}) {o}&quot;)
+    while True:
+        a = input(&quot;   번호 &gt; &quot;).strip()
+        if a.isdigit() and 1 &lt;= int(a) &lt;= len(options):
+            return options[int(a) - 1]
+        print(f&quot;   ⚠ 1 ~ {len(options)} 중에서 골라 주세요.&quot;)</code></pre><table class='ln'><tr><td><code>def choose(title, options):</code></td><td>함수 정의. title = 질문, options = 선택지 리스트</td></tr><tr><td><code>&quot;&quot;&quot;...&quot;&quot;&quot;</code></td><td>독스트링: 함수 설명</td></tr><tr><td><code>print(f&quot;\n❓ {title}&quot;)</code></td><td>\n = 줄 바꿈. 질문 출력</td></tr><tr><td><code>for i, o in enumerate(options, 1):</code></td><td><b>enumerate</b>: 번호와 값을 같이 꺼냄. 1부터 번호를 붙임</td></tr><tr><td><code>while True:</code></td><td><b>무한 반복</b>. 올바른 답을 받을 때까지 계속 묻기</td></tr><tr><td><code>input(...).strip()</code></td><td>입력 받고, 앞뒤 공백 제거</td></tr><tr><td><code>a.isdigit()</code></td><td>숫자로만 되어 있는지 확인 (글자 입력 막기)</td></tr><tr><td><code>1 &lt;= int(a) &lt;= len(options)</code></td><td>범위 확인. 파이썬은 비교를 이어 쓸 수 있음</td></tr><tr><td><code>return options[int(a) - 1]</code></td><td>리스트는 0번부터라 1을 빼서 선택지 반환 → 함수가 끝나며 반복도 끝남</td></tr><tr><td><code>print(&quot;⚠ ...&quot;)</code></td><td>틀린 입력이면 안내하고 while로 돌아가 다시 물음</td></tr></table><div class='qa'><p class='q'>Q. while True는 무한 반복인데 어떻게 끝나요?</p><p class='a'>A. 올바른 번호가 들어오면 return이 실행돼서 함수 자체가 끝나요.</p><p class='q'>Q. isdigit을 왜 먼저 검사하나요?</p><p class='a'>A. 글자를 int()로 바꾸면 오류가 나요. <code>and</code>는 앞이 False면 뒤를 실행하지 않아서, 숫자가 아니면 int()까지 가지 않아요.</p><p class='q'>Q. 왜 int(a) - 1 인가요?</p><p class='a'>A. 화면 번호는 1부터, 리스트 인덱스는 0부터라서요.</p><p class='q'>Q. 이 함수가 없으면?</p><p class='a'>A. 잘못 입력하면 프로그램이 오류로 멈춰요. 입력 검사를 해서 사용자가 실수해도 계속 쓸 수 있게 했어요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='f2'><h2>4. choose_many – 여러 개 고르기</h2><pre><code>def choose_many(title, options, allow_none=False):
+    &quot;&quot;&quot;여러 개를 쉼표로 고른다 (예: 1,3)&quot;&quot;&quot;
+    print(f&quot;\n❓ {title}&quot;)
+    for i, o in enumerate(options, 1):
+        print(f&quot;   {i}) {o}&quot;)
+    while True:
+        a = input(&quot;   번호 (예: 1,3) &gt; &quot;).replace(&quot; &quot;, &quot;&quot;)
+        if a == &quot;&quot; and allow_none:
+            return []
+        nums = a.split(&quot;,&quot;)
+        if all(n.isdigit() and 1 &lt;= int(n) &lt;= len(options) for n in nums):
+            return [options[int(n) - 1] for n in nums]
+        print(f&quot;   ⚠ 1 ~ {len(options)} 사이의 번호를 쉼표로 나눠 입력해 주세요.&quot;)</code></pre><table class='ln'><tr><td><code>allow_none=False</code></td><td><b>기본값 매개변수</b>. 안 넘기면 False. True면 빈 입력 허용</td></tr><tr><td><code>.replace(&quot; &quot;, &quot;&quot;)</code></td><td>공백을 모두 지움 → "1, 3"도 "1,3"으로</td></tr><tr><td><code>if a == &quot;&quot; and allow_none: return []</code></td><td>아무것도 안 고르는 것을 허용할 때 빈 리스트 반환 (장바구니의 '가진 것 없음')</td></tr><tr><td><code>nums = a.split(&quot;,&quot;)</code></td><td>쉼표로 잘라 리스트로: "1,3" → ["1", "3"]</td></tr><tr><td><code>all(... for n in nums)</code></td><td><b>all</b>: 모든 번호가 올바를 때만 True</td></tr><tr><td><code>[options[int(n) - 1] for n in nums]</code></td><td><b>리스트 컴프리헨션</b>: 각 번호를 선택지로 바꾼 새 리스트</td></tr></table><div class='qa'><p class='q'>Q. choose와 뭐가 다른가요?</p><p class='a'>A. 쉼표로 여러 번호를 받고, 결과를 리스트로 돌려줘요. 하나라도 잘못된 번호가 있으면 다시 물어요.</p><p class='q'>Q. 리스트 컴프리헨션이 뭔가요?</p><p class='a'>A. for문으로 새 리스트를 만드는 걸 한 줄로 쓰는 문법이에요. 빈 리스트에 append하는 for문과 결과가 같아요.</p><p class='q'>Q. allow_none은 왜 있나요?</p><p class='a'>A. 질문 대부분은 꼭 하나 이상 골라야 하지만, '이미 가진 공구'는 없을 수도 있어서 그때만 빈 입력을 허용해요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='f3'><h2>5. matches – 조건이 맞는지 검사 ⭐ 핵심</h2><pre><code>def matches(cond, answers):
+    &quot;&quot;&quot;조건의 모든 질문에 대해, 내 답 중 하나라도 허용된 답에 들어 있으면 참&quot;&quot;&quot;
+    for key, allowed in cond.items():
+        if not any(a in allowed for a in answers[key]):
+            return False
+    return True</code></pre><table class='ln'><tr><td><code>for key, allowed in cond.items():</code></td><td>조건 딕셔너리의 (질문 이름, 허용 답 목록)을 하나씩</td></tr><tr><td><code>answers[key]</code></td><td>그 질문에 대한 내 답(리스트)</td></tr><tr><td><code>any(a in allowed for a in answers[key])</code></td><td><b>any</b>: 내 답 중 <b>하나라도</b> 허용 목록에 있으면 True</td></tr><tr><td><code>if not any(...): return False</code></td><td>한 질문이라도 안 맞으면 바로 False (더 볼 필요 없음)</td></tr><tr><td><code>return True</code></td><td>모든 질문을 통과하면 True</td></tr></table><div class='key'><b>예시</b> – 벽에 걸기, 답: 벽=콘크리트, 무게=보통<br>
+<code>answers = {"벽": ["콘크리트 (딱딱)"], "무게": ["보통 (5~20kg, 선반·거울)"]}</code><br>
+해머 드릴 규칙 조건 <code>{"무게": [MID, HEAVY], "벽": [CONCRETE]}</code><br>
+① 무게: 보통이 [보통, 무거움]에 있음 → 통과 ② 벽: 콘크리트가 [콘크리트]에 있음 → 통과 → <b>True → 해머 드릴 추천</b><br>
+만약 벽이 석고보드였다면 ②에서 False → 추천 안 함</div><div class='qa'><p class='q'>Q. 이 함수의 원리를 설명해 보세요.</p><p class='a'>A. 조건에 있는 질문마다, 내 답 중 하나라도 허용된 답에 들어 있는지 봐요. 모든 질문이 맞으면 True, 하나라도 틀리면 False예요. 질문끼리는 AND, 답끼리는 OR입니다.</p><p class='q'>Q. 왜 답이 리스트인가요?</p><p class='a'>A. 여러 개를 고르는 질문(예: 자전거 문제 여러 개)이 있어서요. 하나만 고르는 질문도 [답]처럼 리스트로 감싸서 같은 방식으로 처리해요.</p><p class='q'>Q. for문 안에서 return False 하는 이유는?</p><p class='a'>A. 하나라도 틀리면 결과는 이미 False라 나머지를 검사할 필요가 없어서요. 효율적이에요.</p><p class='q'>Q. 이 함수는 어디서 쓰이나요?</p><p class='a'>A. collect(공구 고르기)와 show_steps(작업 순서 고르기) 두 곳에서 같이 써요. 함수로 만들어 중복을 줄였어요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='f4'><h2>6. collect – 추천 공구 모으기 ⭐ 핵심</h2><pre><code>def collect(purpose, answers):
+    &quot;&quot;&quot;규칙을 하나씩 확인해서 추천할 공구를 모은다 (같은 공구는 한 번만)&quot;&quot;&quot;
+    picked = {}
+    for p, cond, tool, need, why in RULES:
+        if p != purpose or not matches(cond, answers):
+            continue
+        if tool not in picked:
+            picked[tool] = [need, why]
+        elif need:
+            picked[tool][0] = True          # 한 번이라도 꼭 필요하면 &#x27;꼭 필요&#x27;
+    return picked</code></pre><table class='ln'><tr><td><code>picked = {}</code></td><td>결과를 담을 빈 딕셔너리. 키 = 공구, 값 = [꼭 필요?, 이유]</td></tr><tr><td><code>for p, cond, tool, need, why in RULES:</code></td><td>규칙 튜플 5칸을 변수 5개로 <b>풀어서(언패킹)</b> 꺼냄</td></tr><tr><td><code>if p != purpose or not matches(...): continue</code></td><td>목적이 다르거나 조건이 안 맞으면 <b>continue</b>: 이 규칙은 건너뛰고 다음 규칙으로</td></tr><tr><td><code>if tool not in picked:</code></td><td>처음 나온 공구면 새로 저장</td></tr><tr><td><code>picked[tool] = [need, why]</code></td><td>값을 리스트로 저장 (나중에 바꿀 수 있게)</td></tr><tr><td><code>elif need: picked[tool][0] = True</code></td><td>이미 있는 공구인데 이번 규칙이 '꼭 필요'면 '꼭 필요'로 올림</td></tr><tr><td><code>return picked</code></td><td>모은 결과 반환</td></tr></table><div class='qa'><p class='q'>Q. 왜 리스트가 아니라 딕셔너리에 모았나요?</p><p class='a'>A. 같은 공구가 여러 규칙에 나와도 키는 하나뿐이라 자동으로 중복이 없어요. 그리고 <code>in</code>으로 이미 있는지 빨리 확인할 수 있어요.</p><p class='q'>Q. 값은 왜 튜플이 아니라 리스트인가요?</p><p class='a'>A. 나중에 '꼭 필요' 여부(0번 칸)를 True로 바꿔야 해서요. 튜플은 바꿀 수 없어요.</p><p class='q'>Q. or 조건은 어떻게 동작하나요?</p><p class='a'>A. 목적이 다르면(앞이 True) 뒤의 matches는 실행하지 않고 바로 건너뛰어요. 쓸데없는 검사를 줄여요.</p><p class='q'>Q. continue와 break 차이는?</p><p class='a'>A. continue는 이번 반복만 건너뛰고 다음으로, break는 반복 전체를 끝내요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='f5'><h2>7. danger – 위험도 그림</h2><pre><code>def danger(level):
+    return &quot;●&quot; * level + &quot;○&quot; * (3 - level)</code></pre><table class='ln'><tr><td><code>&quot;●&quot; * level</code></td><td><b>문자열 곱하기</b>: 문자열을 level번 반복</td></tr><tr><td><code>&quot;○&quot; * (3 - level)</code></td><td>나머지는 빈 동그라미. 항상 총 3칸</td></tr></table><div class='qa'><p class='q'>Q. 위험도 2면 어떻게 나오나요?</p><p class='a'>A. "●"*2 + "○"*1 = ●●○ 이에요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='f6'><h2>8. show_tools – 추천 공구 출력</h2><pre><code>def show_tools(picked, power_ok):
+    numbered = []
+    for need in [True, False]:
+        if not any(n == need for n, _ in picked.values()):
+            continue
+        print(&quot;\n&quot; + (&quot;🔴 꼭 필요해요&quot; if need else &quot;🟡 있으면 좋아요&quot;))
+        for tool, (n, why) in picked.items():
+            if n != need:
+                continue
+            tip, level, electric, price = TOOLS[tool]
+            numbered.append(tool)
+            price_text = f&quot;약 {price:,}원&quot; if price else &quot;집에 있는 것&quot;
+            print(f&quot;  {len(numbered):2}. {tool}   위험 {danger(level)}   {price_text}&quot;)
+            print(f&quot;      왜?  {why}&quot;)
+            print(f&quot;      요령 {tip}&quot;)
+            if electric and not power_ok:
+                print(f&quot;      ⚡ 전동 공구를 못 쓰면 → {INSTEAD[tool]}&quot;)
+            elif level == 3:
+                print(&quot;      ⚠ 위험도가 높아요. 꼭 어른과 함께 쓰세요&quot;)
+    return numbered</code></pre><table class='ln'><tr><td><code>numbered = []</code></td><td>화면에 번호 붙인 순서대로 공구 이름 저장 (장바구니에서 번호로 고르기 위해)</td></tr><tr><td><code>for need in [True, False]:</code></td><td>'꼭 필요'를 먼저, '있으면 좋아요'를 나중에 두 번 돌림</td></tr><tr><td><code>if not any(n == need for n, _ in picked.values()): continue</code></td><td>그 종류 공구가 하나도 없으면 제목도 안 찍고 넘어감. <code>_</code>는 안 쓰는 값</td></tr><tr><td><code>(&quot;🔴 꼭 필요해요&quot; if need else &quot;🟡 있으면 좋아요&quot;)</code></td><td><b>조건 표현식</b>(삼항 연산자): 조건에 따라 둘 중 하나</td></tr><tr><td><code>for tool, (n, why) in picked.items():</code></td><td>키와 값을 꺼내고, 값 [need, why]도 바로 풀어서 받음</td></tr><tr><td><code>tip, level, electric, price = TOOLS[tool]</code></td><td>공구 정보 튜플을 4개 변수로 언패킹</td></tr><tr><td><code>numbered.append(tool)</code></td><td>번호 목록에 추가. 번호 = len(numbered)</td></tr><tr><td><code>f&quot;약 {price:,}원&quot; if price else &quot;집에 있는 것&quot;</code></td><td><code>:,</code> → 천 단위 쉼표 (15000 → 15,000). 가격 0이면 False로 취급돼 '집에 있는 것'</td></tr><tr><td><code>{len(numbered):2}</code></td><td><code>:2</code> → 2칸 너비로 맞춤 (번호 정렬)</td></tr><tr><td><code>if electric and not power_ok:</code></td><td>전동 공구인데 사용자가 전동 공구를 못 쓰면 → INSTEAD의 대안 안내</td></tr><tr><td><code>elif level == 3:</code></td><td>아니면서 위험도 3이면 어른과 함께 쓰라는 경고</td></tr><tr><td><code>return numbered</code></td><td>번호 순서 목록 반환 → shopping에서 사용</td></tr></table><div class='qa'><p class='q'>Q. 왜 for need in [True, False]로 두 번 도나요?</p><p class='a'>A. 꼭 필요한 공구를 먼저 묶어서 보여 주고, 있으면 좋은 공구를 그다음에 보여 주려고요. 중요도 순으로 정렬하는 효과예요.</p><p class='q'>Q. price가 0이면 왜 else로 가나요?</p><p class='a'>A. 파이썬에서 숫자 0은 거짓(False)으로 취급돼서 if price가 False가 돼요.</p><p class='q'>Q. 전동 공구 대안은 어떻게 찾나요?</p><p class='a'>A. TOOLS의 세 번째 값(electric)이 True이고 power_ok가 False면 INSTEAD[공구 이름]을 꺼내 보여 줘요.</p><p class='q'>Q. numbered는 왜 반환하나요?</p><p class='a'>A. 장바구니에서 '이미 가진 것'을 번호로 고를 때 화면 번호와 같은 순서가 필요해서요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='f7'><h2>9. show_steps – 작업 순서 출력</h2><pre><code>def show_steps(purpose, answers):
+    print(&quot;\n📋 작업 순서&quot;)
+    n = 0
+    for p, cond, text in STEPS:
+        if p == purpose and matches(cond, answers):
+            n += 1
+            print(f&quot;  {n}) {text}&quot;)</code></pre><table class='ln'><tr><td><code>n = 0</code></td><td>번호 세는 변수 (카운터)</td></tr><tr><td><code>for p, cond, text in STEPS:</code></td><td>작업 순서 튜플 3칸 언패킹</td></tr><tr><td><code>if p == purpose and matches(cond, answers):</code></td><td>목적이 같고 조건이 맞을 때만</td></tr><tr><td><code>n += 1</code></td><td>n = n + 1 과 같음. 출력된 것만 번호를 매김</td></tr></table><div class='qa'><p class='q'>Q. enumerate를 안 쓰고 n을 따로 세는 이유는?</p><p class='a'>A. 조건이 안 맞아 건너뛴 단계도 enumerate는 번호를 세 버려서 1, 3, 4처럼 번호가 빠져요. 실제로 출력한 것만 세려고 n을 따로 썼어요.</p><p class='q'>Q. collect와 같은 점은?</p><p class='a'>A. 똑같이 matches로 조건을 검사해요. 공구 대신 할 일 문장을 고르는 것만 달라요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='f8'><h2>10. shopping – 장바구니와 비용</h2><pre><code>def shopping(picked, numbered, power_ok):
+    owned = choose_many(&quot;이 중에 이미 가지고 있는 것은? (없으면 그냥 Enter)&quot;, numbered, allow_none=True)
+    must = [t for t in numbered if t not in owned and picked[t][0]
+            and not (TOOLS[t][2] and not power_ok)]
+    nice = [t for t in numbered if t not in owned and not picked[t][0]
+            and not (TOOLS[t][2] and not power_ok)]
+    home = [t for t in must + nice if TOOLS[t][3] == 0]
+    must = [t for t in must if t not in home]
+    nice = [t for t in nice if t not in home]
+    print(&quot;\n🛒 장바구니&quot;)
+    if home:
+        print(f&quot;  집에서 챙기기: {&#x27;, &#x27;.join(home)}&quot;)
+    if not must and not nice:
+        print(&quot;  살 것이 없어요. 가진 공구로 바로 시작할 수 있어요!&quot;)
+    if must:
+        print(f&quot;  꼭 사기     : {&#x27;, &#x27;.join(must)}  (약 {sum(TOOLS[t][3] for t in must):,}원)&quot;)
+    if nice:
+        print(f&quot;  여유 되면   : {&#x27;, &#x27;.join(nice)}  (약 {sum(TOOLS[t][3] for t in nice):,}원)&quot;)
+    print(&quot;  ※ 가격은 대략적인 값이에요. 드릴처럼 비싼 공구는 주민센터 공구 대여소에서 빌릴 수도 있어요&quot;)</code></pre><table class='ln'><tr><td><code>owned = choose_many(..., allow_none=True)</code></td><td>가진 공구를 번호로 고름. 없으면 Enter → []</td></tr><tr><td><code>must = [t for t in numbered if ...]</code></td><td>조건에 맞는 것만 골라 새 리스트 (필터링 컴프리헨션)</td></tr><tr><td><code>t not in owned</code></td><td>이미 가진 것 제외</td></tr><tr><td><code>picked[t][0]</code></td><td>꼭 필요한 것 (nice는 not picked[t][0])</td></tr><tr><td><code>not (TOOLS[t][2] and not power_ok)</code></td><td>'전동 공구인데 못 쓰는 경우'는 제외 → 살 필요 없으니까</td></tr><tr><td><code>home = [t for t in must + nice if TOOLS[t][3] == 0]</code></td><td>두 리스트를 + 로 합친 뒤 가격 0(집에 있는 것)만 고름</td></tr><tr><td><code>must = [t for t in must if t not in home]</code></td><td>집에 있는 것은 살 목록에서 뺌</td></tr><tr><td><code>&#x27;, &#x27;.join(home)</code></td><td><b>join</b>: 리스트를 쉼표로 이어 한 문자열로</td></tr><tr><td><code>sum(TOOLS[t][3] for t in must)</code></td><td>사야 할 공구 가격을 모두 더함</td></tr><tr><td><code>if not must and not nice:</code></td><td>살 것이 없으면 '바로 시작' 안내</td></tr></table><div class='qa'><p class='q'>Q. TOOLS[t][2], TOOLS[t][3]은 뭔가요?</p><p class='a'>A. 공구 정보 튜플의 인덱스예요. 0=요령, 1=위험도, 2=전동 여부, 3=가격.</p><p class='q'>Q. 비용은 어떻게 계산하나요?</p><p class='a'>A. sum 안에 각 공구 가격을 꺼내는 식을 넣어서 모두 더해요. 결과는 :, 로 천 단위 쉼표를 붙여 보여 줘요.</p><p class='q'>Q. 왜 전동 공구를 장바구니에서 빼나요?</p><p class='a'>A. 사용자가 전동 공구를 못 쓴다고 했으니 사 봐야 쓸 수 없어서요. 대신 show_tools에서 대안을 알려 줬어요.</p><p class='q'>Q. 가격은 정확한가요?</p><p class='a'>A. 대략적인 값이라고 화면에 표시했어요. 실제 가격은 가게마다 달라서 한계로 적었어요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='main'><h2>11. 셀 4 – 실행 (메인 반복문)</h2><pre><code>print(&quot;🧰 공구 추천기 – 무엇을 하려는지 알려 주면 필요한 공구를 골라 드려요&quot;)
+while True:
+    purpose = choose(&quot;무엇을 하려고 하나요?&quot;, list(QUESTIONS) + [&quot;끝내기&quot;])
+    if purpose == &quot;끝내기&quot;:
+        print(&quot;\n안전하게 작업하세요! 👋&quot;)
+        break
+
+    answers = {}
+    for key, question, options, many in QUESTIONS[purpose]:
+        answers[key] = choose_many(question, options) if many else [choose(question, options)]
+    power_ok = choose(&quot;전동 공구(드릴 등)를 쓸 수 있나요?&quot;, [&quot;예&quot;, &quot;아니요&quot;]) == &quot;예&quot;
+
+    picked = collect(purpose, answers)
+    summary = &quot; · &quot;.join(&quot;, &quot;.join(v) for v in answers.values())
+    print(&quot;\n&quot; + &quot;━&quot; * 50)
+    print(f&quot;🧰 {purpose}&quot;)
+    print(f&quot;   {summary}&quot;)
+    print(&quot;━&quot; * 50)
+    numbered = show_tools(picked, power_ok)
+    show_steps(purpose, answers)
+    print(&quot;\n🦺 공통 안전 수칙: 작업 전 주변 정리, 돌아가는 공구를 쓸 땐 장갑을 벗고 머리를 묶기&quot;)
+    shopping(picked, numbered, power_ok)
+    print(&quot;━&quot; * 50)</code></pre><table class='ln'><tr><td><code>while True:</code></td><td>'끝내기'를 고를 때까지 계속 반복 → 여러 번 추천받을 수 있음</td></tr><tr><td><code>list(QUESTIONS) + [&quot;끝내기&quot;]</code></td><td>딕셔너리를 list()로 바꾸면 <b>키(목적 8개)</b>만 리스트가 됨. 거기에 '끝내기'를 붙임</td></tr><tr><td><code>break</code></td><td>반복문 종료 → 프로그램 끝</td></tr><tr><td><code>answers = {}</code></td><td>이번 답을 저장할 딕셔너리 (매번 새로)</td></tr><tr><td><code>for key, question, options, many in QUESTIONS[purpose]:</code></td><td>고른 목적의 질문들만 차례로</td></tr><tr><td><code>choose_many(...) if many else [choose(...)]</code></td><td>여러 개 질문이면 choose_many, 아니면 choose 결과를 [ ]로 감싸 <b>항상 리스트</b>로 저장 → matches가 같은 방법으로 검사 가능</td></tr><tr><td><code>choose(...) == &quot;예&quot;</code></td><td>비교 결과(True/False)를 바로 power_ok에 저장</td></tr><tr><td><code>&quot; · &quot;.join(&quot;, &quot;.join(v) for v in answers.values())</code></td><td>답 요약: 각 답 리스트를 쉼표로 잇고, 그것들을 ·로 이음</td></tr><tr><td><code>&quot;━&quot; * 50</code></td><td>구분선 50칸</td></tr><tr><td><code>collect → show_tools → show_steps → shopping</code></td><td>추천 공구 모으기 → 출력 → 작업 순서 → 장바구니</td></tr></table><div class='qa'><p class='q'>Q. 프로그램 전체 실행 순서를 말해 보세요.</p><p class='a'>A. 목적을 고르고, 그 목적의 질문에 답하면 answers에 저장돼요. 전동 공구 사용 여부를 묻고, collect로 공구를 모아 show_tools로 보여 주고, show_steps로 작업 순서, 안전 수칙, shopping으로 장바구니를 보여 줘요. 끝내기를 고를 때까지 반복합니다.</p><p class='q'>Q. 왜 choose 결과를 [ ]로 감쌌나요?</p><p class='a'>A. 여러 개 고르는 질문은 리스트로 답이 오니까, 하나 고르는 질문도 리스트로 맞춰야 matches에서 같은 코드로 처리할 수 있어요.</p><p class='q'>Q. list(QUESTIONS)는 뭘 만드나요?</p><p class='a'>A. 딕셔너리의 키 목록, 즉 목적 8개 이름의 리스트예요.</p><p class='q'>Q. power_ok는 어떤 값인가요?</p><p class='a'>A. '예'를 고르면 True, '아니요'면 False인 불(bool) 값이에요.</p></div><a class='top' href='#toc'>↑ 목차</a></section><section id='words'><h2>12. 꼭 알아야 할 문법 정리</h2><table class='ln'>
+<tr><td><b>딕셔너리 {}</b></td><td>키 → 값. TOOLS, QUESTIONS, answers, picked</td></tr>
+<tr><td><b>리스트 []</b></td><td>순서 있는 목록, 바꿀 수 있음. RULES, STEPS, numbered</td></tr>
+<tr><td><b>튜플 ()</b></td><td>순서 있는 목록, 바꿀 수 없음. 공구 정보, 규칙 한 줄</td></tr>
+<tr><td><b>언패킹</b></td><td><code>a, b = (1, 2)</code>처럼 묶음을 여러 변수로 풀기</td></tr>
+<tr><td><b>enumerate</b></td><td>번호와 값을 같이 꺼내기</td></tr>
+<tr><td><b>any / all</b></td><td>하나라도 참이면 True / 모두 참이어야 True</td></tr>
+<tr><td><b>리스트 컴프리헨션</b></td><td><code>[식 for x in 목록 if 조건]</code> 한 줄로 새 리스트</td></tr>
+<tr><td><b>조건 표현식</b></td><td><code>A if 조건 else B</code></td></tr>
+<tr><td><b>continue / break</b></td><td>이번만 건너뛰기 / 반복 끝내기</td></tr>
+<tr><td><b>return</b></td><td>값을 돌려주고 함수 끝내기</td></tr>
+<tr><td><b>f-문자열</b></td><td><code>f"{값}"</code>, <code>{x:,}</code> 천 단위 쉼표, <code>{x:2}</code> 2칸 너비</td></tr>
+<tr><td><b>join / split</b></td><td>리스트 → 문자열로 잇기 / 문자열 → 리스트로 자르기</td></tr>
+<tr><td><b>strip / replace / isdigit</b></td><td>앞뒤 공백 제거 / 바꾸기 / 숫자인지 확인</td></tr>
+</table><a class='top' href='#toc'>↑ 목차</a></section><section id='more'><h2>13. 그 밖에 나올 만한 질문</h2><div class='qa'><p class='q'>Q. 가장 어려웠던 부분은?</p><p class='a'>A. 같은 공구가 여러 규칙에 나올 때 중복 없이 모으고, 하나라도 '꼭 필요'면 꼭 필요로 표시하는 부분이요. 딕셔너리와 elif로 해결했어요.</p><p class='q'>Q. 오류 처리는 어떻게 했나요?</p><p class='a'>A. 입력을 isdigit과 범위 검사로 확인하고, 틀리면 다시 묻게 해서 프로그램이 멈추지 않아요.</p><p class='q'>Q. 새 목적을 추가하려면?</p><p class='a'>A. 목적 상수를 하나 만들고 QUESTIONS에 질문, RULES와 STEPS에 규칙을 추가하면 돼요. 함수는 고칠 필요가 없어요.</p><p class='q'>Q. 한계와 개선점은?</p><p class='a'>A. 가격이 대략적인 값이고, 규칙을 사람이 직접 만들어서 모든 상황을 다 담지는 못해요. 실제 가격 정보 연결이나 그림 설명을 추가하면 좋겠어요.</p><p class='q'>Q. AI는 어떻게 활용했나요?</p><p class='a'>A. <b>제출서 7번에 쓴 내용과 똑같이, 내가 실제로 한 대로 솔직하게</b> 말하기. 예: 아이디어와 코드 초안을 AI와 함께 만들고, 직접 실행해 보면서 공구·질문이 부족한 점을 찾아 고치게 했다 → 그리고 이 문서로 코드 원리를 공부했다.</p></div><a class='top' href='#toc'>↑ 목차</a></section></body></html>
