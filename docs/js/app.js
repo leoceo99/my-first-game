@@ -6,6 +6,7 @@ import { Store } from "./store.js";
 import { EXAMPLES } from "./examples.js";
 import { explainError } from "./errors.js";
 import { NATIVE, tellNative } from "./native.js";
+import { GameView } from "./game/view.js";
 
 const $ = (selector) => document.querySelector(selector);
 const app = $("#app");
@@ -388,12 +389,14 @@ function renderVariables(variables) {
 }
 
 function switchTab(name) {
-  const isConsole = name === "console";
-  $("#tab-console").setAttribute("aria-selected", String(isConsole));
-  $("#tab-vars").setAttribute("aria-selected", String(!isConsole));
-  consoleEl.hidden = !isConsole;
-  $("#vars").hidden = isConsole;
+  for (const tab of ["console", "game", "vars"]) {
+    $(`#tab-${tab}`).setAttribute("aria-selected", String(tab === name));
+    $(`#${tab}`).hidden = tab !== name;
+  }
 }
+
+// ---------- 게임 화면 ----------
+const gameView = new GameView($("#game"));
 
 // ---------- 실행 ----------
 const STATE_TEXT = {
@@ -442,7 +445,10 @@ function makeEngine(lang) {
     onDone(result, run) {
       $("#answer-form").hidden = true;
       if (result.files) store.setFiles(result.files);
-      if (result.status === "error") {
+      if (result.status === "stopped") {
+        append(el("div", "run-end stopped", "게임을 멈췄어요"));
+      } else if (result.status === "error") {
+        if (result.game) switchTab("console"); // 게임 중 오류는 실행 결과 탭에서 보여줘요
         showError(result.error);
         if (result.error.line) editor.markError(result.error.line);
         append(el("div", "run-end error", "오류로 멈췄어요"));
@@ -456,6 +462,21 @@ function makeEngine(lang) {
       renderVariables(result.variables);
     },
     onFatal: (message) => showFatal(engine, message),
+    onGameStart(msg) {
+      if (langOf() !== lang) return;
+      $("#tab-game").hidden = false;
+      switchTab("game");
+      gameView.attach(engine);
+      gameView.start(msg);
+    },
+    onGameSize: (w, h) => gameView.setSize(w, h),
+    onGameSound: (list) => gameView.sound.play(list),
+    onGameUi: (ui) => gameView.ui(ui),
+    onGameStats: (fps) => gameView.stats(fps),
+    onGameEnd: () => gameView.end(),
+    onStopped() {
+      append(el("div", "run-end stopped", "멈췄어요 (게임이 한 프레임 안에서 끝나지 않아서 엔진을 다시 켰어요)"));
+    },
   }, lang);
   return engine;
 }
@@ -473,7 +494,8 @@ function runCode() {
   $("#answer-form").hidden = true;
   switchTab("console");
   append(el("div", "run-head", `${file.name} 실행`));
-  if (engine.run(editor.value, { files: store.vfs }) === "queued") {
+  gameView.sound.unlock(); // 아이패드는 누른 순간에만 소리를 켤 수 있어요
+  if (engine.run(editor.value, { files: store.vfs, gameView }) === "queued") {
     const note = el("p", "note", `${LANGS[engine.lang].engine} 엔진을 불러오는 중이에요. 처음에는 조금 걸릴 수 있어요.`);
     note.dataset.loading = "";
     append(note);
@@ -481,7 +503,9 @@ function runCode() {
 }
 
 function stopCode() {
-  if (!cur().stop()) return;
+  const stopped = cur().stop();
+  if (!stopped) return;
+  if (stopped === "game") return; // 게임은 끝나면서 "게임을 멈췄어요"를 알려 줘요
   $("#answer-form").hidden = true;
   append(el("div", "run-end stopped", "멈췄어요"));
 }
@@ -522,6 +546,7 @@ $("#btn-run").addEventListener("click", runCode);
 $("#btn-stop").addEventListener("click", stopCode);
 $("#tab-console").addEventListener("click", () => switchTab("console"));
 $("#tab-vars").addEventListener("click", () => switchTab("vars"));
+$("#tab-game").addEventListener("click", () => switchTab("game"));
 
 $("#answer-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -745,4 +770,4 @@ fitViewport();
 registerServiceWorker();
 
 // 테스트에서 상태를 살펴볼 수 있게 열어 둬요.
-window.bulssi = { engines, editor, store, get engine() { return cur(); } };
+window.bulssi = { engines, editor, store, gameView, get engine() { return cur(); } };

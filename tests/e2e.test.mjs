@@ -493,3 +493,113 @@ test("앱 모드: 내장 엔진만 쓰고, 서비스 워커 없이, 복사·내�
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// ---------- 게임 엔진 (N1) ----------
+const waitGame = (page) => page.waitForFunction(() => window.bulssi.engine.gameRunning, null, { timeout: 30000 });
+const peek = (page, x, y) => page.evaluate(([px, py]) => window.bulssi.engine.peek(px, py), [x, y]);
+
+test("게임: 키보드로 움직이고, 멈춤은 엔진을 다시 켜지 않아요", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  await setCode(page, [
+    "import game",
+    "game.screen(400, 200)",
+    "x = 50",
+    "def update(dt):",
+    "    global x",
+    "    if game.key('right'):",
+    "        x += 400 * dt",
+    "def draw():",
+    "    game.clear('#000000')",
+    "    game.rect(x - 10, 90, 20, 20, (255, 0, 0))",
+  ].join("\n"));
+  await page.click("#btn-run");
+  await waitGame(page);
+  assert.equal(await page.locator("#tab-game").getAttribute("aria-selected"), "true");
+  await page.waitForTimeout(300);
+  assert.deepEqual(await peek(page, 50, 100), [255, 0, 0, 255]);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("ArrowRight");
+  await page.waitForTimeout(150);
+  assert.deepEqual(await peek(page, 50, 100), [0, 0, 0, 255]); // 오른쪽으로 갔어요
+  await page.waitForFunction(() => /FPS/.test(document.querySelector(".game-fps").textContent));
+
+  const states = [];
+  await page.exposeFunction("__state", (s) => states.push(s));
+  await page.evaluate(() => {
+    const e = window.bulssi.engine;
+    const orig = e.handlers.onState;
+    e.handlers.onState = (...a) => { window.__state(e.state); return orig?.(...a); };
+  });
+  await page.click("#btn-stop");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 3000 });
+  assert.ok(!states.includes("loading"), `엔진을 다시 켜면 안 돼요: ${states}`);
+  assert.match(await consoleText(page), /게임을 멈췄어요/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("게임: 터치로 톡 누르기와 print, 화면 버튼", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  await setCode(page, [
+    "import game",
+    "game.screen(200, 100)",
+    "game.touch_controls(True)",
+    "def update():",
+    "    t = game.tapped()",
+    "    if t:",
+    "        print('톡', round(t[0]), round(t[1]))",
+    "    if game.key_pressed('space'):",
+    "        print('A 버튼')",
+  ].join("\n"));
+  await page.click("#btn-run");
+  await waitGame(page);
+  await page.waitForFunction(() => !document.querySelector(".game-pad").hidden);
+  const box = await page.locator(".game-canvas").boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 4);
+  const a = await page.locator(".pad-action[data-key=space]").boundingBox();
+  await page.touchscreen.tap(a.x + a.width / 2, a.y + a.height / 2);
+  await page.waitForTimeout(300);
+  await page.click("#btn-stop");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready");
+  const out = await consoleText(page);
+  assert.match(out, /톡 100 25/);
+  assert.match(out, /A 버튼/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("게임: update 안의 오류는 줄 번호와 함께 실행 결과 탭에", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  await setCode(page, "import game\n\ndef update(dt):\n    if game.frame() > 5:\n        game.circle(1, 2, 'big')\n");
+  await page.click("#btn-run");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 30000 });
+  assert.equal(await page.locator("#tab-console").getAttribute("aria-selected"), "true");
+  assert.match(await consoleText(page), /5번째 줄/);
+  assert.match(await consoleText(page), /숫자/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("게임 예제가 모두 오류 없이 돌아가요", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  const { EXAMPLES } = await import(path.join(ROOT, "docs/js/examples.js"));
+  const games = EXAMPLES.filter((e) => /^import game/m.test(e.code));
+  assert.ok(games.length >= 4);
+  for (const example of games) {
+    await setCode(page, example.code);
+    await page.click("#btn-run");
+    await page.waitForFunction(() => !document.querySelector("#game").hidden, null, { timeout: 30000 });
+    await page.keyboard.down("ArrowLeft");
+    await page.waitForTimeout(400);
+    await page.keyboard.up("ArrowLeft");
+    await page.waitForTimeout(400);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/game-${games.indexOf(example)}.png` });
+    if (await page.evaluate(() => window.bulssi.engine.busy)) await page.click("#btn-stop");
+    await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 5000 });
+    const out = await consoleText(page);
+    assert.doesNotMatch(out, /오류|Error/, `${example.name}: ${out}`);
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+});

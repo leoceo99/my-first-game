@@ -94,6 +94,247 @@ print(f"내년에는 {next_year}살이에요.")
 `,
   },
   {
+    lang: "python",
+    name: "그림 한 장 그리기",
+    about: "import game 으로 그림판에 도형과 글자 그리기",
+    code: `# 그림판에 그림 한 장 그리기 (반복 없이). 숫자와 색을 바꿔서 다시 실행해 보세요.
+# 자리는 왼쪽 위가 (0, 0), 오른쪽으로 갈수록 x, 아래로 갈수록 y 가 커져요.
+import game
+
+game.screen(800, 500)
+game.clear("#0c0e26")                      # 밤하늘
+
+for i in range(70):                        # 별
+    game.circle((i * 113) % 800, (i * 37) % 300, 1 + i % 3 * 0.6, (255, 255, 255, 0.5))
+
+game.circle(650, 110, 60, "#ffe9c4")       # 달
+game.circle(678, 92, 56, "#0c0e26")        # 달 한쪽을 가려서 초승달
+
+game.polygon([(0, 500), (210, 290), (400, 500)], "#1c1b30")     # 먼 산
+game.polygon([(240, 500), (540, 240), (800, 500)], "#2a2747")   # 가까운 산
+
+game.rect(360, 380, 90, 90, "#3a3754")                          # 오두막
+game.polygon([(345, 385), (405, 330), (465, 385)], "#4a4570")  # 지붕
+game.rect(392, 410, 24, 30, "#ffd685", round=4)                 # 창문 불빛
+
+game.text("밤의 오두막", 400, 24, size=40, color="#ffd685", align="center", bold=True)
+`,
+  },
+  {
+    lang: "python",
+    name: "게임: 움직이는 공",
+    about: "update·draw 게임 반복, 방향키·화면 버튼·터치",
+    code: `# 게임의 첫걸음: 방향키(또는 화면 버튼)로 공을 움직이고, 화면을 톡 누르면 그쪽으로 가요.
+# update(dt) 는 1초에 약 60번 불려서 움직임을 계산하고, draw() 는 그 다음에 화면을 그려요.
+import game
+
+game.touch_controls(True)   # 아이패드 화면에 ◀▲▼▶ A B 버튼
+
+x, y = 480, 270             # 공의 자리
+target = None               # 톡 누른 자리
+trail = []                  # 지나온 자리 (꼬리)
+
+def update(dt):
+    global x, y, target
+    speed = 320                       # 1초에 움직이는 거리
+    if game.key("left"):
+        x -= speed * dt
+        target = None
+    if game.key("right"):
+        x += speed * dt
+        target = None
+    if game.key("up"):
+        y -= speed * dt
+        target = None
+    if game.key("down"):
+        y += speed * dt
+        target = None
+
+    tap = game.tapped()
+    if tap:
+        target = tap
+        game.sound("click")
+    if target:
+        x = game.lerp(x, target[0], 0.12)   # 목표 쪽으로 조금씩
+        y = game.lerp(y, target[1], 0.12)
+
+    x = game.clamp(x, 30, game.WIDTH - 30)  # 화면 밖으로 못 나가게
+    y = game.clamp(y, 30, game.HEIGHT - 30)
+    trail.append((x, y))
+    del trail[:-20]                          # 꼬리는 20개까지만
+
+def draw():
+    game.clear("#0c0e26")
+    for i, (tx, ty) in enumerate(trail):
+        game.circle(tx, ty, 6 + i, (255, 214, 133, i / 60))
+    game.circle(x, y, 30, "gold")
+    game.text("방향키나 화면 버튼으로 움직이고, 화면을 톡 눌러 보세요", 20, 20, size=22, color="#ece6da")
+`,
+  },
+  {
+    lang: "python",
+    name: "게임: 별 피하기",
+    about: "떨어지는 별 피하기, 점수, 소리, 다시 하기",
+    code: `# 별 피하기: ◀ ▶ (화면 버튼, 손가락으로 끌기도 돼요)로 움직여 떨어지는 별을 피해요.
+import game
+import math
+import random
+
+game.screen(540, 760)       # 세로로 긴 그림판
+game.touch_controls(True)
+
+# 글자로 그린 우주선 그림 (글자마다 색을 정해요, '.' 은 투명)
+game.pixel_art("ship", [
+    "...Y...",
+    "..YYY..",
+    ".YYOYY.",
+    "YYYYYYY",
+    "Y.R.R.Y",
+], {"Y": "#ffd685", "O": "#8cdcff", "R": "#ff7a45"}, pixel=6)
+
+player_x = 270
+stars = []                  # 별 하나 = [x, y, 떨어지는 속도, 크기]
+score = 0
+best = 0
+alive = True
+next_star = 0               # 다음 별이 나올 때까지 남은 시간
+
+def reset():
+    global player_x, score, alive, next_star
+    player_x, score, alive, next_star = 270, 0, True, 0
+    stars.clear()
+
+def star_points(x, y, r, turn):
+    points = []
+    for i in range(10):
+        a = math.radians(turn + i * 36 - 90)
+        rr = r if i % 2 == 0 else r * 0.45
+        points.append((x + math.cos(a) * rr, y + math.sin(a) * rr))
+    return points
+
+def update(dt):
+    global player_x, score, best, alive, next_star
+    if not alive:
+        if game.key_pressed("space") or game.tapped():
+            reset()
+        return
+
+    if game.key("left"):
+        player_x -= 420 * dt
+    if game.key("right"):
+        player_x += 420 * dt
+    finger = game.pointer()
+    if game.pointer_down() and finger:
+        player_x = game.lerp(player_x, finger[0], 0.25)
+    player_x = game.clamp(player_x, 25, game.WIDTH - 25)
+
+    next_star -= dt
+    if next_star <= 0:
+        next_star = max(0.15, 0.6 - score / 400)     # 점수가 오를수록 자주
+        stars.append([random.uniform(15, game.WIDTH - 15), -20,
+                      random.uniform(180, 320) + score * 2, random.uniform(8, 16)])
+    for s in stars:
+        s[1] += s[2] * dt
+        if game.circles_touch(s[0], s[1], s[3], player_x, 690, 16):
+            alive = False
+            best = max(best, int(score))
+            game.sound("boom")
+    stars[:] = [s for s in stars if s[1] < game.HEIGHT + 30]
+
+    before = int(score)
+    score += dt * 10
+    if int(score) // 50 > before // 50:
+        game.sound("powerup")          # 50점마다
+
+def draw():
+    game.clear("#03020a")
+    for i in range(40):                # 흐르는 배경 별
+        sy = (i * 53 + game.time() * 25 * (1 + i % 3)) % game.HEIGHT
+        game.circle((i * 97) % game.WIDTH, sy, 1 + i % 2, (255, 255, 255, 0.35))
+    for x, y, speed, r in stars:
+        game.polygon(star_points(x, y, r, y), "#ffd685")
+    game.image("ship", player_x, 690)
+    game.text(f"점수 {int(score)}", 20, 20, size=28, color="#ffe9c4", bold=True)
+    game.text(f"최고 {best}", game.WIDTH - 20, 26, size=20, color="#b9b2d6", align="right")
+    if not alive:
+        game.rect(50, 300, game.WIDTH - 100, 150, (12, 14, 38, 0.92), round=18)
+        game.text("부딪혔어요!", game.WIDTH / 2, 328, size=40, color="#ffd685", align="center", bold=True)
+        game.text("스페이스 또는 화면을 톡 → 다시 하기", game.WIDTH / 2, 392, size=22, color="#ece6da", align="center")
+`,
+  },
+  {
+    lang: "python",
+    name: "게임: 빛과 어둠",
+    about: "등불이 비추는 곳만 보여요. 어둠 속 불씨 다섯 개 모으기",
+    code: `# 빛과 어둠: 등불이 비추는 곳만 보여요. 방향키·화면 버튼·손가락으로 움직여 불씨 다섯 개를 모아요.
+import game
+import math
+import random
+
+game.touch_controls(True)
+random.seed(7)               # 매번 같은 지도
+
+rocks = [(random.uniform(60, 860), random.uniform(60, 440), random.uniform(40, 120), random.uniform(20, 80))
+         for _ in range(12)]
+embers = [[random.uniform(40, 920), random.uniform(40, 500)] for _ in range(5)]
+x, y = 480, 270
+found = 0
+light = 110                  # 등불이 비추는 반지름
+dark = 0.95                  # 어둠의 짙기 (1 = 깜깜)
+
+def update(dt):
+    global x, y, found, light, dark
+    speed = 220
+    if game.key("left"):
+        x -= speed * dt
+    if game.key("right"):
+        x += speed * dt
+    if game.key("up"):
+        y -= speed * dt
+    if game.key("down"):
+        y += speed * dt
+    finger = game.pointer()
+    if game.pointer_down() and finger:
+        x = game.lerp(x, finger[0], 0.08)
+        y = game.lerp(y, finger[1], 0.08)
+    x = game.clamp(x, 12, game.WIDTH - 12)
+    y = game.clamp(y, 12, game.HEIGHT - 12)
+
+    for e in embers[:]:
+        if game.distance(x, y, e[0], e[1]) < 28:
+            embers.remove(e)
+            found += 1
+            light += 30
+            game.sound("coin")
+            if found == 5:
+                game.sound("powerup")
+    if found == 5:
+        dark = game.lerp(dark, 0.25, 0.02)   # 다 모으면 세상이 천천히 밝아져요
+
+def draw():
+    t = game.time()
+    game.clear("#121634")
+    for gx in range(0, game.WIDTH, 48):
+        game.line(gx, 0, gx, game.HEIGHT, (255, 255, 255, 0.04), 1)
+    for rock in rocks:
+        game.rect(*rock, "#2a2747", round=10)
+    for ex, ey in embers:
+        flicker = 1 + 0.25 * math.sin(t * 9 + ex)
+        game.circle(ex, ey, 10 * flicker, "#ff9a3c")
+        game.circle(ex, ey, 4, "#fff3d6")
+    game.circle(x, y, 11, "#ffe9c4")
+
+    lights = [(x, y, light + 6 * math.sin(t * 7))]       # 흔들리는 등불
+    lights += [(ex, ey, 36, 0.9) for ex, ey in embers]    # 불씨도 조금 빛나요
+    game.darkness(dark, lights)
+
+    game.text(f"불씨 {found} / 5", 20, 18, size=26, color="#ffd685", bold=True)
+    if found == 5:
+        game.text("모두 모았어요! 세상이 밝아져요", game.WIDTH / 2, 240, size=34, color="#ffe9c4",
+                  align="center", bold=True)
+`,
+  },
+  {
     lang: "c",
     name: "C 첫 만남",
     about: "printf로 출력하고 scanf로 입력받기",

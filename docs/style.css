@@ -359,6 +359,53 @@ svg { width: 20px; height: 20px; flex: none; }
   -webkit-overflow-scrolling: touch;
 }
 .console { display: flex; flex-direction: column; gap: 10px; outline: none; }
+
+/* ---------- 게임 ---------- */
+.game { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #03020a; }
+.game[hidden] { display: none; }
+.game-bar {
+  flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  padding: 6px 10px; background: #0c0e26; color: #b9b2d6;
+}
+.game-bar .btn { min-height: 36px; padding: 0 12px; font-size: 14px; background: transparent; color: #ece6da; border-color: #3a3754; }
+.game-fps { margin-right: auto; font-size: 13px; font-variant-numeric: tabular-nums; opacity: .8; }
+.game-stage {
+  --gw: 960; --gh: 540;
+  position: relative; flex: 1; min-height: 0;
+  display: grid; place-items: center;
+  container-type: size;
+  overflow: hidden;
+}
+.game-canvas {
+  display: block;
+  width: min(100cqw, 100cqh * var(--gw) / var(--gh));
+  aspect-ratio: var(--gw) / var(--gh);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  outline: none;
+}
+.game-pad {
+  position: absolute; inset: auto 0 0 0;
+  display: flex; justify-content: space-between; align-items: flex-end;
+  padding: 14px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  pointer-events: none;
+}
+.game-pad[hidden] { display: none; }
+.game-pad button {
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  width: 58px; height: 58px; border-radius: 16px;
+  border: 1px solid rgba(255, 214, 133, .45); background: rgba(12, 14, 38, .55); color: #ffe9c4;
+  font-size: 20px; font-weight: 700;
+}
+.game-pad button.down { background: rgba(255, 214, 133, .45); color: #03020a; }
+.pad-dir { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); gap: 4px; }
+.pad-up { grid-area: 1 / 2; } .pad-left { grid-area: 2 / 1; } .pad-right { grid-area: 2 / 3; } .pad-down { grid-area: 3 / 2; }
+.pad-actions { display: flex; flex-direction: row-reverse; gap: 12px; align-items: flex-end; } /* A 가 가장 오른쪽 */
+.pad-action { border-radius: 50% !important; width: 66px !important; height: 66px !important; }
+.pad-action[hidden] { display: none; }
+body.game-full .game {
+  position: fixed; inset: 0; z-index: 60;
+  padding: env(safe-area-inset-top) 0 0;
+}
 .welcome { color: var(--muted); max-width: 46ch; }
 .welcome-title { margin: 0 0 6px; color: var(--ink); font-weight: 600; }
 .welcome ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }

@@ -26,6 +26,9 @@ export function engineBases() {
   return CDN_BASES;
 }
 
+// 파이썬 코드가 게임 엔진을 쓰는지 (import game / from game import)
+const GAME_RE = /^[ \t]*(?:import[ \t]+game\b|from[ \t]+game[ \t]+import\b)/m;
+
 export class Engine {
   constructor(handlers, lang = "python") {
     this.handlers = handlers;
@@ -38,6 +41,8 @@ export class Engine {
     this.runCounter = 0;
     this.readyWaiters = [];
     this.converts = new Map();
+    this.gameRunning = false;
+    this.peeks = new Map();
   }
 
   /** 엔진이 준비될 때까지 기다려요 (꺼져 있으면 켜요) */
@@ -73,6 +78,10 @@ export class Engine {
 
   start() {
     this.worker?.terminate();
+    if (this.gameRunning) {
+      this.gameRunning = false;
+      this.handlers.onGameEnd?.();
+    }
     const file = this.lang === "c" || this.lang === "cpp" ? "../c-worker.js" : "../worker.js";
     const worker = new Worker(new URL(file, import.meta.url), { type: "module" });
     this.worker = worker;
@@ -123,6 +132,33 @@ export class Engine {
         this.setState("waiting");
         this.handlers.onInput?.(msg.prompt);
         break;
+      case "game-start":
+        if (!this.current) return;
+        this.gameRunning = !msg.still;
+        this.handlers.onGameStart?.(msg);
+        break;
+      case "game-size":
+        this.handlers.onGameSize?.(msg.width, msg.height);
+        break;
+      case "game-sound":
+        this.handlers.onGameSound?.(msg.list);
+        break;
+      case "game-ui":
+        this.handlers.onGameUi?.(msg.ui);
+        break;
+      case "game-stats":
+        this.handlers.onGameStats?.(msg.fps);
+        break;
+      case "game-end":
+        this.gameRunning = false;
+        this.handlers.onGameEnd?.();
+        break;
+      case "game-pixel": {
+        const resolve = this.peeks.get(msg.id);
+        this.peeks.delete(msg.id);
+        resolve?.(msg.rgba);
+        break;
+      }
       case "converted": {
         const resolve = this.converts.get(msg.id);
         this.converts.delete(msg.id);
@@ -159,6 +195,7 @@ export class Engine {
       seed: Math.floor(Math.random() * 2 ** 31),
       time: Math.floor(Date.now() / 1000),
       files: extra.files || {},
+      gameView: extra.gameView || null,
     };
     this.send();
     return "started";
@@ -167,9 +204,35 @@ export class Engine {
   send() {
     const run = this.current;
     this.setState("running");
-    this.worker.postMessage({
+    const msg = {
       type: "run", runId: run.runId, code: run.code, answers: run.answers, seed: run.seed, time: run.time, files: run.files,
       lang: this.lang,
+    };
+    const transfer = [];
+    // 게임 코드면 새 그림판을 만들어 워커에게 넘겨요 (워커가 직접 그려요)
+    if (this.lang === "python" && run.gameView && GAME_RE.test(run.code)) {
+      const made = run.gameView.newCanvas();
+      if (made) {
+        msg.canvas = made.canvas;
+        msg.dpr = made.dpr;
+        transfer.push(made.canvas);
+      }
+    }
+    this.worker.postMessage(msg, transfer);
+  }
+
+  /** 게임 중 워커에게 입력 등을 보내요 */
+  sendGame(msg) {
+    if (this.gameRunning && this.worker) this.worker.postMessage(msg);
+  }
+
+  /** 테스트용: 게임 그림판 (x, y) 자리의 색 [r, g, b, a] */
+  peek(x, y) {
+    if (!this.gameRunning) return Promise.resolve(null);
+    const id = ++this.runCounter;
+    return new Promise((resolve) => {
+      this.peeks.set(id, resolve);
+      this.worker.postMessage({ type: "game-peek", id, x, y });
     });
   }
 
@@ -180,10 +243,26 @@ export class Engine {
     this.send();
   }
 
-  /** 실행을 멈춰요. 계산 중이었다면 엔진을 새로 켜야 해서 잠시 "loading"이 돼요. */
+  /**
+   * 실행을 멈춰요. 계산 중이었다면 엔진을 새로 켜야 해서 잠시 "loading"이 돼요.
+   * 게임 중이면 게임 반복만 끝내고 "game" 을 돌려줘요 (엔진은 그대로라 바로 다시 실행할 수 있어요).
+   */
   stop() {
     this.pendingCode = null;
     if (!this.busy) return false;
+    if (this.gameRunning && this.current) {
+      const runId = this.current.runId;
+      this.worker.postMessage({ type: "game-stop" });
+      // 한 프레임 안에서 끝나지 않는 계산(무한 반복)에 빠졌다면 워커가 대답을 못 해요. 그때는 엔진을 새로 켜요.
+      setTimeout(() => {
+        if (this.current && this.current.runId === runId && this.gameRunning) {
+          this.current = null;
+          this.start();
+          this.handlers.onStopped?.();
+        }
+      }, 1500);
+      return "game";
+    }
     if (this.state === "waiting") {
       this.current = null; // 답을 기다릴 때는 이미 실행이 끝나 있어서 그냥 버리면 돼요.
       this.setState("ready");

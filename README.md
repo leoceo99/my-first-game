@@ -65,10 +65,27 @@ C 실행기 위에 C++을 6단계로 쌓았어요. **새 C++ 코드** 버튼이�
 **클래스**도 바꿔요: `__init__`은 생성자, `__str__`은 `str()`, `__eq__`·`__add__`는 연산자, 상속은 `virtual`/`override`가 돼요.
 무엇을 바꿀 수 있는지는 [`design/convert.md`](design/convert.md)에 있어요.
 
-### 앞으로: 그래픽
+### 게임 만들기 (2D 엔진)
 
-나중에는 파이썬 `turtle`과 C/C++ 그리기 함수로 **그림과 게임 화면**을 그릴 수 있게 하고, 그림 코드도 서로 바꿀 수 있게 할 거예요.
-계획은 [`design/convert.md`](design/convert.md)의 "앞으로: 그래픽"에 있어요.
+파이썬에서 `import game` 하고 `update`와 `draw`를 만들면 **게임 탭**이 열리고 1초에 60번 화면을 그려요.
+
+```python
+import game
+x = 100
+
+def update(dt):
+    global x
+    if game.key("right"): x += 200 * dt
+    if game.key("left"):  x -= 200 * dt
+
+def draw():
+    game.clear("#101820")
+    game.circle(x, 270, 30, "orange")
+```
+
+- 그리기(도형·글자·그림·픽셀 아트), 카메라, 어둠과 빛, 키보드·터치·화면 버튼·게임패드, 효과음까지 들어 있어요.
+- 서랍 → **예제**에서 "게임: 별 피하기", "게임: 빛과 어둠"을 바로 돌려 볼 수 있어요.
+- 모든 명령은 [`design/game-engine.md`](design/game-engine.md)에 있어요. C/C++도 같은 명령을 쓰게 할 거예요.
 
 ### 이 앱만의 특징
 
@@ -111,6 +128,9 @@ C 실행기 위에 C++을 6단계로 쌓았어요. **새 C++ 코드** 버튼이�
 | `docs/js/engine.js` | 파이썬 엔진 켜기/실행/입력/멈춤 |
 | `docs/worker.js` | 화면과 따로 파이썬을 돌리는 Web Worker |
 | `docs/py/runner.py` | 엔진 안에서 사용자 코드를 실행하는 파이썬 코드 |
+| `docs/py/game.py` | 파이썬 `import game` 게임 명령 (그리기·입력·소리) |
+| `docs/js/game/render.js` | 게임 명령을 그림판(OffscreenCanvas)에 그리기 |
+| `docs/js/game/view.js` | 게임 탭: 입력, 소리, 화면 버튼, 크게 보기 |
 | `docs/js/c/` | 직접 만든 C 실행기 (lexer, parser, compile, runtime) |
 | `docs/c-worker.js` | 화면과 따로 C를 돌리는 Web Worker |
 | `docs/js/native.js` | 앱 껍데기 안에서 도는지 알아채고, 기기 기능(복사·파일 공유 등)을 부탁해요 |
@@ -124,7 +144,7 @@ C 실행기 위에 C++을 6단계로 쌓았어요. **새 C++ 코드** 버튼이�
 ### 테스트
 
 ```bash
-python3 -m unittest discover -s tests       # 파이썬 실행기 (runner.py), 파이썬 → C++ 변환기 (결과 비교)
+python3 -m unittest discover -s tests       # 파이썬 실행기 (runner.py), 게임 엔진 (game.py), 파이썬 → C++ 변환기 (결과 비교)
 node --test tests/highlight.test.mjs        # 문법 색칠, 오류 설명
 node --test tests/c.test.mjs                # C 실행기 (표준 전수 검토 포함)
 node --test tests/cpp.test.mjs              # C++ 모드 (앞으로 만들 단계는 todo)

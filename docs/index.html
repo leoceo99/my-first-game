@@ -62,6 +62,7 @@
       <section class="pane pane-output" aria-label="실행">
         <div class="tabs" role="tablist">
           <button type="button" role="tab" id="tab-console" aria-selected="true" aria-controls="console">실행 결과</button>
+          <button type="button" role="tab" id="tab-game" aria-selected="false" aria-controls="game" hidden>게임</button>
           <button type="button" role="tab" id="tab-vars" aria-selected="false" aria-controls="vars">변수 <span class="count" id="vars-count">0</span></button>
         </div>
         <div class="console" id="console" role="log" aria-live="polite" tabindex="0">
@@ -72,6 +73,28 @@
               <li><code>input()</code>이나 <code>scanf()</code>가 나오면 아래 칸에 답을 적어서 보내요</li>
               <li>오류가 나면 무엇이 잘못됐는지 한국어로 알려 줘요</li>
             </ul>
+          </div>
+        </div>
+        <div class="game" id="game" role="tabpanel" aria-labelledby="tab-game" hidden>
+          <div class="game-bar">
+            <span class="game-fps" aria-live="off"></span>
+            <button type="button" class="btn btn-ghost game-pad-btn" title="방향 버튼과 A·B 버튼을 화면에 띄워요">화면 버튼</button>
+            <button type="button" class="btn btn-ghost game-full-btn">크게 보기</button>
+          </div>
+          <div class="game-stage">
+            <div class="game-pad" hidden>
+              <div class="pad-dir">
+                <button type="button" class="pad-up" data-key="up" aria-label="위">▲</button>
+                <button type="button" class="pad-left" data-key="left" aria-label="왼쪽">◀</button>
+                <button type="button" class="pad-right" data-key="right" aria-label="오른쪽">▶</button>
+                <button type="button" class="pad-down" data-key="down" aria-label="아래">▼</button>
+              </div>
+              <div class="pad-actions">
+                <button type="button" class="pad-action" data-key="space">A</button>
+                <button type="button" class="pad-action" data-key="x">B</button>
+                <button type="button" class="pad-action" data-key="z" hidden>C</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="vars" id="vars" role="tabpanel" aria-labelledby="tab-vars" hidden>

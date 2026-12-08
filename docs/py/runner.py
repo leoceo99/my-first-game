@@ -301,6 +301,9 @@ def run(code, answers_json, seed, mode, bridge, files_json="{}"):
     _prepare_files(json.loads(files_json))
     modules_before = set(sys.modules)
     namespace = {"__name__": "__main__", "__file__": FILENAME, "__builtins__": builtins}
+    game_mod = sys.modules.get("game")
+    if game_mod is not None and hasattr(game_mod, "_reset"):
+        game_mod._reset(namespace)
     status, error, exit_code = "ok", None, 0
     started = time.perf_counter()
 
@@ -333,11 +336,130 @@ def run(code, answers_json, seed, mode, bridge, files_json="{}"):
         for name in set(sys.modules) - modules_before:
             sys.modules.pop(name, None)
 
-    return json.dumps({
+    picture = None
+    if status == "ok" and game_mod is not None and _GAME_IMPORT.search(code):
+        st = game_mod._s
+        if not st.run_called and (callable(namespace.get("update")) or callable(namespace.get("draw"))):
+            game_mod.run()
+        if st.run_called and (st.update or st.draw):
+            return _start_game(game_mod, namespace, out, err, started)
+        if game_mod._has_output() or st.size_changed:
+            picture = game_mod._end_frame()  # 반복 없이 그린 그림 한 장
+            picture["size"] = [game_mod.WIDTH, game_mod.HEIGHT]
+
+    result = {
         "status": status,
         "error": error,
         "exitCode": exit_code,
         "seconds": round(time.perf_counter() - started, 3),
         "variables": [] if status == "waiting" else _variables(namespace),
         "files": None if status == "waiting" else _collect_files(),
+    }
+    if picture is not None:
+        result["picture"] = picture
+    return json.dumps(result, ensure_ascii=False)
+
+
+# ---------- 게임: 화면 쪽이 매 프레임 game_step() 을 불러요 ----------
+_GAME_IMPORT = re.compile(r"^[ \t]*(?:import[ \t]+game\b|from[ \t]+game[ \t]+import\b)", re.M)
+_session = None
+
+
+def install_game(source):
+    """py/game.py 를 'import game' 으로 쓸 수 있게 등록해요 (엔진을 켤 때 한 번)."""
+    module = types.ModuleType("game")
+    module.__file__ = "game.py"
+    exec(compile(source, "game.py", "exec"), module.__dict__)
+    sys.modules["game"] = module
+
+
+def _game_input_blocked(prompt=""):
+    raise RuntimeError("게임이 돌아가는 동안에는 input() 을 쓸 수 없어요. game.key() 나 game.tapped() 로 입력을 받아요.")
+
+
+def _arg_count(fn):
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except (TypeError, ValueError):
+        return 1
+    return sum(1 for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) and p.default is p.empty)
+
+
+def _start_game(game_mod, namespace, out, err, started):
+    global _session
+    st = game_mod._s
+    _session = {
+        "game": game_mod, "namespace": namespace, "out": out, "err": err, "started": started,
+        "update": st.update, "draw": st.draw,
+        "update_args": _arg_count(st.update) if st.update else 0,
+        "error": None, "exit_code": 0, "exited": False,
+    }
+    first = game_mod._end_frame()  # run() 전에 미리 부탁한 것(그림 불러오기 등)
+    first["size"] = [game_mod.WIDTH, game_mod.HEIGHT]
+    return json.dumps({"status": "game", "first": first}, ensure_ascii=False)
+
+
+def game_step(dt, input_json):
+    """한 프레임: 입력을 넣고 update(dt) → draw() 를 부른 뒤, 그리기 명령 꾸러미를 JSON 으로 돌려줘요."""
+    s = _session
+    if s is None:
+        return json.dumps({"quit": True})
+    g = s["game"]
+    saved = (sys.stdout, sys.stderr, builtins.input, os.getcwd())
+    sys.stdout, sys.stderr, builtins.input = s["out"], s["err"], _game_input_blocked
+    os.chdir(WORK_DIR)
+    try:
+        g._begin_frame(json.loads(input_json))
+        if s["update"]:
+            if s["update_args"] >= 1:
+                s["update"](dt)
+            else:
+                s["update"]()
+        if s["draw"]:
+            s["draw"]()
+        result = g._end_frame()
+    except SystemExit as exc:
+        s["exited"] = True
+        s["exit_code"] = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+        result = {"quit": True}
+    except BaseException as exc:
+        s["error"] = _describe_error(exc)
+        result = {"error": True}
+    finally:
+        s["out"].flush()
+        s["err"].flush()
+        sys.stdout, sys.stderr, builtins.input = saved[:3]
+        os.chdir(saved[3])
+    return json.dumps(result, ensure_ascii=False)
+
+
+def game_end(reason="quit"):
+    """게임을 끝내고, 보통 실행이 끝났을 때와 같은 결과(JSON)를 돌려줘요. reason: quit / stopped"""
+    global _session
+    s = _session
+    _session = None
+    if s is None:
+        return json.dumps({"status": "ok", "error": None, "exitCode": 0, "seconds": 0, "variables": [], "files": None})
+    if s["error"]:
+        status = "error"
+    elif s["exited"]:
+        status = "exit"
+    elif reason == "stopped":
+        status = "stopped"
+    else:
+        status = "ok"
+    saved = os.getcwd()
+    os.chdir(WORK_DIR)
+    try:
+        files = _collect_files()
+    finally:
+        os.chdir(saved)
+    return json.dumps({
+        "status": status,
+        "error": s["error"],
+        "exitCode": s["exit_code"],
+        "seconds": round(time.perf_counter() - s["started"], 3),
+        "variables": _variables(s["namespace"]),
+        "files": files,
+        "game": True,
     }, ensure_ascii=False)
