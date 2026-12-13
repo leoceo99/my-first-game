@@ -304,6 +304,9 @@ def run(code, answers_json, seed, mode, bridge, files_json="{}"):
     game_mod = sys.modules.get("game")
     if game_mod is not None and hasattr(game_mod, "_reset"):
         game_mod._reset(namespace)
+    ai_mod = sys.modules.get("ai")
+    if ai_mod is not None and hasattr(ai_mod, "_begin_run"):
+        ai_mod._begin_run(replay=bool(answers))  # input() 다시 실행이면 AI 의 답도 다시 써요
     status, error, exit_code = "ok", None, 0
     started = time.perf_counter()
 
@@ -361,7 +364,9 @@ def run(code, answers_json, seed, mode, bridge, files_json="{}"):
 
 
 # ---------- 게임: 화면 쪽이 매 프레임 game_step() 을 불러요 ----------
-_GAME_IMPORT = re.compile(r"^[ \t]*(?:import[ \t]+game\b|from[ \t]+game[ \t]+import\b)", re.M)
+# import game / import random, game / import game as g / from game import …
+_GAME_IMPORT = re.compile(
+    r"^[ \t]*(?:import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*game\b|from[ \t]+game[ \t]+import\b)", re.M)
 _session = None
 
 
@@ -374,6 +379,14 @@ def install_game(source, world_source=None):
     if world_source:
         exec(compile(world_source, "game_world.py", "exec"), module.__dict__)
     sys.modules["game"] = module
+
+
+def install_ai(source):
+    """py/ai.py 를 'import ai' 로 쓸 수 있게 등록해요 (엔진을 켤 때 한 번)."""
+    module = types.ModuleType("ai")
+    module.__file__ = "ai.py"
+    exec(compile(source, "ai.py", "exec"), module.__dict__)
+    sys.modules["ai"] = module
 
 
 def _game_input_blocked(prompt=""):
@@ -401,7 +414,16 @@ def game_step(dt, input_json):
     sys.stdout, sys.stderr, builtins.input = s["out"], s["err"], _game_input_blocked
     os.chdir(WORK_DIR)
     try:
-        result = g._step(dt, json.loads(input_json))
+        data = json.loads(input_json)
+        ai_mod = sys.modules.get("ai")
+        if ai_mod is not None:
+            ai_mod._deliver(data.pop("ai", None))  # 다 온 AI 답 (ai.ask_later)
+            ai_mod._s.in_frame = True
+        try:
+            result = g._step(dt, data)
+        finally:
+            if ai_mod is not None:
+                ai_mod._s.in_frame = False
     except SystemExit as exc:
         s["exited"] = True
         s["exit_code"] = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)

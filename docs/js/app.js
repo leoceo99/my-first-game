@@ -7,6 +7,7 @@ import { EXAMPLES } from "./examples.js";
 import { explainError } from "./errors.js";
 import { NATIVE, tellNative } from "./native.js";
 import { GameView } from "./game/view.js";
+import { currentConnection, refreshAiStatus, openAiSettings } from "./ai-settings.js";
 
 const $ = (selector) => document.querySelector(selector);
 const app = $("#app");
@@ -495,7 +496,8 @@ function runCode() {
   switchTab("console");
   append(el("div", "run-head", `${file.name} 실행`));
   gameView.sound.unlock(); // 아이패드는 누른 순간에만 소리를 켤 수 있어요
-  if (engine.run(editor.value, { files: store.vfs, gameView }) === "queued") {
+  const ai = engine.lang === "python" ? currentConnection() : null;
+  if (engine.run(editor.value, { files: store.vfs, gameView, ai }) === "queued") {
     const note = el("p", "note", `${LANGS[engine.lang].engine} 엔진을 불러오는 중이에요. 처음에는 조금 걸릴 수 있어요.`);
     note.dataset.loading = "";
     append(note);
@@ -639,6 +641,11 @@ function closeDrawer() {
 }
 
 $("#btn-drawer").addEventListener("click", openDrawer);
+$("#btn-ai").addEventListener("click", () => {
+  closeDrawer();
+  openAiSettings({ toast });
+});
+refreshAiStatus();
 $("#btn-drawer-close").addEventListener("click", closeDrawer);
 $("#scrim").addEventListener("click", closeDrawer);
 

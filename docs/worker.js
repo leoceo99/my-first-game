@@ -4,11 +4,13 @@
  * [멈춤]을 누르면 이 워커를 통째로 끝낼 수 있어요.
  *
  * 화면 → 워커: {type: "init", bases, runnerUrls} / {type: "run", runId, code, answers, seed, canvas?, dpr?}
+ *              (run 에는 ai: {provider, key, model, baseUrl} 도 — 설정에서 AI 를 연결했을 때만)
  *              게임 중: {type: "game-input", events} / {type: "game-stop"} / {type: "game-peek", id, x, y}
  * 워커 → 화면: {type: "progress"|"ready"|"fatal"|"output"|"input"|"done", ...}
  *              게임: {type: "game-start"|"game-size"|"game-sound"|"game-ui"|"game-stats"|"game-end"|"game-pixel", ...}
  */
 import { Renderer } from "./js/game/render.js";
+import { askAsync, askSync } from "./js/ai.js";
 
 let pyodide = null;
 let runFn = null;
@@ -25,6 +27,25 @@ const bridge = {
   },
   post_input_request(prompt) {
     postMessage({ type: "input", prompt });
+  },
+};
+
+// ---------- AI 연결 (import ai) ----------
+// 열쇠는 여기(JS)에만 있고 파이썬에는 주지 않아요. 파이썬은 질문(JSON)만 넘겨요.
+let aiConn = null;
+let aiJobCount = 0;
+let aiDone = {}; // 게임 중 ai.ask_later 의 다 온 답 (다음 프레임에 파이썬에게 넘겨요)
+const aiModule = {
+  configured: () => Boolean(aiConn),
+  // 기다려서 묻기: 워커에서는 동기 XHR 을 쓸 수 있어서 파이썬의 ai.ask() 가 답을 바로 돌려받아요
+  request: (json) => JSON.stringify(aiConn ? askSync(aiConn, JSON.parse(json)) : { error: "AI 가 연결되지 않았어요" }),
+  start: (json) => {
+    const id = ++aiJobCount;
+    const conn = aiConn;
+    const finish = (out) => { aiDone[id] = out; };
+    if (!conn) finish({ error: "AI 가 연결되지 않았어요" });
+    else askAsync(conn, JSON.parse(json)).then(finish, (err) => finish({ error: String(err && err.message ? err.message : err) }));
+    return id;
   },
 };
 
@@ -82,6 +103,13 @@ async function init({ bases, runnerUrls }) {
       // 게임 엔진을 못 받아도 보통 실행은 돼요. import game 을 쓰면 ModuleNotFoundError 가 나요
     }
     try {
+      // import ai (py/ai.py): 실제 요청은 위의 aiModule(JS)이 보내요
+      pyodide.registerJsModule("_bulssi_ai", aiModule);
+      pyodide.globals.get("install_ai")(await fetchRunner(runnerUrls.map((u) => u.replace("runner.", "ai."))));
+    } catch {
+      // AI 모듈을 못 받아도 보통 실행은 돼요. import ai 를 쓰면 ModuleNotFoundError 가 나요
+    }
+    try {
       // 변환기는 실행기와 이름이 섞이지 않게 따로 된 이름 공간에서 불러와요
       const convertSource = await fetchRunner(runnerUrls.map((u) => u.replace("runner.", "convert.")));
       const ns = pyodide.globals.get("dict")();
@@ -115,7 +143,8 @@ async function loadImports(code) {
   }
 }
 
-async function run({ runId, code, answers, seed, files, canvas, dpr }) {
+async function run({ runId, code, answers, seed, files, canvas, dpr, ai }) {
+  aiConn = ai || null;
   let result;
   stopGame(); // 혹시 남아 있던 게임은 조용히 정리해요
   try {
@@ -171,6 +200,7 @@ function freshInput() {
 
 function startGame(runId, canvas, dpr, first) {
   const renderer = new Renderer(canvas, dpr);
+  aiDone = {};
   game = {
     runId, renderer, input: freshInput(), started: now(), last: now(), frame: 0,
     fps: 0, fpsCount: 0, fpsSince: now(), stop: null,
@@ -215,6 +245,10 @@ function tick(time) {
     taps: inp.taps, downs: inp.downs, ups: inp.ups, pointer: inp.pointer, down: inp.down, touch: inp.touch,
     images: g.renderer.takeSizes(), time: (t - g.started) / 1000, frame: g.frame, fps: g.fps,
   };
+  if (Object.keys(aiDone).length) {
+    data.ai = aiDone;
+    aiDone = {};
+  }
   inp.pressed = new Set();
   inp.released = new Set();
   inp.taps = [];

@@ -4,12 +4,12 @@
  */
 "use strict";
 
-const CACHE = "bulssi-v21";
+const CACHE = "bulssi-v22";
 const APP_FILES = [
-  "./", "./index.html", "./style.css", "./worker.js", "./py/runner.py", "./py/convert.py", "./py/game.py", "./py/game_world.py",
+  "./", "./index.html", "./style.css", "./worker.js", "./py/runner.py", "./py/convert.py", "./py/game.py", "./py/game_world.py", "./py/ai.py",
   "./js/game/render.js", "./js/game/view.js",
   "./js/app.js", "./js/editor.js", "./js/engine.js", "./js/store.js",
-  "./js/highlight.js", "./js/native.js", "./js/errors.js", "./js/examples.js",
+  "./js/highlight.js", "./js/native.js", "./js/errors.js", "./js/examples.js", "./js/ai.js", "./js/ai-settings.js",
   "./c-worker.js", "./js/c/index.js", "./js/c/lexer.js", "./js/c/parser.js", "./js/c/compile.js",
   "./js/c/runtime.js", "./js/c/types.js",
   "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png",

@@ -89,6 +89,20 @@ def draw():
 - 서랍 → **예제**에서 "게임: 점프 모험", "게임: 숲 속 마을", "물리 놀이터"를 바로 돌려 볼 수 있어요.
 - 모든 명령은 [`design/game-engine.md`](design/game-engine.md)에 있어요. C/C++도 같은 명령을 쓰게 할 거예요.
 
+### AI 연결
+
+서랍(☰) → **AI 연결**에서 Claude·OpenAI·Gemini(또는 OpenAI 호환 주소)를 고르고 내 열쇠(API 키)를 넣으면,
+파이썬에서 `import ai` 로 AI 에게 물을 수 있어요. 열쇠는 이 기기에만 저장되고 코드에는 보이지 않아요.
+
+```python
+import ai
+npc = ai.chat("너는 숲 속 마을의 친절한 할머니야. 두 문장 안으로 대답해.")
+print(npc.ask("안녕하세요!"))
+```
+
+- 게임 안에서는 `job = ai.ask_later(...)` 로 묻고 `job.done` 이 되면 `job.text` 를 써요 (화면이 멈추지 않아요).
+- 예제 "AI: 물어보기", "게임: AI 마을 사람". 자세한 내용은 [`design/ai.md`](design/ai.md).
+
 ### 이 앱만의 특징
 
 - **기호 키 바**: 아이패드 화면 키보드에서 찾기 힘든 `( ) [ ] : " = #` 같은 기호와
@@ -132,6 +146,9 @@ def draw():
 | `docs/py/runner.py` | 엔진 안에서 사용자 코드를 실행하는 파이썬 코드 |
 | `docs/py/game.py` | 파이썬 `import game` 게임 명령 (그리기·입력·소리) |
 | `docs/py/game_world.py` | 같은 `game` 모듈의 2단계: 물체·물리·타일맵·카메라·장면·UI |
+| `docs/py/ai.py` | 파이썬 `import ai` (묻기·대화·게임용 나중에 받기) |
+| `docs/js/ai.js` | AI 회사별 요청 만들기·답 읽기 (열쇠는 여기서만 붙여요) |
+| `docs/js/ai-settings.js` | 서랍의 AI 연결 설정 창 |
 | `docs/js/game/render.js` | 게임 명령을 그림판(OffscreenCanvas)에 그리기 |
 | `docs/js/game/view.js` | 게임 탭: 입력, 소리, 화면 버튼, 크게 보기 |
 | `docs/js/c/` | 직접 만든 C 실행기 (lexer, parser, compile, runtime) |
@@ -147,10 +164,11 @@ def draw():
 ### 테스트
 
 ```bash
-python3 -m unittest discover -s tests       # 파이썬 실행기 (runner.py), 게임 엔진 (game.py), 파이썬 → C++ 변환기 (결과 비교)
+python3 -m unittest discover -s tests       # 파이썬 실행기 (runner.py), 게임 엔진 (game.py), AI 연결 (ai.py), 파이썬 → C++ 변환기 (결과 비교)
 node --test tests/highlight.test.mjs        # 문법 색칠, 오류 설명
 node --test tests/c.test.mjs                # C 실행기 (표준 전수 검토 포함)
 node --test tests/cpp.test.mjs              # C++ 모드 (앞으로 만들 단계는 todo)
+node --test tests/ai.test.mjs               # AI 연결: 회사별 요청·답 (진짜로 보내지는 않아요)
 
 # 실제 브라우저 테스트 (Playwright + Chromium 필요)
 mkdir -p docs/vendor/pyodide && cd /tmp && npm pack pyodide@314.0.7 && tar xzf pyodide-314.0.7.tgz \

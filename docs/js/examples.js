@@ -699,6 +699,108 @@ def draw():
 `,
   },
   {
+    lang: "python",
+    name: "AI: 물어보기",
+    about: "내 열쇠로 AI 와 대화하기 (서랍 → AI 연결 먼저)",
+    code: `# AI 와 이야기하기. 먼저 서랍(☰) → [AI 연결] 에서 회사를 고르고 열쇠(API 키)를 넣어 주세요.
+# 열쇠는 이 기기에만 저장되고 코드에는 보이지 않아요. 쓴 만큼 그 회사에 요금이 나가요.
+import ai
+
+if not ai.ready():
+    print("아직 AI 가 연결되지 않았어요.")
+    print("서랍(☰) → [AI 연결] 에서 열쇠를 넣은 뒤 다시 실행해 보세요.")
+else:
+    teacher = ai.chat(
+        "너는 코딩을 막 배우는 친구를 돕는 다정한 선생님이야. 한국어로 세 문장 안으로 대답해.",
+        effort="low",          # Claude 에서 빨리 대답하게 (깊이 생각하려면 "high")
+    )
+    print("궁금한 걸 물어보세요. 빈 칸으로 보내면 끝나요.")
+    while True:
+        question = input("나: ")
+        if not question.strip():
+            break
+        print("AI:", teacher.ask(question))   # 앞의 대화를 기억해요
+    print(f"대화를 {len(teacher.history) // 2}번 했어요.")
+`,
+  },
+  {
+    lang: "python",
+    name: "게임: AI 마을 사람",
+    about: "마을 사람의 대답을 AI 가 그때그때 지어내요 (ai.ask_later)",
+    code: `# AI 마을 사람: 루미의 대답을 AI 가 그때그때 지어내요. 먼저 서랍(☰) → [AI 연결] 에서 열쇠를 넣어 주세요.
+# 게임은 답을 기다리느라 멈추면 안 돼서 ai.ask_later 로 묻고, job.done 이 되면 보여 줘요.
+import ai, game
+
+game.screen(960, 540)
+level = game.Tilemap([
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "T............................T",
+    "T..T.......,,,,,,,,,.....T...T",
+    "T..........,.......,.........T",
+    "T...P......,...N...,.........T",
+    "T,,,,,,,,,,,.......,,,,,,,,,,T",
+    "T..........,.......,.........T",
+    "T..T.......,,,,,,,,,....~~~..T",
+    "T.......................~~~..T",
+    "T....T.......T...............T",
+    "T..................T.........T",
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+], size=48, tiles={"T": "#2f7d32", ",": "#c9b27c", ".": "#7cb860", "~": "#3a86c8"}, solid="T~")
+world = game.world
+world.background = "#7cb860"
+(px, py), = level.find("P", replace=".")
+(nx, ny), = level.find("N", replace=".")
+hero = game.Actor(px, py, 26, 26, color="#ffcf5a", body="dynamic")
+lumi = game.Actor(nx, ny, 30, 30, color="#8ab4ff", body="static")
+world.camera.follow(hero, speed=0.15)
+
+# AI 에게 역할을 줘요. 대화는 mind.history 에 쌓여서 앞의 이야기를 기억해요.
+mind = ai.chat(
+    "너는 판타지 마을 '불씨 마을'에 사는 수다쟁이 여행자 '루미'야. "
+    "플레이어에게 반말로 친근하게, 한두 문장으로만 대답해. 가끔 마을의 비밀을 살짝 흘려.",
+    max_tokens=400, effort="low")
+QUESTIONS = ["안녕!", "이 마을엔 뭐가 있어?", "비밀 하나만 알려 줘"]
+job = None
+
+
+def ask(question):
+    global job
+    if not ai.ready():
+        game.say(["(AI 가 아직 연결되지 않았어요)",
+                  "서랍(☰) → [AI 연결] 에서 열쇠를 넣고 다시 실행해 보세요."], name="루미")
+        return
+    job = mind.ask_later(question)
+
+
+def update(dt):
+    global job
+    if job and job.done:                   # 답이 왔어요!
+        game.say(job.text if job.ok else "(" + job.error + ")", name="루미")
+        job = None
+    if game.talking():
+        hero.vx = hero.vy = 0
+        return
+    jx, jy = game.joystick()
+    hero.vx, hero.vy = jx * 200, jy * 200
+
+
+def draw():
+    game.clear(world.background)
+    world.draw()
+    with world.camera:
+        game.text("루미", lumi.x, lumi.top - 22, 16, "white", "center", True)
+        if job:                            # 생각하는 중
+            game.text("." * (1 + game.frame() // 15 % 3), lumi.x, lumi.top - 50, 28, "white", "center", True)
+    near = hero.distance_to(lumi) < 90
+    if near and not game.talking() and not job:
+        for i, question in enumerate(QUESTIONS):
+            if game.button(question, game.WIDTH - 316, game.HEIGHT - 84 - i * 72, 290, 60, key=None):
+                ask(question)
+    elif not near:
+        game.text("루미에게 가까이 가 보세요", 20, 20, 20, "white", bold=True)
+`,
+  },
+  {
     lang: "c",
     name: "C 첫 만남",
     about: "printf로 출력하고 scanf로 입력받기",

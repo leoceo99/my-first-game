@@ -27,7 +27,8 @@ export function engineBases() {
 }
 
 // 파이썬 코드가 게임 엔진을 쓰는지 (import game / from game import)
-const GAME_RE = /^[ \t]*(?:import[ \t]+game\b|from[ \t]+game[ \t]+import\b)/m;
+// import game / import random, game / import game as g / from game import … (runner.py 의 _GAME_IMPORT 와 같아요)
+const GAME_RE = /^[ \t]*(?:import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*game\b|from[ \t]+game[ \t]+import\b)/m;
 
 export class Engine {
   constructor(handlers, lang = "python") {
@@ -196,6 +197,7 @@ export class Engine {
       time: Math.floor(Date.now() / 1000),
       files: extra.files || {},
       gameView: extra.gameView || null,
+      ai: extra.ai || null, // AI 연결 (열쇠 포함): 워커에게만 넘겨요
     };
     this.send();
     return "started";
@@ -206,7 +208,7 @@ export class Engine {
     this.setState("running");
     const msg = {
       type: "run", runId: run.runId, code: run.code, answers: run.answers, seed: run.seed, time: run.time, files: run.files,
-      lang: this.lang,
+      lang: this.lang, ai: run.ai,
     };
     const transfer = [];
     // 게임 코드면 새 그림판을 만들어 워커에게 넘겨요 (워커가 직접 그려요)

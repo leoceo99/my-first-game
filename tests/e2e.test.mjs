@@ -624,7 +624,7 @@ test("게임 N2: 타일맵·물리로 떨어지고, 조이스틱(키보드)으�
 test("게임 예제가 모두 오류 없이 돌아가요", { skip: !haveEngine }, async () => {
   const { context, page, errors } = await openApp({ serviceWorkers: "block" });
   const { EXAMPLES } = await import(path.join(ROOT, "docs/js/examples.js"));
-  const games = EXAMPLES.filter((e) => /^import game/m.test(e.code));
+  const games = EXAMPLES.filter((e) => /^import (\w+, )*game/m.test(e.code));
   assert.ok(games.length >= 4);
   for (const example of games) {
     await setCode(page, example.code);
@@ -640,6 +640,96 @@ test("게임 예제가 모두 오류 없이 돌아가요", { skip: !haveEngine }
     const out = await consoleText(page);
     assert.doesNotMatch(out, /오류|Error/, `${example.name}: ${out}`);
   }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("AI 연결: 설정 창에서 열쇠를 넣고, ai.ask·chat·input 다시 실행·게임 중 ask_later (가짜 Claude)", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  const posts = [];
+  await context.route("https://api.anthropic.com/**", async (route) => {
+    const request = route.request();
+    const cors = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "*",
+      "access-control-allow-methods": "POST, OPTIONS",
+    };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const body = JSON.parse(request.postData());
+    posts.push({ headers: request.headers(), body });
+    const last = body.messages[body.messages.length - 1].content;
+    return route.fulfill({
+      status: 200, headers: cors, contentType: "application/json",
+      body: JSON.stringify({ model: body.model, stop_reason: "end_turn", content: [{ type: "text", text: `[${last}]` }] }),
+    });
+  });
+
+  // 처음에는 연결 안 됨 → 친절한 오류
+  await setCode(page, "import ai\nprint(ai.ready())\nai.ask('안녕')");
+  await page.click("#btn-run");
+  await waitIdle(page);
+  assert.match(await consoleText(page), /False/);
+  assert.match(await consoleText(page), /AI 연결/);
+
+  // 서랍 → AI 연결 → 열쇠 넣고 연결 확인 → 저장
+  await page.click("#btn-drawer");
+  assert.match(await page.locator("#ai-status").textContent(), /연결 안 됨/);
+  await page.click("#btn-ai");
+  await page.selectOption("#ai-provider", "claude");
+  await page.fill("#ai-key", "sk-ant-test");
+  await page.click("#ai-test");
+  await page.waitForFunction(() => /연결됐어요/.test(document.querySelector("#ai-result").textContent));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/ai-settings.png` });
+  await page.click("#ai-save");
+  assert.equal(await page.locator("#ai-modal").isHidden(), true);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].headers["x-api-key"], "sk-ant-test");
+  assert.equal(posts[0].headers["anthropic-beta"], "server-side-fallback-2026-07-01");
+  assert.equal(posts[0].body.fallbacks, "default");
+  assert.equal(posts[0].body.model, "claude-opus-5-5");
+  await page.click("#btn-drawer");
+  assert.match(await page.locator("#ai-status").textContent(), /claude-opus-5-5/);
+  await page.click("#btn-drawer-close");
+
+  // ai.ask + chat + input: 다시 실행해도 같은 질문을 또 보내지 않아요
+  await setCode(page, [
+    "import ai",
+    "print(ai.ask('안녕', effort='low'))",
+    "npc = ai.chat('할머니')",
+    "npc.ask('버섯?')",
+    "name = input('이름? ')",
+    "print(npc.ask(name), len(npc.history))",
+  ].join("\n"));
+  await page.click("#btn-run");
+  await answer(page, "철수");
+  await waitIdle(page);
+  const out = await consoleText(page);
+  assert.match(out, /\[안녕\]/);
+  assert.match(out, /\[철수\] 4/);
+  assert.equal(posts.length, 4); // 확인 1 + 질문 3 (input 다시 실행 때 또 묻지 않아요)
+  assert.equal(posts[1].body.output_config.effort, "low");
+  assert.equal(posts[3].body.system, "할머니");
+  assert.equal(posts[3].body.messages.length, 3);
+
+  // 게임 중에는 ask_later 로 기다리지 않고 묻기
+  await setCode(page, [
+    "import ai, game",
+    "job = None",
+    "shown = False",
+    "def update(dt):",
+    "    global job, shown",
+    "    if game.frame() == 3:",
+    "        job = ai.ask_later('상인 인사')",
+    "    if job and job.done and not shown:",
+    "        shown = True",
+    "        print('받음', job.text, game.frame() > 3)",
+  ].join("\n"));
+  await page.click("#btn-run");
+  await waitGame(page);
+  await page.waitForFunction(() => /받음/.test(document.querySelector("#console").innerText), null, { timeout: 10000 });
+  await page.click("#btn-stop");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready");
+  assert.match(await consoleText(page), /받음 \[상인 인사\] True/);
   assert.deepEqual(errors, []);
   await context.close();
 });

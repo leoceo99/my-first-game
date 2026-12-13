@@ -554,6 +554,12 @@ kbd, .welcome code {
 .drawer-foot-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .drawer-foot-row .btn { padding: 0 12px; }
 
+.drawer-ai-btn { width: 100%; justify-content: flex-start; gap: 8px; padding: 0 12px; margin: 0 0 12px; }
+.drawer-ai-label { font-weight: 700; }
+.drawer-ai-status { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ai-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.ai-dot.on { background: #2fa36b; }
+
 /* ---------- 대화상자, 알림 ---------- */
 .modal { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(8, 14, 20, 0.4); }
 .modal-card {
@@ -573,6 +579,21 @@ kbd, .welcome code {
 }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .modal-ok-danger { background: var(--danger); }
+.ai-card { width: min(480px, 100%); max-height: 100%; overflow-y: auto; }
+.ai-card p { font-size: 14px; line-height: 1.5; }
+.ai-field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.ai-field select {
+  min-height: var(--tap); padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: inherit;
+  font-size: 16px;
+}
+.ai-field input { font-weight: 400; color: inherit; }
+.ai-keylink { font-size: 14px; justify-self: start; }
+.ai-result:empty { display: none; }
+.ai-result.ok { color: #2fa36b; }
+.ai-result.bad { color: var(--danger); }
+.ai-actions { flex-wrap: wrap; }
+.ai-gap { flex: 1; }
 
 .toast {
   position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px);

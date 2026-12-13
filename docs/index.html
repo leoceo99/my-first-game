@@ -126,6 +126,9 @@
         <label class="btn btn-ghost" for="file-import">파일 가져오기</label>
         <input type="file" id="file-import" accept=".py,.c,.h,.cpp,.cc,.hpp,.txt,text/x-python,text/x-csrc,text/x-c++src,text/plain" hidden>
       </div>
+      <button class="btn btn-ghost drawer-ai-btn" id="btn-ai" type="button" aria-label="AI 연결 설정">
+        <span class="ai-dot" id="ai-dot" aria-hidden="true"></span><span class="drawer-ai-label">AI 연결</span><span class="drawer-ai-status" id="ai-status">연결 안 됨</span>
+      </button>
       <ul class="file-list" id="file-list"></ul>
       <h3 class="drawer-sub">예제로 시작하기</h3>
       <ul class="example-list" id="example-list"></ul>
@@ -147,6 +150,35 @@
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" id="modal-cancel">취소</button>
           <button type="submit" class="btn btn-primary" id="modal-ok">확인</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal" id="ai-modal" hidden>
+      <form class="modal-card ai-card" id="ai-form" role="dialog" aria-modal="true" aria-labelledby="ai-title">
+        <h2 id="ai-title">AI 연결</h2>
+        <p>내 열쇠(API 키)를 넣으면 파이썬에서 <code>import ai</code> 로 AI 에게 물을 수 있어요. 열쇠는 이 기기에만 저장되고, 코드에는 보이지 않아요. 쓴 만큼 그 회사에 요금이 나가요.</p>
+        <label class="ai-field">회사
+          <select id="ai-provider"></select>
+        </label>
+        <label class="ai-field" id="ai-base-row" hidden>주소 (…/v1 까지)
+          <input id="ai-base" type="url" inputmode="url" placeholder="http://localhost:11434/v1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        </label>
+        <label class="ai-field">열쇠
+          <input id="ai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        </label>
+        <a class="ai-keylink" id="ai-keylink" target="_blank" rel="noopener">열쇠 받는 곳</a>
+        <label class="ai-field">모델
+          <input id="ai-model" type="text" list="ai-models" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <datalist id="ai-models"></datalist>
+        </label>
+        <p class="ai-result" id="ai-result" role="status" aria-live="polite"></p>
+        <div class="modal-actions ai-actions">
+          <button type="button" class="btn btn-ghost btn-danger" id="ai-forget">열쇠 지우기</button>
+          <span class="ai-gap"></span>
+          <button type="button" class="btn btn-ghost" id="ai-test">연결 확인</button>
+          <button type="button" class="btn btn-ghost" id="ai-cancel">닫기</button>
+          <button type="submit" class="btn btn-primary" id="ai-save">저장</button>
         </div>
       </form>
     </div>
