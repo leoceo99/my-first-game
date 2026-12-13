@@ -366,7 +366,8 @@ def run(code, answers_json, seed, mode, bridge, files_json="{}"):
 # ---------- 게임: 화면 쪽이 매 프레임 game_step() 을 불러요 ----------
 # import game / import random, game / import game as g / from game import …
 _GAME_IMPORT = re.compile(
-    r"^[ \t]*(?:import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*game\b|from[ \t]+game[ \t]+import\b)", re.M)
+    r"^[ \t]*(?:import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*(?:game|turtle)\b|from[ \t]+(?:game|turtle)[ \t]+import\b)",
+    re.M)
 _session = None
 
 
@@ -379,6 +380,8 @@ def install_game(source, world_source=None):
     if world_source:
         exec(compile(world_source, "game_world.py", "exec"), module.__dict__)
     sys.modules["game"] = module
+    if "turtle" in sys.modules and hasattr(sys.modules["turtle"], "_game"):
+        sys.modules["turtle"]._game = module  # 거북이는 새 게임 엔진 위에서
 
 
 def install_ai(source):
@@ -387,6 +390,14 @@ def install_ai(source):
     module.__file__ = "ai.py"
     exec(compile(source, "ai.py", "exec"), module.__dict__)
     sys.modules["ai"] = module
+
+
+def install_turtle(source):
+    """py/turtle.py 를 'import turtle' 로 쓸 수 있게 등록해요 (게임 엔진 위에서 돌아요)."""
+    module = types.ModuleType("turtle")
+    module.__file__ = "turtle.py"
+    exec(compile(source, "turtle.py", "exec"), module.__dict__)
+    sys.modules["turtle"] = module
 
 
 def _game_input_blocked(prompt=""):

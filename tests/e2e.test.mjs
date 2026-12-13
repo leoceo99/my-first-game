@@ -733,3 +733,103 @@ test("AI 연결: 설정 창에서 열쇠를 넣고, ai.ask·chat·input 다시 �
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test("C/C++ 게임: game.h 로 같은 그림판에 그리고, 키보드로 움직이고, 예제가 돌아가요", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  await page.click("#btn-drawer");
+  await page.click("#btn-new-c");
+  await setCode(page, [
+    "#include <stdio.h>",
+    "#include \"game.h\"",
+    "double x = 100;",
+    "void update(double dt) {",
+    "    if (game_key(\"right\")) x += 200 * dt;",
+    "    if (game_key_pressed(\"space\")) printf(\"점프 %d\\n\", game_frame() > 0);",
+    "}",
+    "void draw(void) {",
+    "    game_clear(\"black\");",
+    "    game_rect(x - 20, 80, 40, 40, game_rgb(255, 0, 0));",
+    "}",
+    "int main(void) { game_screen(400, 200); return 0; }",
+  ].join("\n"));
+  await page.click("#btn-run");
+  await waitGame(page);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await peek(page, 100, 100), [255, 0, 0, 255]);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForTimeout(400);
+  await page.keyboard.up("ArrowRight");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(200);
+  assert.deepEqual(await peek(page, 100, 100), [0, 0, 0, 255]);
+  await page.click("#btn-stop");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready");
+  assert.match(await consoleText(page), /점프 1/);
+  assert.match(await consoleText(page), /게임을 멈췄어요/);
+
+  // 프레임 안의 오류는 줄 번호와 함께
+  await setCode(page, "#include \"game.h\"\nint *p = 0;\nvoid update(double dt) {\n    if (game_frame() > 3) *p = 1;\n}\nint main(void) { return 0; }\n");
+  await page.click("#btn-run");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 30000 });
+  assert.match(await consoleText(page), /NULL/);
+
+  // 예제 (C, C++)
+  for (const name of ["C 게임: 움직이는 공", "C++ 게임: 별 피하기"]) {
+    await page.click("#btn-drawer");
+    await page.click(`.example-list button:has-text('${name}')`);
+    await page.click("#btn-run");
+    await waitGame(page);
+    await page.keyboard.down("ArrowLeft");
+    await page.waitForTimeout(500);
+    await page.keyboard.up("ArrowLeft");
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/cgame-${name.startsWith("C++") ? "cpp" : "c"}.png` });
+    await page.click("#btn-stop");
+    await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 5000 });
+    const out = await consoleText(page);
+    assert.doesNotMatch(out, /오류/, `${name}: ${out}`);
+    assert.match(out, /게임을 멈췄어요/);
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("거북이: import turtle 로 그리는 모습이 보이고, 키로 움직이고, 예제가 돌아가요", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  await setCode(page, [
+    "import turtle",
+    "turtle.bgcolor('black')",
+    "t = turtle.Turtle()",
+    "t.speed(0)",
+    "t.color('red')",
+    "t.pensize(9)",
+    "t.forward(100)",
+    "def go():",
+    "    t.forward(50)",
+    "    print('앞으로', t.xcor())",
+    "turtle.onkey(go, 'Up')",
+    "turtle.listen()",
+  ].join("\n"));
+  await page.click("#btn-run");
+  await waitGame(page);
+  await page.waitForTimeout(300);
+  // 거북이 (50, 0) = 그림판 (530, 270): 빨간 선
+  assert.deepEqual(await peek(page, 530, 270), [255, 0, 0, 255]);
+  assert.deepEqual(await peek(page, 620, 270), [0, 0, 0, 255]);
+  await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(300);
+  assert.deepEqual(await peek(page, 600, 270), [255, 0, 0, 255]);
+  await page.click("#btn-stop");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready");
+  assert.match(await consoleText(page), /앞으로 150/);
+
+  // 예제: 다 그리면 저절로 끝나요 (그림은 남아요)
+  await page.click("#btn-drawer");
+  await page.click(".example-list button:has-text('거북이: 별과 꽃')");
+  await page.click("#btn-run");
+  await waitGame(page);
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 30000 });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/turtle-flower.png` });
+  assert.doesNotMatch(await consoleText(page), /오류/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

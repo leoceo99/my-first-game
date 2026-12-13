@@ -1723,7 +1723,7 @@ def _auto_start(namespace):
     """사용자 코드를 다 실행한 뒤: 게임 반복을 시작해야 하면 True."""
     if not _s.run_called:
         if callable(namespace.get("update")) or callable(namespace.get("draw")) or _s.world.needs_loop() \
-                or _s.timers or _s.tweens or _s.dialog:
+                or _s.timers or _s.tweens or _s.dialog or getattr(_s, "turtle", None) is not None:
             run()
     return _s.scene is not None
 
@@ -1757,6 +1757,11 @@ def _finish_overlay():
         _s.overlay = []
 
 
+def _turtle_own(fn):
+    """from turtle import * 로 들어온 turtle.update 같은 것은 사용자 함수가 아니에요."""
+    return fn is None or getattr(fn, "__module__", None) == "turtle"
+
+
 def _step(dt, data):
     """한 프레임 전부: 입력 → 대화 → 타이머 → update → 세계(물리) → draw → 맨 위(UI) → 장면 바꾸기."""
     _begin_frame(data)
@@ -1764,6 +1769,11 @@ def _step(dt, data):
     _s.world_drawn = _s.actor_drawn = False
     _dialog_input(dt)
     _tick_timers(dt)
+    ts = getattr(_s, "turtle", None)
+    if ts is not None:   # import turtle: 거북이 움직임을 보여 주고 그려요 (사용자 update/draw 는 그 위에)
+        only_turtle = (isinstance(sc, _FunctionScene) and _turtle_own(sc.update_fn) and _turtle_own(sc.draw_fn)
+                       and not sc.world.needs_loop() and not _s.timers and not _s.tweens and not _s.dialog)
+        ts.frame(dt, only_turtle)
     if sc._arity >= 1:
         sc.update(dt)
     else:

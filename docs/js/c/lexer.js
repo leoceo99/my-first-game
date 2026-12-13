@@ -5,6 +5,7 @@ import { compileError, T, utf8 } from "./types.js";
 export const HEADERS = new Set([
   "stdio.h", "stdlib.h", "string.h", "math.h", "ctype.h", "stdbool.h", "time.h", "limits.h", "stddef.h", "stdarg.h",
   "stdint.h", "inttypes.h", "assert.h", "float.h", "errno.h", "setjmp.h", "iso646.h",
+  "game.h", // 불씨 게임 명령 (js/c/game.js)
 ]);
 
 // C++에서 쓰는 C 헤더 이름 (<cstdio> = <stdio.h>)
@@ -543,7 +544,7 @@ export function tokenize(src, { dialect = "c", prelude = false } = {}) {
       }
       if (cpp && m[1] === "bits/stdc++.h") {
         // 대회용 '모든 헤더': 지금 있는 것을 모두 넣어요
-        for (const h of [...HEADERS, ...CPP_READY_HEADERS]) includes.add(h);
+        for (const h of [...HEADERS, ...CPP_READY_HEADERS]) if (h !== "game.h") includes.add(h);
         return;
       }
       if (cpp && CPP_READY_HEADERS.has(m[1])) {

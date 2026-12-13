@@ -253,6 +253,39 @@ class camera:
         return False
 
 
+class paper:
+    """도화지: 그린 것이 지워지지 않고 남아 있는 그림.
+
+    with game.paper("bg"):          # 이 안에서 그린 것은 'bg' 도화지에 남아요 (한 번만 그리면 돼요)
+        game.circle(100, 100, 30, "gold")
+    game.image("bg", 0, 0, center=False)   # 매 프레임 도화지를 붙여요
+
+    clear=True 면 그리기 전에 도화지를 깨끗이 지워요. 크기를 안 주면 그림판 크기예요.
+    별이 많은 배경, 그림 그리기 놀이, 거북이 그림처럼 쌓이는 그림을 빠르게 그릴 때 써요."""
+
+    def __init__(self, name, width=None, height=None, clear=False):
+        self.name = str(name)
+        self.w = int(_num(WIDTH if width is None else width, "너비"))
+        self.h = int(_num(HEIGHT if height is None else height, "높이"))
+        if not (1 <= self.w <= 4096 and 1 <= self.h <= 4096):
+            raise ValueError("도화지 크기는 1 ~ 4096 사이예요")
+        self.clear = bool(clear)
+
+    def __enter__(self):
+        self._saved = (_s.cmds, _s.depth)
+        _s.cmds, _s.depth = [], 0
+        return self
+
+    def __exit__(self, *exc):
+        cmds = _s.cmds + [["pop"]] * _s.depth
+        _s.cmds, _s.depth = self._saved
+        if exc[0] is None:
+            _s.requests.append(["paper", self.name, self.w, self.h, self.clear, cmds])
+            _s.images[self.name] = (self.w, self.h)
+            _s.image_names.add(self.name)
+        return False
+
+
 # ---------- 그림 파일 ----------
 
 def load_image(name, url):

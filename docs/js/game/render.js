@@ -46,6 +46,32 @@ export class Renderer {
     else if (req[0] === "pixels") this.pixelArt(req[1], req[2], req[3], req[4]);
     else if (req[0] === "tilemap") this.maps.set(req[1], { rows: req[2].map((r) => [...r]), size: req[3], looks: req[4], chunks: new Map() });
     else if (req[0] === "tile") this.setTile(req[1], req[2], req[3], req[4]);
+    else if (req[0] === "paper") this.drawPaper(req[1], req[2], req[3], req[4], req[5]);
+  }
+
+  /**
+   * 도화지: 그린 것이 남아 있는 그림. ["paper", 이름, 너비, 높이, 지우기, 명령들]
+   * 명령들을 도화지 위에 한 번만 그리고, 화면에는 image 명령으로 붙여요 (거북이 그림, 그림판 놀이 …).
+   */
+  drawPaper(name, w, h, wipe, cmds) {
+    let paper = this.images.get(name);
+    const pw = Math.max(1, Math.round(w * this.dpr));
+    const ph = Math.max(1, Math.round(h * this.dpr));
+    if (!paper || !paper.paperScale || paper.width !== pw || paper.height !== ph) {
+      paper = new OffscreenCanvas(pw, ph);
+      paper.paperScale = this.dpr;
+      this.images.set(name, paper);
+      this.sizes[name] = [w, h];
+    }
+    const saved = [this.canvas, this.ctx];
+    this.canvas = paper;
+    this.ctx = paper.getContext("2d");
+    try {
+      if (wipe) this.ctx.clearRect(0, 0, pw, ph);
+      if (cmds && cmds.length) this.draw(cmds);
+    } finally {
+      [this.canvas, this.ctx] = saved;
+    }
   }
 
   setTile(id, col, row, ch) {
@@ -336,7 +362,8 @@ export class Renderer {
     if (alpha < 1) ctx.globalAlpha *= alpha;
     const dx = center ? -w / 2 : flip ? -w : 0;
     const dy = center ? -h / 2 : 0;
-    if (part) ctx.drawImage(img, part[0], part[1], part[2], part[3], dx, dy, w, h);
+    const k = img.paperScale || 1; // 도화지는 화면 배율로 크게 그려 두었어요
+    if (part) ctx.drawImage(img, part[0] * k, part[1] * k, part[2] * k, part[3] * k, dx, dy, w, h);
     else ctx.drawImage(img, dx, dy, w, h);
     ctx.restore();
   }

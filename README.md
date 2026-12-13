@@ -87,7 +87,10 @@ def draw():
 - **물체와 2D 물리**(중력·충돌·튕김·발판), **타일맵**, 따라가는 **카메라**, **장면**(시작 화면 → 게임 → 끝),
   **UI**(버튼·체력바·대화 상자·터치 조이스틱), 타이머·트윈·파티클도 있어요.
 - 서랍 → **예제**에서 "게임: 점프 모험", "게임: 숲 속 마을", "물리 놀이터"를 바로 돌려 볼 수 있어요.
-- 모든 명령은 [`design/game-engine.md`](design/game-engine.md)에 있어요. C/C++도 같은 명령을 쓰게 할 거예요.
+- 모든 명령은 [`design/game-engine.md`](design/game-engine.md)에 있어요.
+- **C/C++ 도 같은 명령**: `#include "game.h"` 하고 `update(double dt)`·`draw()` 를 만들면 같은 게임 탭에서 돌아가요
+  (C 는 `game_circle(...)`, C++ 은 `game::circle(...)`). 예제 "C 게임: 움직이는 공", "C++ 게임: 별 피하기".
+- **거북이 그림**: `import turtle` — 교과서의 거북이 코드가 그대로 돌아가고 그리는 모습이 보여요. 예제 "거북이: 별과 꽃".
 
 ### AI 연결
 
@@ -146,11 +149,14 @@ print(npc.ask("안녕하세요!"))
 | `docs/py/runner.py` | 엔진 안에서 사용자 코드를 실행하는 파이썬 코드 |
 | `docs/py/game.py` | 파이썬 `import game` 게임 명령 (그리기·입력·소리) |
 | `docs/py/game_world.py` | 같은 `game` 모듈의 2단계: 물체·물리·타일맵·카메라·장면·UI |
+| `docs/py/turtle.py` | 파이썬 `import turtle` (게임 엔진과 도화지 위에서 거북이 그림) |
 | `docs/py/ai.py` | 파이썬 `import ai` (묻기·대화·게임용 나중에 받기) |
 | `docs/js/ai.js` | AI 회사별 요청 만들기·답 읽기 (열쇠는 여기서만 붙여요) |
 | `docs/js/ai-settings.js` | 서랍의 AI 연결 설정 창 |
 | `docs/js/game/render.js` | 게임 명령을 그림판(OffscreenCanvas)에 그리기 |
 | `docs/js/game/view.js` | 게임 탭: 입력, 소리, 화면 버튼, 크게 보기 |
+| `docs/js/game/loop.js` | 게임 반복 (파이썬·C 워커가 같이 써요) |
+| `docs/js/c/game.js` | C/C++ `#include "game.h"` 게임 명령 |
 | `docs/js/c/` | 직접 만든 C 실행기 (lexer, parser, compile, runtime) |
 | `docs/c-worker.js` | 화면과 따로 C를 돌리는 Web Worker |
 | `docs/js/native.js` | 앱 껍데기 안에서 도는지 알아채고, 기기 기능(복사·파일 공유 등)을 부탁해요 |
@@ -164,11 +170,12 @@ print(npc.ask("안녕하세요!"))
 ### 테스트
 
 ```bash
-python3 -m unittest discover -s tests       # 파이썬 실행기 (runner.py), 게임 엔진 (game.py), AI 연결 (ai.py), 파이썬 → C++ 변환기 (결과 비교)
+python3 -m unittest discover -s tests       # 파이썬 실행기 (runner.py), 게임 엔진 (game.py), 거북이 (turtle.py), AI 연결 (ai.py), 파이썬 → C++ 변환기 (결과 비교)
 node --test tests/highlight.test.mjs        # 문법 색칠, 오류 설명
 node --test tests/c.test.mjs                # C 실행기 (표준 전수 검토 포함)
 node --test tests/cpp.test.mjs              # C++ 모드 (앞으로 만들 단계는 todo)
 node --test tests/ai.test.mjs               # AI 연결: 회사별 요청·답 (진짜로 보내지는 않아요)
+node --test tests/cgame.test.mjs            # C/C++ game.h
 
 # 실제 브라우저 테스트 (Playwright + Chromium 필요)
 mkdir -p docs/vendor/pyodide && cd /tmp && npm pack pyodide@314.0.7 && tar xzf pyodide-314.0.7.tgz \

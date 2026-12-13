@@ -1,4 +1,4 @@
-# 게임 엔진 설계 (N1 ✅ → N2 ✅ → N3 → N5 …)
+# 게임 엔진 설계 (N1 ✅ → N2 ✅ → N3 (C/C++·거북이 ✅, 변환기 진행 중) → N5 …)
 
 ## 무엇을 위한 엔진인가
 
@@ -172,7 +172,52 @@ def draw():
 ## 앞으로 이 바탕 위에 얹을 것
 
 - A1: `ai.ask("…")` — 사용자가 넣은 AI 열쇠로 NPC 대화 만들기 (`say` 와 이어 쓰기)
-- N3: C/C++ `#include <game.h>` 같은 이름의 명령 → 같은 명령 목록
+- N3 남은 것: 변환기가 `import game`·`import turtle` 코드를 `game.h`·`turtle.h` C++ 로 바꾸기 (같은 그림이 나오게)
 - N5: 3D — 같은 워커에서 WebGL/WebGPU, glTF 모델, 3D 물리 (회전하는 강체도 이때)
 - N6: 무거운 계산(물리·많은 물체)을 WebAssembly 로
 - 나중에 더할 2D 것들: 저장하기(`game.save/load`), 대화 고르기(선택지), 경사로, 길 찾기(A*), 소리 음악(배경 음악 반복)
+
+## N3: C/C++ 의 game.h, 도화지, 거북이
+
+### C/C++ `#include "game.h"` (`docs/js/c/game.js`)
+
+파이썬 `game` 과 **같은 명령 목록**을 만들어서 같은 그림판·같은 게임 반복(`docs/js/game/loop.js`, 두 워커가 같이 써요)으로 돌아가요.
+
+```c
+#include "game.h"
+double x = 100;
+void update(double dt) { if (game_key("right")) x += 200 * dt; }   // update() 도 돼요
+void draw(void) { game_clear("black"); game_circle(x, 100, 20, "gold"); }
+int main(void) { game_screen(800, 450); return 0; }   // main 이 끝난 뒤 update/draw 를 1초에 60번
+```
+
+- 이름: C 는 `game_circle(...)`, C++ 은 `game::circle(...)` 이나 `using namespace game;` 뒤 `circle(...)` 도 돼요.
+- 뒤쪽 값은 빼도 돼요(파이썬의 기본값과 같아요). 색·이름 같은 글자 자리에는 `"red"`, `char*`, `std::string` 이 모두 들어가요.
+  `game_rgb(r,g,b)`/`game_rgba(...)` 는 색 글자를 돌려줘요.
+- 파이썬의 키워드 값 대신 차례대로: `game_rect(x, y, w, h, 색, 선굵기, 둥글기)`, `game_text(글, x, y, 크기, 색, 정렬, 굵게, 너비)`.
+- 자리를 돌려받는 것은 포인터로: `game_pointer(&x, &y)`, `game_tapped(&x, &y)`, `game_touch(i, &x, &y)`.
+- 다각형은 `double xy[] = {x0, y0, x1, y1, …}; game_polygon(xy, 점개수, 색)`. 픽셀 아트는 `const char *rows[]` 와 `"O=orange G=#2f7d32"` 팔레트.
+- `update`/`draw` 없이 그리기만 하면 그림 한 장. 게임 중 `scanf`/`cin` 은 친절한 오류, `exit()` 는 게임을 끝내요.
+- 속도(노드, 노트북): 움직이는 공 0.06 ms/프레임, 별 피하기 0.26 ms/프레임.
+
+### 도화지 (`game.paper` / `game_paper_begin`)
+
+```python
+with game.paper("bg", clear=True):     # 이 안에서 그린 것은 'bg' 그림으로 남아요
+    for i in range(500): game.circle(...)
+game.image("bg", 0, 0, center=False)   # 매 프레임엔 그림 한 장만
+```
+
+부탁 `["paper", 이름, w, h, 지우기, 명령들]` → 그리는 쪽이 OffscreenCanvas 를 만들어 그 위에 그려 두고 보통 그림처럼 써요.
+쌓이는 그림(거북이, 그림판 놀이, 별이 많은 배경)을 프레임마다 다시 보내지 않아서 빨라요.
+
+### 거북이 (`import turtle`, `docs/py/turtle.py`)
+
+파이썬 `turtle` 과 같은 이름(`Turtle`, `forward`, `circle`, `begin_fill`, `write`, `stamp`, `Screen`, `onkey`, `onscreenclick`, `ontimer`, `tracer` …).
+
+- 코드는 먼저 끝까지 돌고, 거북이 움직임은 **기록**돼요. 게임 반복이 그 기록을 빠르기(`speed`)에 맞춰 보여 줘요
+  (빠르기 s → 약 110·s px/초, 240·s 도/초, `speed(0)`·`tracer(0)` 은 바로).
+- 다 그린 선은 도화지 "거북이 도화지"에 구워요. 채우기 중인 선은 채우기가 끝날 때 면 → 선 차례로 구워서 면이 선을 덮지 않아요.
+- `circle` 은 CPython 과 같은 조각 수·같은 알고리즘이라 끝 자리·방향이 같아요. 거북이 모양 6가지도 CPython 점 목록 그대로.
+- 기다릴 이벤트(키·누르기·타이머)가 없고 다 그렸으면 게임이 저절로 끝나고 그림은 남아요. `done()`/`mainloop()` 은 있어도 없어도 돼요.
+- `import game` 과 같이 쓰면 거북이 그림 위에 `draw()` 로 점수 같은 것을 더 그릴 수 있어요.

@@ -28,7 +28,10 @@ export function engineBases() {
 
 // 파이썬 코드가 게임 엔진을 쓰는지 (import game / from game import)
 // import game / import random, game / import game as g / from game import … (runner.py 의 _GAME_IMPORT 와 같아요)
-const GAME_RE = /^[ \t]*(?:import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*game\b|from[ \t]+game[ \t]+import\b)/m;
+const GAME_RE = /^[ \t]*(?:import[ \t]+(?:[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*,[ \t]*)*(?:game|turtle)\b|from[ \t]+(?:game|turtle)[ \t]+import\b)/m;
+
+// C/C++ 코드가 게임 명령을 쓰는지 (#include "game.h" / <game.h>)
+const C_GAME_RE = /^[ \t]*#[ \t]*include[ \t]*[<"]game\.h[>"]/m;
 
 export class Engine {
   constructor(handlers, lang = "python") {
@@ -212,7 +215,8 @@ export class Engine {
     };
     const transfer = [];
     // 게임 코드면 새 그림판을 만들어 워커에게 넘겨요 (워커가 직접 그려요)
-    if (this.lang === "python" && run.gameView && GAME_RE.test(run.code)) {
+    const isGame = this.lang === "python" ? GAME_RE.test(run.code) : C_GAME_RE.test(run.code);
+    if (run.gameView && isGame) {
       const made = run.gameView.newCanvas();
       if (made) {
         msg.canvas = made.canvas;

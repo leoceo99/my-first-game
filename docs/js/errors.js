@@ -117,9 +117,9 @@ export function explainError(error) {
       const mod = quoted(message) || "";
       const top = mod.split(".")[0];
       title = "모듈을 불러올 수 없어요";
-      if (top === "turtle" || top === "tkinter") {
-        title = `${top}는 아직 이 앱에서 쓸 수 없어요`;
-        detail = "그림이나 창을 띄우는 모듈은 아이패드 브라우저 안에서 아직 지원하지 않아요.";
+      if (top === "tkinter") {
+        title = "tkinter 창은 이 앱에서 쓸 수 없어요";
+        detail = "창과 버튼은 import game 의 그림판과 game.button 으로 만들 수 있어요. 거북이 그림은 import turtle 로 돼요.";
       } else {
         detail = "이름에 오타가 있는지 확인해 보세요. 파이썬 기본 모듈(random, math 등)과 numpy 같은 유명 패키지를 쓸 수 있어요. 외부 패키지는 처음 한 번 인터넷이 필요해요.";
       }

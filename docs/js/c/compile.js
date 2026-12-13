@@ -12,6 +12,7 @@ import {
   streamGetWord, streamGetLine, toStringBytes, parseNumber,
 } from "./runtime.js";
 import { CPP_C_HEADERS, STD_LATER } from "./lexer.js";
+import { TEXT } from "./game.js";
 
 /** 가상 함수 표를 가리키는 숨은 칸 (객체가 실제로 어떤 클래스인지 적어 둬요) */
 const VPTR_T = { k: "vptr", name: "vptr", size: 8, align: 8 };
@@ -667,6 +668,9 @@ export class Compiler {
       if (has(full)) return full;
     }
     for (const ns of this.usingNs) if (has(`${ns}::${name}`)) return `${ns}::${name}`;
+    // 게임 명령: game::circle → game_circle, using namespace game; 뒤라면 circle → game_circle
+    if (name.startsWith("game::") && BUILTINS[`game_${name.slice(6)}`]) return `game_${name.slice(6)}`;
+    if (this.usingNs.has("game") && BUILTINS[`game_${name}`]) return `game_${name}`;
     return name;
   }
 
@@ -4676,7 +4680,11 @@ export class Compiler {
     this.needHeader(b.header, name, line);
     const params = b.params.map((p) => this.btype(p, line));
     const nfixed = params.length;
-    if (node.args.length < nfixed || (!b.variadic && node.args.length > nfixed)) {
+    const nmin = b.min ?? nfixed; // 게임 명령처럼 뒤쪽 값을 빼도 되는 함수 (빼면 impl 이 기본값을 써요)
+    if (node.args.length < nmin || (!b.variadic && node.args.length > nfixed)) {
+      if (nmin !== nfixed && node.args.length >= 0) {
+        throw compileError(line, `${name}에는 값을 ${nmin}~${nfixed}개 넣어요`, `지금 ${node.args.length}개를 넣었어요.`);
+      }
       throw this.argCountError(name, nfixed, node.args.length, line);
     }
     const raw = node.args.map((a) => {
@@ -4702,6 +4710,7 @@ export class Compiler {
     const args = vals.map((E, i) => {
       if (i < nfixed) {
         const pt = params[i];
+        if (pt === TEXT) return this.textArg(E, name, i, line);
         if (pt === FILE_T) {
           if (!isPtr(E.t) || E.t.to.k !== "file") {
             throw compileError(line, `${name}의 ${i + 1}번째 값에는 파일(FILE *)이 와야 해요`, "fopen으로 연 파일이나 stdin, stdout을 넣어요.");
@@ -4727,6 +4736,26 @@ export class Compiler {
         return impl(rt, vs, line, types);
       },
     };
+  }
+
+  /** 글자 매개변수 (게임 명령): char * 문자열이나 std::string 을 JS 글자로 */
+  textArg(E, name, i, line) {
+    const rt = this.rt;
+    const ev = E.ev;
+    const decoder = new TextDecoder();
+    if (E.t.k === "string") return { t: TEXT, ev: (f) => decoder.decode(Uint8Array.from(strBytes(ev(f)))) };
+    if (isPtr(E.t) && isCharLike(E.t.to)) {
+      return {
+        t: TEXT,
+        ev: (f) => {
+          const p = ev(f);
+          if (p === null) throw runtimeError(line, `${name}의 ${i + 1}번째 값이 NULL 이에요`, "글자(문자열)를 넣어 주세요.");
+          return decoder.decode(Uint8Array.from(rt.readCString(p, line)));
+        },
+      };
+    }
+    throw compileError(line, `'${name}'의 ${i + 1}번째 값에는 글자(문자열)를 넣어요`,
+      isArith(E.t) ? (this.cpp ? "숫자를 글자로 바꾸려면 to_string(x) 를 써요." : "숫자를 글자로 바꾸려면 sprintf(buf, \"%d\", x) 로 글자를 만들어요.") : `${friendlyType(E.t)}를 넣었어요.`);
   }
 
   // ---------- 초기화 ----------
@@ -5692,6 +5721,13 @@ export class Compiler {
       },
       main,
       globals: this.globals,
+      includes: this.includes,
+      // 게임: main 이 끝난 뒤 update/draw 를 부를 때
+      findFunction: (name) => {
+        const fi = this.funcs.get(name);
+        return fi && fi.def && fi.body ? fi : null;
+      },
+      callFunction: (fi, args) => this.invoke(fi, args, fi.line, true),
     };
   }
 }

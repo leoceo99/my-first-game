@@ -122,6 +122,105 @@ game.text("밤의 오두막", 400, 24, size=40, color="#ffd685", align="center",
   },
   {
     lang: "python",
+    name: "거북이: 별과 꽃",
+    about: "import turtle 로 거북이가 선을 그으며 그림 그리기",
+    code: `# 거북이 그림: 거북이가 움직인 길에 선이 생겨요. 실행하면 그리는 모습이 보여요.
+# 가운데가 (0, 0), 오른쪽이 x+, 위쪽이 y+ 예요.
+import turtle
+
+t = turtle.Turtle()
+t.shape("turtle")
+t.speed(8)                     # 1(느림) ~ 10(빠름), 0 이면 바로
+turtle.bgcolor("#10142c")
+
+# 꽃: 원 12개를 조금씩 돌려 가며
+t.pensize(2)
+for i in range(12):
+    t.color("#ff8fb1" if i % 2 else "#ffd166")
+    t.circle(70)
+    t.left(30)
+
+# 노란 별 (채우기)
+t.penup()
+t.goto(-330, 120)
+t.pendown()
+t.color("#ffd166", "#ffe08a")
+t.begin_fill()
+for i in range(5):
+    t.forward(120)
+    t.right(144)
+t.end_fill()
+
+# 글자
+t.penup()
+t.goto(0, -230)
+t.color("white")
+t.write("거북이가 그렸어요", align="center", font=("Arial", 24, "bold"))
+t.hideturtle()
+`,
+  },
+  {
+    lang: "python",
+    name: "거북이 게임: 키보드로 그리기",
+    about: "onkey 와 onscreenclick 으로 거북이를 움직이며 그림 그리기",
+    code: `# 화살표 키로 거북이를 움직여 그림을 그려요. 화면을 누르면 그 자리로 가요.
+# 스페이스: 펜 들기/내리기, c: 색 바꾸기, x: 지우기
+import turtle
+
+screen = turtle.Screen()
+screen.bgcolor("#fdf6e3")
+t = turtle.Turtle()
+t.shape("turtle")
+t.speed(0)
+t.pensize(4)
+colors = ["#e63946", "#2a9d8f", "#457b9d", "#f4a261", "#6a4c93"]
+n = 0
+
+def up():
+    t.setheading(90)
+    t.forward(20)
+
+def down():
+    t.setheading(270)
+    t.forward(20)
+
+def left():
+    t.setheading(180)
+    t.forward(20)
+
+def right():
+    t.setheading(0)
+    t.forward(20)
+
+def pen():
+    if t.isdown():
+        t.penup()
+    else:
+        t.pendown()
+
+def next_color():
+    global n
+    n += 1
+    t.color(colors[n % len(colors)])
+
+def go(x, y):
+    t.goto(x, y)
+
+t.color(colors[0])
+screen.onkey(up, "Up")
+screen.onkey(down, "Down")
+screen.onkey(left, "Left")
+screen.onkey(right, "Right")
+screen.onkey(pen, "space")
+screen.onkey(next_color, "c")
+screen.onkey(t.clear, "x")
+screen.onscreenclick(go)
+screen.listen()
+turtle.done()
+`,
+  },
+  {
+    lang: "python",
     name: "게임: 움직이는 공",
     about: "update·draw 게임 반복, 방향키·화면 버튼·터치",
     code: `# 게임의 첫걸음: 방향키(또는 화면 버튼)로 공을 움직이고, 화면을 톡 누르면 그쪽으로 가요.
@@ -1056,6 +1155,66 @@ int main(void) {
 `,
   },
   {
+    lang: "c",
+    name: "C 게임: 움직이는 공",
+    about: "#include \"game.h\" 로 파이썬과 같은 게임 명령 쓰기",
+    code: `// 게임의 첫걸음 (C): 방향키(또는 화면 버튼)로 공을 움직이고, 화면을 톡 누르면 그쪽으로 가요.
+// #include "game.h" 를 넣고 update(dt) 와 draw() 를 만들면, main 이 끝난 뒤 1초에 약 60번 불러요.
+// 파이썬 예제 "게임: 움직이는 공" 과 같은 게임이에요. 두 코드를 나란히 비교해 보세요.
+#include "game.h"
+
+double x = 480, y = 270;          // 공의 자리
+double tx, ty;                    // 톡 누른 자리
+int has_target = 0;
+double trail_x[20], trail_y[20];  // 지나온 자리 (꼬리)
+int trail_n = 0;
+
+void update(double dt) {
+    double speed = 320;           // 1초에 움직이는 거리
+    if (game_key("left"))  { x -= speed * dt; has_target = 0; }
+    if (game_key("right")) { x += speed * dt; has_target = 0; }
+    if (game_key("up"))    { y -= speed * dt; has_target = 0; }
+    if (game_key("down"))  { y += speed * dt; has_target = 0; }
+
+    if (game_tapped(&tx, &ty)) {  // 톡 누른 자리를 tx, ty 에 넣어 줘요
+        has_target = 1;
+        game_sound("click");
+    }
+    if (has_target) {
+        x = game_lerp(x, tx, 0.12);   // 목표 쪽으로 조금씩
+        y = game_lerp(y, ty, 0.12);
+    }
+    x = game_clamp(x, 30, game_width() - 30);   // 화면 밖으로 못 나가게
+    y = game_clamp(y, 30, game_height() - 30);
+
+    if (trail_n == 20) {          // 꼬리가 꽉 찼으면 한 칸씩 앞으로
+        for (int i = 0; i < 19; i++) {
+            trail_x[i] = trail_x[i + 1];
+            trail_y[i] = trail_y[i + 1];
+        }
+        trail_n = 19;
+    }
+    trail_x[trail_n] = x;
+    trail_y[trail_n] = y;
+    trail_n++;
+}
+
+void draw(void) {
+    game_clear("#0c0e26");
+    for (int i = 0; i < trail_n; i++) {
+        game_circle(trail_x[i], trail_y[i], 6 + i, game_rgba(255, 214, 133, i / 60.0));
+    }
+    game_circle(x, y, 30, "gold");
+    game_text("방향키나 화면 버튼으로 움직이고, 화면을 톡 눌러 보세요", 20, 20, 22, "#ece6da");
+}
+
+int main(void) {
+    game_touch_controls(1);       // 아이패드 화면에 ◀▲▼▶ A B 버튼
+    return 0;
+}
+`,
+  },
+  {
     lang: "cpp",
     name: "C++ 인사하기",
     about: "cout으로 출력하고 cin으로 입력받기",
@@ -1339,6 +1498,117 @@ int main() {
     for (Animal *a : farm) a->speak();   // 실제 동물의 sound()가 불려요
     for (Animal *a : farm) delete a;
     return 0;
+}
+`,
+  },
+  {
+    lang: "cpp",
+    name: "C++ 게임: 별 피하기",
+    about: "game:: 게임 명령, vector, struct 로 만든 게임",
+    code: `// 별 피하기 (C++): ◀ ▶ (화면 버튼, 손가락으로 끌기도 돼요)로 움직여 떨어지는 별을 피해요.
+// 파이썬 예제 "게임: 별 피하기" 와 같은 게임이에요. 게임 명령은 game::circle 처럼 game:: 을 붙여요.
+#include <cmath>
+#include <string>
+#include <vector>
+#include "game.h"
+using namespace std;
+
+struct Star {
+    double x, y, speed, r;
+};
+
+double player_x = 270;
+vector<Star> stars;
+double score = 0;
+int best = 0;
+bool alive = true;
+double next_star = 0;   // 다음 별이 나올 때까지 남은 시간
+
+// 글자로 그린 우주선 그림 (글자마다 색을 정해요, '.' 은 투명)
+const char *ship[] = {
+    "...Y...",
+    "..YYY..",
+    ".YYOYY.",
+    "YYYYYYY",
+    "Y.R.R.Y",
+};
+
+void reset_game() {
+    player_x = 270;
+    score = 0;
+    alive = true;
+    next_star = 0;
+    stars.clear();
+}
+
+void draw_star(double x, double y, double r, double turn) {
+    double xy[20];      // 점 10개 = 숫자 20개
+    for (int i = 0; i < 10; i++) {
+        double a = (turn + i * 36 - 90) * M_PI / 180;
+        double rr = i % 2 == 0 ? r : r * 0.45;
+        xy[i * 2] = x + cos(a) * rr;
+        xy[i * 2 + 1] = y + sin(a) * rr;
+    }
+    game::polygon(xy, 10, "#ffd685");
+}
+
+void update(double dt) {
+    if (!alive) {
+        if (game::key_pressed("space") || game::tapped(nullptr, nullptr)) reset_game();
+        return;
+    }
+    if (game::key("left")) player_x -= 420 * dt;
+    if (game::key("right")) player_x += 420 * dt;
+    double fx, fy;
+    if (game::pointer_down() && game::pointer(&fx, &fy)) player_x = game::lerp(player_x, fx, 0.25);
+    player_x = game::clamp(player_x, 25, game::width() - 25);
+
+    next_star -= dt;
+    if (next_star <= 0) {
+        next_star = max(0.15, 0.6 - score / 400);   // 점수가 오를수록 자주
+        stars.push_back({game::random(15, game::width() - 15), -20,
+                         game::random(180, 320) + score * 2, game::random(8, 16)});
+    }
+    for (Star &s : stars) {
+        s.y += s.speed * dt;
+        if (game::circles_touch(s.x, s.y, s.r, player_x, 690, 16)) {
+            alive = false;
+            best = max(best, (int)score);
+            game::sound("boom");
+        }
+    }
+    vector<Star> kept;   // 화면 아래로 나간 별은 버려요
+    for (const Star &s : stars) {
+        if (s.y < game::height() + 30) kept.push_back(s);
+    }
+    stars = kept;
+
+    int before = (int)score;
+    score += dt * 10;
+    if ((int)score / 50 > before / 50) game::sound("powerup");   // 50점마다
+}
+
+void draw() {
+    game::clear("#03020a");
+    for (int i = 0; i < 40; i++) {   // 흐르는 배경 별
+        double sy = fmod(i * 53 + game::time() * 25 * (1 + i % 3), game::height());
+        game::circle((i * 97) % game::width(), sy, 1 + i % 2, game::rgba(255, 255, 255, 0.35));
+    }
+    for (const Star &s : stars) draw_star(s.x, s.y, s.r, s.y);
+    game::image("ship", player_x, 690);
+    game::text("점수 " + to_string((int)score), 20, 20, 28, "#ffe9c4", "left", true);
+    game::text("최고 " + to_string(best), game::width() - 20, 26, 20, "#b9b2d6", "right");
+    if (!alive) {
+        game::rect(50, 300, game::width() - 100, 150, game::rgba(12, 14, 38, 0.92), 0, 18);
+        game::text("부딪혔어요!", game::width() / 2, 328, 40, "#ffd685", "center", true);
+        game::text("스페이스 또는 화면을 톡 → 다시 하기", game::width() / 2, 392, 22, "#ece6da", "center");
+    }
+}
+
+int main() {
+    game::screen(540, 760);   // 세로로 긴 그림판
+    game::touch_controls(true);
+    game::pixel_art("ship", ship, 5, "Y=#ffd685 O=#8cdcff R=#ff7a45", 6);
 }
 `,
   },
