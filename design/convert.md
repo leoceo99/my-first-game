@@ -87,6 +87,29 @@ C++의 객체 값은 넣을 때마다 **복사**돼요. 그래서 변환기가 �
 `tests/test_convert.py`는 여러 예제 프로그램을 **진짜 파이썬으로 돌린 출력**과
 **바꾼 C++ 코드를 이 앱의 C++ 실행기로 돌린 출력**이 한 글자도 다르지 않은지 확인해요.
 
+## 게임 (`import game` → `#include "game.h"`, N3)
+
+`import game` 을 쓰는 파이썬 게임은 불씨의 C++ `game.h` 게임으로 바꿔요. 바꾼 코드는 같은 게임 탭에서 돌아요.
+
+- `game.circle(x, y, 30, "gold")` → `game::circle(x, y, 30, "gold")`. 이름으로 준 값(`size=22`, `round=8`)은
+  C++ 의 차례로 옮기고, 가운데 빠진 값은 기본값으로 채워요 (`game::rect(x, y, w, h, "white", 0, 8)`).
+- 색 `(255, 214, 133)` → `game::rgb(255, 214, 133)`, `(r, g, b, 0.5)` → `game::rgba(…)`.
+- `game.WIDTH` → `game::width()`. `def update(dt)` → `void update(double dt)`, `def draw()` → `void draw()`.
+- `game.tapped()`·`game.pointer()` 는 자리 `{x, y}` 나 빈 목록을 돌려주는 도우미로 바꿔요 (파이썬의 `None` = 빈 목록).
+  그래서 게임 코드에서는 `target = None` 같은 "없음" 도 목록 변수에 넣을 수 있어요.
+- `game.polygon(점 목록)`, `game.pixel_art(줄들, {글자: 색})`, `game.darkness(lights=[…])`, `game.overlaps(a, b)`,
+  `game.image(…, frame=n)` 도 바꿔요.
+- 덤으로 더한 것(게임 밖에서도): `math.radians/degrees`, `random.uniform/random/choice/seed`,
+  `for x, y, r in 목록의목록`, `a[:] = …`, `x, y = 1, 2` 를 임시 변수 없이, 함수 안에서 `global` 로 바꾸는 변수의 타입,
+  `for s in 목록의목록` 에서 `s[1] += …` 하면 원래 목록이 바뀌게(복사하지 않고 `auto &`).
+- 아직 못 바꾸는 것: N2 의 물체·물리·지도·장면·UI(`game.Actor`, `game.World`, `game.Scene`, `game.button` …),
+  `game.keys()`, `game.touches()`. 그런 줄은 `// [바꾸지 못한 줄]` 로 남겨요.
+- 알아 둘 것: `[10, 10]` 처럼 정수로 만든 목록에 나중에 실수를 더하면 C++ 에서는 정수로 남아요. `10.0` 으로 써 주세요.
+
+검사: `tests/test_convert_game.py` 가 파이썬 게임과 바꾼 C++ 게임에 **같은 입력**(키·누르기·손가락·시간)을 넣고
+**프레임마다 나온 그리기 명령이 같은지** 봐요 (움직이는 공 예제 150프레임 + 거의 모든 명령을 쓰는 프로그램).
+g++ 로도 경고 없이 컴파일되는지 봐요 (`tests/helpers/game.h` 는 모양만 있는 머리 파일).
+
 ## 앞으로: 그래픽
 
 나중에는 **그림 그리기와 게임 화면**도 되게 할 거예요. 계획:

@@ -833,3 +833,33 @@ test("거북이: import turtle 로 그리는 모습이 보이고, 키로 움직�
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test("변환기 N3: 파이썬 게임을 C++로 바꾸면 game.h 게임으로 같은 그림이 나와요", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  await page.click("#btn-drawer");
+  await page.click(".example-list button:has-text('게임: 움직이는 공')");
+  await page.click("#btn-run");
+  await waitGame(page);
+  await page.waitForTimeout(300);
+  const pyPixel = await peek(page, 480, 270);   // 금색 공
+  await page.click("#btn-stop");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready");
+  await page.click("#btn-convert");
+  await page.waitForFunction(() => window.bulssi.engine.lang === "cpp", null, { timeout: 30000 });
+  assert.match(await page.evaluate(() => window.bulssi.editor.value), /#include "game\.h"[\s\S]*void update\(double dt\)/);
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready", null, { timeout: 10000 });
+  await page.click("#btn-run");
+  await waitGame(page);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await peek(page, 480, 270), pyPixel);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("ArrowRight");
+  assert.notDeepEqual(await peek(page, 480, 270), pyPixel);   // 공이 오른쪽으로 갔어요
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/convert-game.png` });
+  await page.click("#btn-stop");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready");
+  assert.doesNotMatch(await consoleText(page), /오류/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

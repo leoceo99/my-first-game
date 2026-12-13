@@ -103,6 +103,8 @@ export function gameOf(rt) {
   return rt.game;
 }
 
+// 실수를 파이썬처럼 글자로 (0 → "0.0", 0.35 → "0.35") — 파이썬 game 과 같은 색 글자가 나오게
+const pyFloat = (x) => (Number.isInteger(x) && Math.abs(x) < 1e16 ? x.toFixed(1) : String(x));
 const num = (v, dflt) => (v === undefined ? dflt : Number(v));
 const str = (v, dflt) => (v === undefined ? dflt : v);
 
@@ -164,7 +166,7 @@ function sheetPart(rt, name, frame, line) {
   return [(n % cols) * fw, Math.floor(n / cols) * fh, fw, fh];
 }
 
-function imageCmd(rt, name, x, y, w, h, angle, alpha, flip, part) {
+function imageCmd(rt, name, x, y, w, h, angle, alpha, flip, part, center = 1) {
   const size = imageSize(rt, name);
   let W = num(w, 0);
   let Hh = num(h, 0);
@@ -172,7 +174,7 @@ function imageCmd(rt, name, x, y, w, h, angle, alpha, flip, part) {
   if (W <= 0 && Hh <= 0) [W, Hh] = base;
   else if (W <= 0) W = base[1] ? (base[0] * Hh) / base[1] : 0;
   else if (Hh <= 0) Hh = base[0] ? (base[1] * W) / base[0] : 0;
-  cmd(rt, ["image", name, x, y, W, Hh, num(angle, 0), num(alpha, 1), Boolean(num(flip, 0)), true, part]);
+  cmd(rt, ["image", name, x, y, W, Hh, num(angle, 0), num(alpha, 1), Boolean(num(flip, 0)), Boolean(num(center, 1)), part]);
 }
 
 /** 그림 배열 (const char *rows[]) 에서 n 줄을 읽어요 */
@@ -218,7 +220,7 @@ export const GAME_BUILTINS = {
 
   // ---------- 색 ----------
   game_rgb: B(charPtr, [I, I, I], (rt, [r, g, b]) => colorText(rt, `rgb(${clampByte(r)},${clampByte(g)},${clampByte(b)})`)),
-  game_rgba: B(charPtr, [I, I, I, D], (rt, [r, g, b, a]) => colorText(rt, `rgba(${clampByte(r)},${clampByte(g)},${clampByte(b)},${ensureRange(a, 0, 1)})`)),
+  game_rgba: B(charPtr, [I, I, I, D], (rt, [r, g, b, a]) => colorText(rt, `rgba(${clampByte(r)},${clampByte(g)},${clampByte(b)},${pyFloat(ensureRange(a, 0, 1))})`)),
 
   // ---------- 그리기 ----------
   game_clear: B(T.void, [TEXT], (rt, [c]) => cmd(rt, ["clear", str(c, "black")]), 0),
@@ -321,7 +323,8 @@ export const GAME_BUILTINS = {
     gameOf(rt).requests.push(["pixels", name, rows, palette, px]);
     gameOf(rt).images.set(name, [width * px, rows.length * px]);
   }, 3),
-  game_image: B(T.void, [TEXT, D, D, D, D, D, D, I], (rt, [name, x, y, w, h, angle, alpha, flip]) => imageCmd(rt, name, x, y, w, h, angle, alpha, flip, null), 3),
+  // 마지막 center: 1(기본)이면 (x, y) 가 그림의 가운데, 0 이면 왼쪽 위
+  game_image: B(T.void, [TEXT, D, D, D, D, D, D, I, I], (rt, [name, x, y, w, h, angle, alpha, flip, center]) => imageCmd(rt, name, x, y, w, h, angle, alpha, flip, null, center), 3),
   game_image_frame: B(T.void, [TEXT, D, D, I, D, D, D, I], (rt, [name, x, y, frame, w, h, angle, flip], line) => {
     const part = sheetPart(rt, name, frame, line);
     if (part) imageCmd(rt, name, x, y, w, h, angle, 1, flip, part);

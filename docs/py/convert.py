@@ -87,6 +87,8 @@ def merge(a, b):
         return a
     if a == b:
         return a
+    if _game_mode[0] and NONE in (a, b) and (a[0] == "list" or b[0] == "list"):
+        return a if a[0] == "list" else b  # 게임: None 은 빈 목록 (game.tapped() 가 없을 때)
     if {a, b} <= {INT, FLOAT, BOOL}:
         return FLOAT if FLOAT in (a, b) else INT
     if a[0] == b[0] == "list" or a[0] == b[0] == "set":
@@ -781,12 +783,20 @@ vector<string> py_chars(const string &s) {
     for (char c : s) out.push_back(string(1, c));
     return out;
 }"""),
-    "py_randint": ("", """// random.randint(a, b): a부터 b까지 (파이썬과 같은 수가 나오지는 않아요)
+    "py_randint": ("", """// random 모듈: 파이썬과 같은 수가 나오지는 않아요
+bool py_random_ready = false;
+void py_seed(int n) { srand(n); py_random_ready = true; }
+// random.randint(a, b): a부터 b까지
 int py_randint(int a, int b) {
-    static bool ready = false;
-    if (!ready) { srand(time(nullptr)); ready = true; }
+    if (!py_random_ready) { srand(time(nullptr)); py_random_ready = true; }
     return a + rand() % (b - a + 1);
-}"""),
+}
+// random.random(): 0 이상 1 미만 실수, random.uniform(a, b): a ~ b 실수
+double py_random() {
+    if (!py_random_ready) { srand(time(nullptr)); py_random_ready = true; }
+    return rand() / (RAND_MAX + 1.0);
+}
+double py_uniform(double a, double b) { return a + (b - a) * py_random(); }"""),
     "py_gcd": ("", """int py_gcd(int a, int b) {
     if (a < 0) a = -a;
     if (b < 0) b = -b;
@@ -930,7 +940,246 @@ def assigned_names(stmts):
     return out
 
 
-class Converter:
+# ---------- import game → #include "game.h" (N3) ----------
+# 파이썬 game 명령 → C++ game:: 명령. 매개변수는 (파이썬 이름, 종류, C++ 기본값) 차례예요.
+# 종류: n 수, i 정수, b 참거짓, t 글자, s 무엇이든 글자로(str), c 색 ("red" 나 (r, g, b) / (r, g, b, a))
+_N = lambda name, d=None: (name, "n", d)  # noqa: E731
+GAME_FUNCS = {
+    "screen": ([("width", "i", "960"), ("height", "i", "540")], NONE),
+    "clear": ([("color", "c", '"black"')], NONE),
+    "rect": ([_N("x"), _N("y"), _N("w"), _N("h"), ("color", "c", '"white"'), _N("line", "0"), _N("round", "0")], NONE),
+    "circle": ([_N("x"), _N("y"), _N("r"), ("color", "c", '"white"'), _N("line", "0")], NONE),
+    "ellipse": ([_N("x"), _N("y"), _N("rx"), _N("ry"), ("color", "c", '"white"'), _N("line", "0")], NONE),
+    "line": ([_N("x1"), _N("y1"), _N("x2"), _N("y2"), ("color", "c", '"white"'), _N("width", "2")], NONE),
+    "text": ([("s", "s", None), _N("x"), _N("y"), _N("size", "24"), ("color", "c", '"white"'), ("align", "t", '"left"'),
+              ("bold", "b", "false"), _N("width", "0")], NONE),
+    "push": ([], NONE), "pop": ([], NONE), "quit": ([], NONE),
+    "translate": ([_N("x"), _N("y")], NONE),
+    "rotate": ([_N("degrees")], NONE),
+    "scale": ([_N("sx"), _N("sy", "")], NONE),
+    "opacity": ([_N("alpha")], NONE),
+    "blend": ([("mode", "t", '"normal"')], NONE),
+    "load_image": ([("name", "t", None), ("url", "t", None)], NONE),
+    "load_sheet": ([("name", "t", None), ("url", "t", None), ("frame_w", "i", None), ("frame_h", "i", None)], NONE),
+    "key": ([("name", "t", None)], BOOL),
+    "key_pressed": ([("name", "t", None)], BOOL),
+    "key_released": ([("name", "t", None)], BOOL),
+    "pointer_down": ([], BOOL),
+    "sound": ([("name", "t", None), _N("volume", "1.0")], NONE),
+    "tone": ([_N("freq"), _N("seconds", "0.15"), ("wave", "t", '"square"'), _N("volume", "0.3")], NONE),
+    "time": ([], FLOAT), "fps": ([], FLOAT), "frame": ([], INT),
+    "circles_touch": ([_N("x1"), _N("y1"), _N("r1"), _N("x2"), _N("y2"), _N("r2")], BOOL),
+    "distance": ([_N("x1"), _N("y1"), _N("x2"), _N("y2")], FLOAT),
+    "clamp": ([_N("v"), _N("lo"), _N("hi")], FLOAT),
+    "lerp": ([_N("a"), _N("b"), _N("t")], FLOAT),
+    # 아래는 모양이 달라서 game_call 이 따로 바꿔요
+    "image": ([("name", "t", None), _N("x"), _N("y"), _N("w", "0"), _N("h", "0"), _N("angle", "0"), _N("alpha", "1"),
+               ("flip", "b", "false"), ("center", "b", "true")], NONE),
+    "touch_controls": ([("on", "b", "true"), ("buttons", "t", '"AB"')], NONE),
+    "darkness": ([_N("amount", "0.85"), ("lights", "x", None), ("color", "c", '"#03020a"')], NONE),
+    "polygon": ([("points", "x", None), ("color", "c", '"white"'), _N("line", "0")], NONE),
+    "pixel_art": ([("name", "t", None), ("rows", "x", None), ("colors", "x", None), ("pixel", "i", "1")], NONE),
+    "overlaps": ([("a", "x", None), ("b", "x", None)], BOOL),
+    "pointer": ([], list_of(FLOAT)),
+    "tapped": ([], list_of(FLOAT)),
+    "image_size": ([("name", "t", None)], ("tuple", FLOAT, FLOAT)),
+}
+GAME_ATTRS = {"WIDTH": ("game::width()", INT), "HEIGHT": ("game::height()", INT)}
+
+HELPERS.update({
+    "py_game_point": ("", """// game.pointer() / game.tapped(): 자리가 있으면 {x, y}, 없으면 빈 목록 (파이썬의 None)
+vector<double> py_game_pointer() {
+    double x, y;
+    if (game::pointer(&x, &y)) return {x, y};
+    return {};
+}
+vector<double> py_game_tapped() {
+    double x, y;
+    if (game::tapped(&x, &y)) return {x, y};
+    return {};
+}"""),
+    "py_game_polygon": ("", """// game.polygon([(x, y), ...]): 점 목록을 game::polygon 이 받는 숫자 배열로
+template <typename P>
+void py_game_polygon(const vector<P> &points, const string &color = "white", double line = 0) {
+    vector<double> xy;
+    for (const P &p : points) {
+        xy.push_back(p.first);
+        xy.push_back(p.second);
+    }
+    game::polygon(xy.data(), (int)points.size(), color, line);
+}"""),
+    "py_game_pixel_art": ("", """// game.pixel_art(이름, 줄들, {글자: 색}, pixel): 팔레트를 "Y=#ffd685 O=#8cdcff" 글자로
+void py_game_pixel_art(const string &name, const vector<string> &rows, const map<string, string> &colors, int pixel = 1) {
+    string palette;
+    for (const auto &kv : colors) palette += kv.first + "=" + kv.second + " ";
+    vector<const char *> lines;
+    for (const string &r : rows) lines.push_back(r.c_str());
+    game::pixel_art(name, lines.data(), (int)lines.size(), palette, pixel);
+}"""),
+})
+HELPER_ORDER = list(HELPERS)
+
+# 게임 코드에서는 None 을 '없음' 으로 쓰는 목록(game.tapped() 같은)에 넣을 수 있어요
+_game_mode = [False]
+
+
+class GameMixin:
+    """import game 을 쓰는 코드 바꾸기 (Converter 가 물려받아요)."""
+
+    def game_attr(self, e):
+        if e.attr in GAME_ATTRS:
+            return GAME_ATTRS[e.attr]
+        self.unsupported(e, f"game.{e.attr}")
+
+    def game_type(self, f):
+        spec = GAME_FUNCS.get(f.attr)
+        return spec[1] if spec else UNKNOWN
+
+    def game_args(self, e, name, params):
+        """위치·이름으로 준 값을 C++ 의 차례대로 (빠진 가운데 값은 기본값으로 채워요)."""
+        got = [None] * len(params)
+        if len(e.args) > len(params):
+            self.unsupported(e, f"game.{name}() 에 값 {len(e.args)}개")
+        for i, a in enumerate(e.args):
+            if isinstance(a, ast.Starred):
+                self.unsupported(e, f"game.{name}(*…)")
+            got[i] = a
+        names = [p[0] for p in params]
+        for kw in e.keywords:
+            if kw.arg not in names:
+                self.unsupported(e, f"game.{name}() 의 {kw.arg}=")
+            got[names.index(kw.arg)] = kw.value
+        last = max((i for i, g in enumerate(got) if g is not None), default=-1)
+        for i, (pname, kind, default) in enumerate(params):
+            if got[i] is None and i < last and default is None:
+                self.unsupported(e, f"game.{name}() 에 {pname} 값이 없어요")
+        return got[:last + 1]
+
+    def game_value(self, a, kind, default, e):
+        if a is None:
+            return default
+        if isinstance(a, ast.Constant) and a.value is None:
+            return default if default not in (None, "") else self.unsupported(e, "None")
+        if kind == "n":
+            return self.expr(a, FLOAT)[0]
+        if kind == "i":
+            return self.expr(a, INT)[0]
+        if kind == "b":
+            return self.cond(a)
+        if kind == "s":
+            return self.to_str(a)
+        if kind == "c":
+            return self.game_color(a)
+        if kind == "t":
+            if self.type_of(a, self.env) != STR:
+                self.unsupported(a, "game 명령의 글자 자리에 글자가 아닌 값")
+            return self.expr(a, STR)[0]
+        self.unsupported(a, "이런 game 값")
+
+    def game_color(self, a):
+        """색: "red" → "red", (255, 0, 0) → game::rgb(255, 0, 0), (r, g, b, 0.5) → game::rgba(…)"""
+        if isinstance(a, (ast.Tuple, ast.List)) and len(a.elts) in (3, 4):
+            rgb = ", ".join(self.expr(x, INT)[0] for x in a.elts[:3])
+            if len(a.elts) == 3:
+                return f"game::rgb({rgb})"
+            return f"game::rgba({rgb}, {self.expr(a.elts[3], FLOAT)[0]})"
+        if self.type_of(a, self.env) == STR:
+            return self.expr(a, STR)[0]
+        self.unsupported(a, "색 자리에는 \"red\" 같은 글자나 (r, g, b) 를 써 주세요. 이런 색 값")
+
+    def game_items(self, a, n, e):
+        """(x, y, w, h) 같은 값 n 개를 하나씩: 묶음 글자면 그대로, 변수면 get<i> 나 [i]"""
+        if isinstance(a, (ast.Tuple, ast.List)) and len(a.elts) == n:
+            return [self.expr(x, FLOAT)[0] for x in a.elts]
+        t = self.type_of(a, self.env)
+        code = self.expr_paren(a, 16)
+        if is_tuple(t) and len(t) == n + 1:
+            if n == 2:
+                return [f"{code}.first", f"{code}.second"]
+            return [f"get<{i}>({code})" for i in range(n)]
+        if t and t[0] == "list":
+            return [f"{code}[{i}]" for i in range(n)]
+        self.unsupported(e, f"값 {n}개 묶음이 아닌 값")
+
+    def game_call(self, e, m):
+        if m not in GAME_FUNCS:
+            self.unsupported(e, f"game.{m}()")
+        params, ret = GAME_FUNCS[m]
+        got = self.game_args(e, m, params)
+        vals = lambda: [self.game_value(a, k, d, e) for a, (_, k, d) in zip(got, params)]  # noqa: E731
+        if m == "pointer" or m == "tapped":
+            self.need("py_game_point")
+            return f"py_game_{m}()", 16
+        if m == "image_size":
+            n = vals()[0]
+            return f"make_pair(game::image_width({n}), game::image_height({n}))", 16
+        if m == "overlaps":
+            a = self.game_items(got[0], 4, e) + self.game_items(got[1], 4, e)
+            return f"game::overlaps({', '.join(a)})", 16
+        if m == "polygon":
+            self.need("py_game_polygon")
+            pts = got[0]
+            want = list_of(("tuple", FLOAT, FLOAT))
+            code = self.expr(pts, want)[0] if isinstance(pts, ast.List) else self.expr(pts)[0]
+            rest = [self.game_value(a, k, d, e) for a, (_, k, d) in zip(got[1:], params[1:])]
+            return f"py_game_polygon({', '.join([code] + rest)})", 16
+        if m == "pixel_art":
+            self.need("py_game_pixel_art")
+            self.includes.add("map")
+            name = self.game_value(got[0], "t", None, e)
+            rows = self.expr(got[1], list_of(STR))[0]
+            colors = "{}" if len(got) < 3 or got[2] is None else self.expr(got[2], dict_of(STR, STR))[0]
+            if isinstance(got[1], ast.List):
+                rows = f"vector<string>{rows}" if rows.startswith("{") else rows
+            if colors.startswith("{"):
+                colors = f"map<string, string>{colors}"
+            pixel = [self.game_value(got[3], "i", "1", e)] if len(got) > 3 else []
+            return f"py_game_pixel_art({', '.join([name, rows, colors] + pixel)})", 16
+        if m == "touch_controls":
+            out = [self.game_value(got[0], "b", "true", e)] if got else []
+            if len(got) > 1:
+                b = got[1]
+                if not (isinstance(b, (ast.Tuple, ast.List)) and all(isinstance(x, ast.Constant) and isinstance(x.value, str) for x in b.elts)):
+                    self.unsupported(e, "game.touch_controls 의 buttons (('A', 'B') 처럼 써 주세요)")
+                out.append(self.strlit("".join(x.value for x in b.elts)))
+            return f"game::touch_controls({', '.join(out)})", 16
+        if m == "darkness":
+            lights = []
+            if len(got) > 1 and got[1] is not None:
+                ls = got[1]
+                if not isinstance(ls, (ast.List, ast.Tuple)):
+                    self.unsupported(e, "game.darkness 의 lights (빛 목록을 [(x, y, 반지름), …] 로 바로 써 주세요)")
+                for one in ls.elts:
+                    if not isinstance(one, ast.Tuple) or len(one.elts) not in (3, 4):
+                        self.unsupported(one, "빛은 (x, y, 반지름) 이나 (x, y, 반지름, 부드러움) 이에요. 이런 빛")
+                    lights.append(f"game::light({', '.join(self.expr(x, FLOAT)[0] for x in one.elts)})")
+            args = []
+            if got:
+                args.append(self.game_value(got[0], "n", "0.85", e))
+            if len(got) > 2:
+                args.append(self.game_value(got[2], "c", '"#03020a"', e))
+            call = f"game::darkness({', '.join(args)})"
+            return (f"({', '.join(lights + [call])})", 1) if lights else (call, 16)
+        if m == "image":
+            names = [p[0] for p in params]
+            for kw in e.keywords:
+                if kw.arg in ("part",):
+                    self.unsupported(e, "game.image 의 part=")
+            frame = next((kw.value for kw in e.keywords if kw.arg == "frame"), None)
+            if frame is not None:
+                e2 = ast.Call(func=e.func, args=e.args, keywords=[k for k in e.keywords if k.arg != "frame"])
+                got = self.game_args(e2, m, params)
+                v = [self.game_value(a, k, d, e) for a, (_, k, d) in zip(got, params)]
+                v += [d for (_, _, d) in params[len(v):]]
+                # game::image_frame(이름, x, y, 칸, w, h, angle, flip) — 가운데 기준만 돼요
+                return f"game::image_frame({v[0]}, {v[1]}, {v[2]}, {self.expr(frame, INT)[0]}, {v[3]}, {v[4]}, {v[5]}, {v[7]})", 16
+            del names
+        if m == "scale" and len(got) > 1 and got[1] is None:
+            got = got[:1]
+        return f"game::{m}({', '.join(vals())})", 16
+
+
+class Converter(GameMixin):
     def __init__(self, source):
         self.source = source
         self.lines = source.splitlines()
@@ -949,6 +1198,7 @@ class Converter:
         self.cur = None
         self.env = {}
         self.ret_type = NONE
+        self.game = False  # import game
 
     # ---------- 안내 ----------
     def note(self, node, text):
@@ -1120,6 +1370,8 @@ class Converter:
         if isinstance(e, ast.Attribute):
             if isinstance(e.value, ast.Name) and e.value.id == "math":
                 return FLOAT
+            if self.game and isinstance(e.value, ast.Name) and e.value.id == "game" and e.attr in GAME_ATTRS:
+                return GAME_ATTRS[e.attr][1]
             if isinstance(e.value, ast.Name) and e.value.id in self.classes:
                 owner, v = self.class_attr(e.value.id, e.attr)
                 return self.type_of(v, {}) if owner else UNKNOWN
@@ -1209,7 +1461,12 @@ class Converter:
             if isinstance(f.value, ast.Name) and f.value.id == "math":
                 return INT if m in ("floor", "ceil", "gcd", "factorial") else FLOAT
             if isinstance(f.value, ast.Name) and f.value.id == "random":
-                return INT if m == "randint" else UNKNOWN
+                if m == "choice" and f"{e.args and 1}" == "1":
+                    st = self.type_of(e.args[0], env)
+                    return st[1] if st and st[0] == "list" else UNKNOWN
+                return {"randint": INT, "uniform": FLOAT, "random": FLOAT, "seed": NONE}.get(m, UNKNOWN)
+            if self.game and isinstance(f.value, ast.Name) and f.value.id == "game" and "game" not in env:
+                return self.game_type(f)
             if obj == STR:
                 if m in ("upper", "lower", "strip", "replace", "lstrip", "rstrip", "capitalize", "title", "join", "format", "swapcase"):
                     return STR
@@ -1292,6 +1549,9 @@ class Converter:
         elif isinstance(target, (ast.Tuple, ast.List)) and t and t[0] == "tuple":
             for x, tt in zip(target.elts, t[1:]):
                 self.bind_for_target(x, tt, env)
+        elif isinstance(target, (ast.Tuple, ast.List)) and t and t[0] == "list":
+            for x in target.elts:   # for x, y, r in [[1, 2, 3], …]: 안쪽 목록을 풀어요
+                self.bind_for_target(x, t[1], env)
 
     def infer_block(self, stmts, env, fn):
         for s in stmts:
@@ -1437,6 +1697,16 @@ class Converter:
             else:
                 main_stmts.append(s)
         self.main_stmts = main_stmts
+        if self.game:
+            # 게임 반복이 부르는 함수: update(dt) 의 dt 는 실수, update/draw 는 값을 돌려주지 않아요
+            for name in ("update", "draw"):
+                f = self.funcs.get(name)
+                if f is None:
+                    continue
+                if name == "update" and len(f.params) == 1 and f.param_types[0] is None:
+                    f.param_types[0] = FLOAT
+                if len(f.params) > (1 if name == "update" else 0):
+                    self.note(f.node, f"게임 반복은 {name}({'dt' if name == 'update' else ''}) 모양으로 불러요")
         # 0으로 나누기를 except로 받는 프로그램이면 / 도 검사해요 (아니면 그냥 / 로 둬요)
         self.check_div = any(isinstance(n, ast.ExceptHandler) and (
             n.type is None or (isinstance(n.type, ast.Name) and n.type.id in ("ZeroDivisionError", "ArithmeticError", "Exception", "BaseException")))
@@ -1481,6 +1751,10 @@ class Converter:
                     env[f.params[idx]] = f.param_types[idx]
                 self.infer_block(f.node.body, env, f)
                 f.locals = env
+                # global 로 바꾸는 변수: 함수 안에서 넣은 값의 타입도 전역 변수의 타입에 보태요 (x = 0 → x += 0.5 면 실수)
+                for n in {n for st in ast.walk(f.node) if isinstance(st, ast.Global) for n in st.names}:
+                    if n in self.global_names and n in env:
+                        self.globals[n] = merge(self.globals.get(n), env[n])
             for c in self.classes.values():
                 for meth in c.methods.values():
                     if meth.name in self.OPERATORS and meth.params and meth.param_types[0] is None:
@@ -1549,6 +1823,8 @@ class Converter:
         if self.helpers & {"py_contains", "py_remove", "py_index", "py_sorted"}:
             self.includes.add("algorithm")
         head = "\n".join(f"#include <{h}>" for h in sorted(self.includes))
+        if self.game:
+            head += '\n#include "game.h"   // 불씨 게임 엔진 (파이썬 import game 과 같은 명령)'
         helper_code = [HELPERS[h][1] for h in HELPER_ORDER if h in self.helpers]
         banner = "// 불씨가 파이썬 코드를 C++로 바꿨어요."
         if helper_code:
@@ -1585,6 +1861,9 @@ class Converter:
         for n in names:
             if n == "math":
                 self.includes.add("cmath")
+            elif n == "game" and isinstance(s, ast.Import) and not s.names[names.index(n)].asname:
+                self.game = True
+                _game_mode[0] = True
             elif n == "random":
                 self.need("py_randint")
                 self.note(s, "random은 C++의 rand()로 바꿨어요. 파이썬과 같은 수가 나오지는 않아요")
@@ -2175,10 +2454,17 @@ class Converter:
         ind = "    " * depth
         out = []
         for tg in s.targets:
+            if (isinstance(tg, ast.Subscript) and isinstance(tg.slice, ast.Slice) and tg.slice.lower is None
+                    and tg.slice.upper is None and tg.slice.step is None and isinstance(tg.value, (ast.Name, ast.Attribute))):
+                # a[:] = […] : 같은 리스트의 내용을 통째로 바꿔요 → a = […];
+                vt = self.type_of(tg.value, self.env)
+                out.append(f"{ind}{self.expr(tg.value)[0]} = {self.expr(s.value, vt)[0]};")
+                continue
             if isinstance(tg, ast.Name):
                 t = self.env.get(tg.id) or self.globals.get(tg.id) or self.type_of(s.value, self.env)
                 vt = self.type_of(s.value, self.env)
-                if known(t) and known(vt) and t != vt and not (is_num(t) and is_num(vt)) and not (t[0] == vt[0] == "list") and not (is_obj(t) and is_obj(vt)):
+                if known(t) and known(vt) and t != vt and not (is_num(t) and is_num(vt)) and not (t[0] == vt[0] == "list") and not (is_obj(t) and is_obj(vt)) \
+                        and not (_game_mode[0] and NONE in (t, vt) and "list" in (t[0], vt[0])):
                     self.note(s, f"변수 '{tg.id}'에 다른 종류의 값을 넣어요. C++에서는 변수의 타입이 바뀌지 않아요")
                 if (is_obj(t) and not is_ptr_obj(t) and isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Name)
                         and s.value.func.id == t[1] and tg.id not in declared and tg.id not in self.global_names_for_scope()):
@@ -2231,6 +2517,13 @@ class Converter:
                         and isinstance(pairs[0][1], ast.Name) and isinstance(pairs[1][1], ast.Name)
                         and pairs[0][0].id == pairs[1][1].id and pairs[1][0].id == pairs[0][1].id):
                     out.append(f"{ind}swap({cname(pairs[0][0].id)}, {cname(pairs[1][0].id)});")
+                    continue
+                if all(isinstance(x, ast.Name) for x, _ in pairs) and \
+                        not ({x.id for x, _ in pairs} & {n.id for _, v in pairs for n in ast.walk(v) if isinstance(n, ast.Name)}):
+                    # x, y = 480, 270 : 오른쪽에 왼쪽 이름이 없으면 차례대로 넣어도 같아요
+                    for x, v in pairs:
+                        t = self.env.get(x.id) or self.globals.get(x.id) or self.type_of(v, self.env)
+                        out.append(self.declare(x.id, t, self.expr(v, t)[0], declared, ind))
                     continue
                 temps = []
                 for x, v in pairs:
@@ -2441,6 +2734,21 @@ class Converter:
                 item = f"item{self.tmp}"
                 sets = "".join(f"{ind}    {n} = {item}.{'first' if i == 0 else 'second'};\n" for i, (n, _) in enumerate(vs))
                 return f"{ind}for ({cpp_type(et)} {item} : {self.expr(it)[0]}) {{\n{sets}{body}{ind}}}"
+        if isinstance(s.target, ast.Tuple) and all(isinstance(x, ast.Name) for x in s.target.elts):
+            et = self.iter_elem_type(it, self.env)
+            if et and et[0] == "list" and known(et):
+                # for x, y, r in stars (stars 는 [[x, y, r], …]): 안쪽 목록에서 하나씩 꺼내요
+                self.tmp += 1
+                item = f"item{self.tmp}"
+                lines = [f"{ind}for (const {cpp_type(et)} &{item} : {self.expr(it)[0]}) {{"]
+                used = {n.id for st in s.body for n in ast.walk(st) if isinstance(n, ast.Name)}
+                for i, x in enumerate(s.target.elts):
+                    if x.id not in used:
+                        continue  # 쓰지 않는 값은 꺼내지 않아요
+                    n, fresh = loop_var(x.id, et[1])
+                    lines.append(f"{ind}    {cpp_type(et[1]) + ' ' if fresh else ''}{n} = {item}[{i}];")
+                body = self.block(s.body, depth + 1, inner)
+                return "\n".join(lines) + "\n" + body + f"{ind}}}"
         if not isinstance(s.target, ast.Name):
             self.unsupported(s, "이런 for 문")
         t = self.type_of(it, self.env)
@@ -2462,6 +2770,9 @@ class Converter:
             item = f"item{self.tmp}"
             return f"{ind}for ({cpp_type(et)} {item} : {self.expr(it)[0]}) {{\n{ind}    {name} = {item};\n{body}{ind}}}"
         vt = cpp_type(et)
+        if et[0] in ("list", "dict", "set") and s.target.id not in assigned_names(s.body):
+            # 리스트 안의 리스트: 복사하지 않고 그대로 (파이썬처럼 s[1] += … 하면 원래 것이 바뀌어요)
+            vt = "auto &"
         if is_obj(et) and not is_ptr_obj(et):
             # 객체는 복사하지 않고 그대로 써요 (파이썬처럼 고치면 원래 객체가 바뀌어요)
             const = isinstance(it, ast.Name) and self.cur is not None and it.id in self.cur.params and \
@@ -2759,6 +3070,8 @@ class Converter:
             if isinstance(v, str):
                 return self.strlit(v), 17
             if v is None:
+                if _game_mode[0] and want and want[0] == "list":
+                    return f"{cpp_type(want)}()", 16  # 없음 = 빈 목록
                 self.unsupported(e, "None 값")
         if isinstance(e, ast.Name):
             if e.id in ("True", "False"):
@@ -2851,6 +3164,8 @@ class Converter:
 
     def attribute(self, e):
         """self.x → x (또는 this->x), 객체.x → 객체.x / 객체->x, 클래스.x → 클래스::x"""
+        if self.game and isinstance(e.value, ast.Name) and e.value.id == "game" and "game" not in self.env:
+            return self.game_attr(e)[0]
         if isinstance(e.value, ast.Name) and e.value.id in self.classes:
             owner, _ = self.class_attr(e.value.id, e.attr)
             if owner is None:
@@ -3589,16 +3904,34 @@ class Converter:
                 return f"{m}({', '.join(a)})", 16
             if m in ("floor", "ceil"):
                 return f"(int){m}({a[0]})", 15
+            if m == "radians":
+                return f"{self.expr_paren(args[0], 13)} * M_PI / 180", 13
+            if m == "degrees":
+                return f"{self.expr_paren(args[0], 13)} * 180 / M_PI", 13
             if m == "pow":
                 return f"pow({a[0]}, {a[1]})", 16
             if m == "gcd":
                 self.need("py_gcd")
                 return f"py_gcd({a[0]}, {a[1]})", 16
             self.unsupported(e, f"math.{m}")
+        if self.game and isinstance(obj, ast.Name) and obj.id == "game" and "game" not in self.env:
+            return self.game_call(e, m)
         if isinstance(obj, ast.Name) and obj.id == "random":
             if m == "randint":
                 self.need("py_randint")
                 return f"py_randint({self.expr(args[0])[0]}, {self.expr(args[1])[0]})", 16
+            if m in ("uniform", "random"):
+                self.need("py_randint")
+                if m == "random":
+                    return "py_random()", 16
+                return f"py_uniform({self.expr(args[0], FLOAT)[0]}, {self.expr(args[1], FLOAT)[0]})", 16
+            if m == "seed" and len(args) == 1:
+                self.need("py_randint")
+                return f"py_seed({self.expr(args[0], INT)[0]})", 16
+            if m == "choice" and len(args) == 1:
+                self.need("py_randint")
+                seq = self.expr_paren(args[0], 16)
+                return f"{seq}[py_randint(0, (int){seq}.size() - 1)]", 16
             self.unsupported(e, f"random.{m}")
         if isinstance(obj, ast.Name) and obj.id in self.classes and obj.id not in self.env:
             meth = self.find_method(obj.id, m)
@@ -3741,6 +4074,7 @@ class Converter:
 
 def convert(source):
     """파이썬 코드를 C++ 코드로 바꿔요. 결과는 {"ok", "code", "notes"}."""
+    _game_mode[0] = False
     return Converter(source).run()
 
 
