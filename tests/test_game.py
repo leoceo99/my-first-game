@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "docs", "py"))
 import runner  # noqa: E402
 
 GAME_SOURCE = open(os.path.join(HERE, "..", "docs", "py", "game.py"), encoding="utf-8").read()
+WORLD_SOURCE = open(os.path.join(HERE, "..", "docs", "py", "game_world.py"), encoding="utf-8").read()
 
 
 class FakeBridge:
@@ -31,7 +32,7 @@ class FakeBridge:
 
 
 def start(code):
-    runner.install_game(GAME_SOURCE)
+    runner.install_game(GAME_SOURCE, WORLD_SOURCE)
     bridge = FakeBridge()
     result = json.loads(runner.run(textwrap.dedent(code), "[]", 1, "replay", bridge, "{}"))
     return result, bridge
@@ -92,7 +93,7 @@ class GameLoopTest(unittest.TestCase):
             run(tick, paint)
         """)
         self.assertEqual(result["status"], "game")
-        self.assertEqual(step()["cmds"], [["text", "n=1", 10.0, 10.0, 20.0, "white", "center", True]])
+        self.assertEqual(step()["cmds"], [["text", "n=1", 10.0, 10.0, 20.0, "white", "center", True, 0.0, -1]])
         step()
         self.assertTrue(step().get("quit"))
         self.assertEqual(end()["status"], "ok")
@@ -121,7 +122,7 @@ class GameLoopTest(unittest.TestCase):
         self.assertIn("input()", end()["error"]["message"])
 
     def test_still_picture_without_loop(self):
-        runner.install_game(GAME_SOURCE)
+        runner.install_game(GAME_SOURCE, WORLD_SOURCE)
         result = json.loads(runner.run(textwrap.dedent("""
             import game
             game.screen(100, 100)
@@ -133,7 +134,7 @@ class GameLoopTest(unittest.TestCase):
         self.assertEqual(result["picture"]["cmds"][1], ["rect", 10.0, 10.0, 30.0, 20.0, "gold", 2.0, 4.0])
 
     def test_normal_programs_are_untouched(self):
-        runner.install_game(GAME_SOURCE)
+        runner.install_game(GAME_SOURCE, WORLD_SOURCE)
         result = json.loads(runner.run("print('hi')\n", "[]", 1, "replay", FakeBridge(), "{}"))
         self.assertEqual(result["status"], "ok")
         self.assertNotIn("picture", result)
@@ -208,7 +209,7 @@ class GameLoopTest(unittest.TestCase):
         self.assertEqual(err["line"], 4)
 
     def test_helpers(self):
-        runner.install_game(GAME_SOURCE)
+        runner.install_game(GAME_SOURCE, WORLD_SOURCE)
         import game  # noqa: F401  (install_game 가 등록한 모듈)
         g = sys.modules["game"]
         self.assertTrue(g.overlaps((0, 0, 10, 10), (5, 5, 10, 10)))

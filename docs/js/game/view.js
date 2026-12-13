@@ -219,7 +219,7 @@ export class GameView {
       if (!this.active) return;
       e.preventDefault();
       canvas.setPointerCapture?.(e.pointerId);
-      this.send([{ t: "pd", id: e.pointerId, ...pos(e) }]);
+      this.send([{ t: "pd", id: e.pointerId, touch: e.pointerType !== "mouse", ...pos(e) }]);
     });
     canvas.addEventListener("pointermove", (e) => {
       if (this.active) this.send([{ t: "pm", id: e.pointerId, ...pos(e) }]);

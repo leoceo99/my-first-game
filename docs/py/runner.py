@@ -338,14 +338,14 @@ def run(code, answers_json, seed, mode, bridge, files_json="{}"):
 
     picture = None
     if status == "ok" and game_mod is not None and _GAME_IMPORT.search(code):
-        st = game_mod._s
-        if not st.run_called and (callable(namespace.get("update")) or callable(namespace.get("draw"))):
-            game_mod.run()
-        if st.run_called and (st.update or st.draw):
-            return _start_game(game_mod, namespace, out, err, started)
-        if game_mod._has_output() or st.size_changed:
-            picture = game_mod._end_frame()  # 반복 없이 그린 그림 한 장
-            picture["size"] = [game_mod.WIDTH, game_mod.HEIGHT]
+        try:
+            if game_mod._auto_start(namespace):
+                return _start_game(game_mod, namespace, out, err, started)
+            picture = game_mod._still()  # 반복 없이 그린 그림 한 장
+            if picture is not None:
+                picture["size"] = [game_mod.WIDTH, game_mod.HEIGHT]
+        except BaseException as exc:  # 장면 start() 같은 데서 난 오류
+            status, error, exit_code = "error", _describe_error(exc), 1
 
     result = {
         "status": status,
@@ -365,11 +365,14 @@ _GAME_IMPORT = re.compile(r"^[ \t]*(?:import[ \t]+game\b|from[ \t]+game[ \t]+imp
 _session = None
 
 
-def install_game(source):
-    """py/game.py 를 'import game' 으로 쓸 수 있게 등록해요 (엔진을 켤 때 한 번)."""
+def install_game(source, world_source=None):
+    """py/game.py (+ py/game_world.py) 를 'import game' 으로 쓸 수 있게 등록해요 (엔진을 켤 때 한 번).
+    game_world.py 는 같은 모듈 안에서 이어서 실행돼요 (Actor, World, Scene …)."""
     module = types.ModuleType("game")
     module.__file__ = "game.py"
     exec(compile(source, "game.py", "exec"), module.__dict__)
+    if world_source:
+        exec(compile(world_source, "game_world.py", "exec"), module.__dict__)
     sys.modules["game"] = module
 
 
@@ -377,21 +380,10 @@ def _game_input_blocked(prompt=""):
     raise RuntimeError("게임이 돌아가는 동안에는 input() 을 쓸 수 없어요. game.key() 나 game.tapped() 로 입력을 받아요.")
 
 
-def _arg_count(fn):
-    try:
-        params = inspect.signature(fn).parameters.values()
-    except (TypeError, ValueError):
-        return 1
-    return sum(1 for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) and p.default is p.empty)
-
-
 def _start_game(game_mod, namespace, out, err, started):
     global _session
-    st = game_mod._s
     _session = {
         "game": game_mod, "namespace": namespace, "out": out, "err": err, "started": started,
-        "update": st.update, "draw": st.draw,
-        "update_args": _arg_count(st.update) if st.update else 0,
         "error": None, "exit_code": 0, "exited": False,
     }
     first = game_mod._end_frame()  # run() 전에 미리 부탁한 것(그림 불러오기 등)
@@ -409,15 +401,7 @@ def game_step(dt, input_json):
     sys.stdout, sys.stderr, builtins.input = s["out"], s["err"], _game_input_blocked
     os.chdir(WORK_DIR)
     try:
-        g._begin_frame(json.loads(input_json))
-        if s["update"]:
-            if s["update_args"] >= 1:
-                s["update"](dt)
-            else:
-                s["update"]()
-        if s["draw"]:
-            s["draw"]()
-        result = g._end_frame()
+        result = g._step(dt, json.loads(input_json))
     except SystemExit as exc:
         s["exited"] = True
         s["exit_code"] = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)

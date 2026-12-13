@@ -25,17 +25,21 @@ class _State:
         self.ui = None          # 화면 버튼 설정이 바뀌면 여기에
         self.size_changed = False
         self.run_called = False
-        self.update = None
-        self.draw = None
         self.quit = False
         self.held = set()
         self.pressed = set()
         self.released = set()
         self.pointers = []      # [(id, x, y)]
         self.taps = []          # [(x, y)]
+        self.downs = []         # 이번 프레임에 닿은 손가락 [(번호, x, y)]
+        self.ups = []           # 이번 프레임에 뗀 손가락 [(번호, x, y)]
+        self.touch = False      # 터치 화면에서 한 번이라도 눌렀는지
         self.pointer_down = False
         self.pointer_pos = None
         self.images = {}        # 이름 → (너비, 높이), 다 불러온 그림만
+        self.image_names = set()  # 불러오라고 한 그림 이름 (아직 못 불러온 것도)
+        self.sheets = {}        # 이름 → (한 칸 너비, 한 칸 높이)  (load_sheet)
+        self.overlay = []       # 맨 위에 그릴 것 (조이스틱, 대화 상자)
         self.time = 0.0
         self.frame = 0
         self.fps = 0.0
@@ -89,15 +93,6 @@ def screen(width=960, height=540):
     _s.size_changed = True
 
 
-def run(update=None, draw=None):
-    """게임을 시작해요. update(dt) 와 draw() 를 안 넘기면 같은 이름의 함수를 찾아 써요.
-    이 줄 다음에 쓴 코드도 먼저 다 실행된 뒤에 게임이 시작돼요."""
-    ns = _s.namespace
-    _s.update = update if update is not None else ns.get("update")
-    _s.draw = draw if draw is not None else ns.get("draw")
-    _s.run_called = True
-
-
 def quit():
     """이번 프레임이 끝나면 게임을 끝내요."""
     _s.quit = True
@@ -144,17 +139,29 @@ def polygon(points, color="white", line=0):
     _s.cmds.append(["poly", flat, _color(color), _num(line, "line")])
 
 
-def text(s, x, y, size=24, color="white", align="left", bold=False):
-    """글자. (x, y) 는 글자의 왼쪽 위 (align="center" 면 가운데 위, "right" 면 오른쪽 위)."""
+def text(s, x, y, size=24, color="white", align="left", bold=False, width=None):
+    """글자. (x, y) 는 글자의 왼쪽 위 (align="center" 면 가운데 위, "right" 면 오른쪽 위).
+    width 를 주면 그 너비를 넘을 때 다음 줄로 넘겨요."""
+    _text_cmd(s, x, y, size, color, align, bold, width, -1)
+
+
+def _text_cmd(s, x, y, size, color, align, bold, width, reveal):
     if align not in ("left", "center", "right"):
         raise ValueError("align 은 'left', 'center', 'right' 중 하나예요")
-    _s.cmds.append(["text", str(s), _num(x, "x"), _num(y, "y"), _num(size, "size"), _color(color), align, bool(bold)])
+    w = 0.0 if width is None else max(0.0, _num(width, "width"))
+    _s.cmds.append(["text", str(s), _num(x, "x"), _num(y, "y"), _num(size, "size"), _color(color), align, bool(bold),
+                    w, int(reveal)])
 
 
-def image(name, x, y, w=None, h=None, angle=0, alpha=1, flip=False, center=True, part=None):
-    """불러온 그림(load_image, pixel_art)을 그려요.
-    center=True 면 (x, y) 가 그림의 가운데예요. angle 은 도(°). part=(sx, sy, sw, sh) 로 그림의 일부만 그릴 수 있어요."""
+def image(name, x, y, w=None, h=None, angle=0, alpha=1, flip=False, center=True, part=None, frame=None):
+    """불러온 그림(load_image, pixel_art, load_sheet)을 그려요.
+    center=True 면 (x, y) 가 그림의 가운데예요. angle 은 도(°). part=(sx, sy, sw, sh) 로 그림의 일부만 그릴 수 있어요.
+    frame 은 load_sheet 로 불러온 그림의 몇 번째 칸인지 (0 부터)."""
     size = _s.images.get(name)
+    if frame is not None and part is None:
+        part = _sheet_part(name, frame)
+        if part is None:
+            return  # 아직 못 불러왔어요
     if part is not None:
         part = [_num(v, "part") for v in part]
         if len(part) != 4:
@@ -251,6 +258,27 @@ class camera:
 def load_image(name, url):
     """주소(url)의 그림을 name 이라는 이름으로 불러와요. 다 불러오기 전에는 그려도 안 보여요."""
     _s.requests.append(["load", str(name), str(url)])
+    _s.image_names.add(str(name))
+
+
+def load_sheet(name, url, frame_w, frame_h):
+    """한 장에 여러 칸(동작)이 그려진 그림을 불러와요. image(name, x, y, frame=번호) 나
+    Actor 의 animate([0, 1, 2]) 로 칸을 골라 그려요. 칸 번호는 왼쪽 위부터 오른쪽으로, 줄이 끝나면 다음 줄."""
+    load_image(name, url)
+    _s.sheets[str(name)] = (max(1, int(_num(frame_w, "칸 너비"))), max(1, int(_num(frame_h, "칸 높이"))))
+
+
+def _sheet_part(name, frame):
+    sheet = _s.sheets.get(name)
+    size = _s.images.get(name)
+    if sheet is None:
+        raise ValueError(f"'{name}' 은(는) load_sheet 로 불러온 그림이 아니에요 (frame 은 load_sheet 그림에만 써요)")
+    if size is None:
+        return None
+    fw, fh = sheet
+    cols = max(1, int(size[0]) // fw)
+    n = int(_num(frame, "frame"))
+    return [float((n % cols) * fw), float((n // cols) * fh), float(fw), float(fh)]
 
 
 def pixel_art(name, rows, colors=None, pixel=1):
@@ -276,6 +304,7 @@ def pixel_art(name, rows, colors=None, pixel=1):
     px = max(1, int(_num(pixel, "pixel")))
     _s.requests.append(["pixels", str(name), rows, palette, px])
     _s.images[str(name)] = (width * px, len(rows) * px)
+    _s.image_names.add(str(name))
 
 
 def image_size(name):
@@ -401,6 +430,11 @@ def _begin_frame(data):
     _s.released = set(data.get("released", ()))
     _s.pointers = [tuple(p) for p in data.get("pointers", ())]
     _s.taps = [tuple(t) for t in data.get("taps", ())]
+    _s.downs = [tuple(d) for d in data.get("downs", ())]
+    _s.ups = [tuple(u) for u in data.get("ups", ())]
+    if data.get("touch"):
+        _s.touch = True
+    _s.overlay = []
     pos = data.get("pointer")
     _s.pointer_pos = tuple(pos) if pos else None
     _s.pointer_down = bool(data.get("down"))
@@ -425,7 +459,7 @@ def _end_frame():
         _s.ui = None
     if _s.quit:
         out["quit"] = True
-    _s.cmds, _s.requests, _s.sounds, _s.depth = [], [], [], 0
+    _s.cmds, _s.requests, _s.sounds, _s.depth, _s.overlay = [], [], [], 0, []
     return out
 
 

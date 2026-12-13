@@ -72,9 +72,12 @@ async function init({ bases, runnerUrls }) {
     gameStepFn = pyodide.globals.get("game_step");
     gameEndFn = pyodide.globals.get("game_end");
     try {
-      // import game 으로 쓰는 게임 엔진 (py/game.py)
-      const gameSource = await fetchRunner(runnerUrls.map((u) => u.replace("runner.", "game.")));
-      pyodide.globals.get("install_game")(gameSource);
+      // import game 으로 쓰는 게임 엔진 (py/game.py + py/game_world.py 가 한 모듈)
+      const [gameSource, worldSource] = await Promise.all([
+        fetchRunner(runnerUrls.map((u) => u.replace("runner.", "game."))),
+        fetchRunner(runnerUrls.map((u) => u.replace("runner.", "game_world."))),
+      ]);
+      pyodide.globals.get("install_game")(gameSource, worldSource);
     } catch {
       // 게임 엔진을 못 받아도 보통 실행은 돼요. import game 을 쓰면 ModuleNotFoundError 가 나요
     }
@@ -160,7 +163,10 @@ const now = () => performance.now();
 const nextFrame = (fn) => (self.requestAnimationFrame ? self.requestAnimationFrame(fn) : setTimeout(() => fn(now()), 1000 / 60));
 
 function freshInput() {
-  return { held: new Set(), pressed: new Set(), released: new Set(), pointers: new Map(), taps: [], pointer: null, down: false };
+  return {
+    held: new Set(), pressed: new Set(), released: new Set(), pointers: new Map(), taps: [], downs: [], ups: [],
+    pointer: null, down: false, touch: false,
+  };
 }
 
 function startGame(runId, canvas, dpr, first) {
@@ -206,12 +212,14 @@ function tick(time) {
   const data = {
     keys: [...inp.held], pressed: [...inp.pressed], released: [...inp.released],
     pointers: [...inp.pointers.entries()].map(([id, p]) => [id, p.x, p.y]),
-    taps: inp.taps, pointer: inp.pointer, down: inp.down,
+    taps: inp.taps, downs: inp.downs, ups: inp.ups, pointer: inp.pointer, down: inp.down, touch: inp.touch,
     images: g.renderer.takeSizes(), time: (t - g.started) / 1000, frame: g.frame, fps: g.fps,
   };
   inp.pressed = new Set();
   inp.released = new Set();
   inp.taps = [];
+  inp.downs = [];
+  inp.ups = [];
   for (const problem of g.renderer.takeProblems()) postMessage({ type: "output", stream: "stderr", text: `${problem}\n` });
   let out;
   try {
@@ -269,6 +277,8 @@ function onInput(events) {
         inp.pointer = [e.x, e.y];
         inp.down = true;
         inp.taps.push([e.x, e.y]);
+        inp.downs.push([e.id, e.x, e.y]);
+        if (e.touch) inp.touch = true;
         break;
       case "pm":
         if (inp.pointers.has(e.id)) inp.pointers.set(e.id, { x: e.x, y: e.y });
@@ -276,6 +286,7 @@ function onInput(events) {
         break;
       case "pu":
         inp.pointers.delete(e.id);
+        inp.ups.push([e.id, e.x, e.y]);
         inp.down = inp.pointers.size > 0;
         if (e.mouse) inp.pointer = [e.x, e.y];
         else if (!inp.down) inp.pointer = null;

@@ -335,6 +335,370 @@ def draw():
 `,
   },
   {
+    lang: "python",
+    name: "게임: 점프 모험",
+    about: "장면·타일맵·중력·적·카메라·체력바가 다 들어간 플랫폼 게임",
+    code: `# 점프 모험: 장면·타일맵·물리·카메라·적·UI 를 모두 써 보는 플랫폼 게임.
+# ◀ ▶ 로 걷고 space(A 버튼)로 점프. 적은 위에서 밟으면 사라져요. 깃발까지 가면 끝!
+import game
+
+game.screen(960, 540)
+game.touch_controls(True, buttons=["A"])
+
+game.pixel_art("hero", [
+    "..RRRR..",
+    ".RRRRRR.",
+    ".SSWSWS.",
+    ".SSSSSS.",
+    "..BBBB..",
+    ".BBBBBB.",
+    ".B.BB.B.",
+    ".K....K.",
+], {"R": "#e5484d", "S": "#ffd3a8", "W": "#222", "B": "#3e63dd", "K": "#5a3a1a"}, pixel=5)
+game.pixel_art("slime", [
+    "..GGGG..",
+    ".GGGGGG.",
+    "GGWGGWGG",
+    "GGGGGGGG",
+    ".GGGGGG.",
+], {"G": "#46a758", "W": "white"}, pixel=5)
+game.pixel_art("brick", [
+    "OOOOOOOO",
+    "OooOOOoO",
+    "OOOOOOOO",
+    "OOoOOooO",
+], {"O": "#8d5a3b", "o": "#6e4429"}, pixel=6)
+
+LEVEL = [
+    "............................................................",
+    "............................................................",
+    "............................................................",
+    "..................C.C.....................C.C.C.............",
+    "................######..............C.....#####.............",
+    "..........C.C...............C.C....---...............C...F..",
+    "........#####.............#####..........E.........-----.F..",
+    "...C.................E........................######.....F..",
+    ".P......M...........####........E.....######...........####.",
+    "######.......####...........#######.................#######.",
+    "######~~~~~~~####~~~~~~~~~~~#######~~~~~~~~~~~~~~~~~########",
+    "######~~~~~~~####~~~~~~~~~~~#######~~~~~~~~~~~~~~~~~########",
+]
+
+
+class Hero(game.Actor):
+    def update(self, dt):
+        if game.talking():
+            self.vx = 0
+            return
+        move = (game.key("right") or game.key("d")) - (game.key("left") or game.key("a"))
+        self.vx = move * 260
+        if move:
+            self.flip = move < 0
+        if game.key_pressed("space") and self.on_ground:
+            self.vy = -700
+            game.sound("jump")
+        if not game.key("space") and self.vy < -200:   # 짧게 누르면 낮게 점프
+            self.vy = -200
+        self.hurt = max(0, self.hurt - dt)
+        self.alpha = 0.4 if self.hurt and int(self.hurt * 12) % 2 else 1
+
+
+class Slime(game.Actor):
+    def update(self, dt):
+        if self.on_wall:
+            self.dir = -self.on_wall
+        ahead = self.x + self.dir * (self.w / 2 + 2)
+        if self.on_ground and not game.world.solid_at(ahead, self.bottom + 4):
+            self.dir = -self.dir                # 낭떠러지에서 돌아서요
+        self.vx = self.dir * 70
+        self.flip = self.dir > 0
+
+
+class Play(game.Scene):
+    def start(self):
+        w = self.world
+        w.gravity = 1500
+        w.background = "#7ec8ff"
+        self.level = game.Tilemap(LEVEL, size=45, tiles={"#": "brick", "~": "#2a6fdb", "-": "#c8a165"},
+                                  solid="#", oneway="-")
+        (px, py), = self.level.find("P")
+        self.hero = Hero(px, py, 34, 40, image="hero", body="dynamic", tag="hero")
+        self.hero.hurt = 0
+        self.hp = 3
+        self.coins = 0
+        for x, y in self.level.find("C"):
+            game.Actor(x, y, r=11, color="gold", tag="coin", sensor=True)
+        for x, y in self.level.find("E"):
+            s = Slime(x, y, 36, 26, image="slime", body="dynamic", tag="enemy")
+            s.dir = -1
+        mx, my = self.level.find("M")[0]
+        self.lift = game.Actor(mx, my, 110, 18, color="#c8a165", body="kinematic", oneway=True)
+        self.lift.home = mx
+        self.goal = [game.Actor(x, y, 8, 45, color="white", tag="goal", sensor=True) for x, y in self.level.find("F")]
+        w.camera.follow(self.hero, speed=0.12, offset=(120, 0))
+        w.on_collide("hero", "coin", self.take_coin)
+        w.on_collide("hero", "enemy", self.touch_enemy)
+        w.on_collide("hero", "goal", lambda h, g: game.go(Clear(self.coins)))
+        game.say(["불씨 마을까지 가야 해!", "◀ ▶ 로 걷고, space 나 A 로 점프해요."], name="모험가")
+
+    def take_coin(self, hero, coin):
+        coin.remove()
+        self.coins += 1
+        game.sound("coin")
+        game.burst(coin.x, coin.y, 14, ["gold", "white"], speed=160, life=0.4, size=3)
+
+    def touch_enemy(self, hero, enemy):
+        if hero.vy > 0 and hero.bottom < enemy.y:      # 위에서 밟았어요
+            enemy.remove()
+            hero.vy = -450
+            game.sound("hit")
+            game.burst(enemy.x, enemy.y, 18, "#46a758", speed=200, life=0.5)
+        elif not hero.hurt:
+            self.hp -= 1
+            hero.hurt = 1.2
+            hero.vy, hero.vx = -380, (-300 if enemy.x > hero.x else 300)
+            game.world.camera.shake(10, 0.3)
+            game.sound("boom", 0.6)
+
+    def update(self, dt):
+        lift = self.lift
+        lift.vx = 90 if lift.x < lift.home + 1 else lift.vx
+        if lift.x > lift.home + 220:
+            lift.vx = -90
+        for e in self.world.get("enemy"):
+            if e.top > self.level.height:
+                e.remove()
+        hero = self.hero
+        if hero.top > self.level.height or self.hp <= 0:
+            game.go(Over)
+
+    def draw(self):
+        game.clear("#7ec8ff")
+        game.circle(820, 90, 50, "#fff3b0")
+        self.world.draw()
+        game.panel(16, 16, 250, 52)
+        game.bar(32, 34, 140, 16, self.hp, 3, label=f"♥ {self.hp}")
+        game.text(f"★ {self.coins}", 190, 26, 26, "gold", bold=True)
+
+
+class Title(game.Scene):
+    def draw(self):
+        game.clear("#1d2b53")
+        game.text("점프 모험", 480, 140, 72, "#ffd685", "center", True)
+        game.text("동전을 모으고, 적을 밟고, 깃발까지!", 480, 240, 26, "white", "center")
+        if game.button("시작하기", 380, 320, 200, 64, key="enter"):
+            game.sound("powerup")
+            game.go(Play)
+
+
+class Over(game.Scene):
+    def draw(self):
+        game.clear("#2b0f17")
+        game.text("다시 해 볼까요?", 480, 170, 56, "white", "center", True)
+        if game.button("다시 하기", 380, 300, 200, 64, key="enter"):
+            game.go(Play)
+
+
+class Clear(game.Scene):
+    def __init__(self, coins=0):
+        self.coins = coins
+
+    def start(self):
+        game.sound("powerup")
+        game.every(0.3, lambda: game.burst(game.WIDTH / 2, 200, 30, ["gold", "#ff7a59", "white"], speed=260))
+
+    def draw(self):
+        game.clear("#10301f")
+        self.world.draw()
+        game.text("도착!", 480, 150, 72, "#ffd685", "center", True)
+        game.text(f"모은 동전 {self.coins}개", 480, 250, 30, "white", "center")
+        if game.button("처음으로", 380, 330, 200, 64, key="enter"):
+            game.go(Title)
+
+
+game.run(Title)
+`,
+  },
+  {
+    lang: "python",
+    name: "게임: 숲 속 마을",
+    about: "위에서 보는 RPG: 조이스틱으로 걷고, 마을 사람과 대화하고, 버섯 모으기",
+    code: `# 숲 속 마을: 위에서 내려다보는 RPG 맛보기. 조이스틱(손가락)이나 방향키로 걷고,
+# 마을 사람 옆에서 space 나 [말하기] 를 누르면 대화해요. 버섯 세 개를 찾아다 주세요.
+import game
+
+game.screen(960, 540)
+
+MAP = [
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "T......T.........~~~~~.......T",
+    "T.HHH..T....m....~~~~~...m...T",
+    "T.HHH..........,,~~~~~.......T",
+    "T..D...TTT....,,,,,,,,,,.....T",
+    "T,,,,,,,,,,,,,,,,.....,,.....T",
+    "T......T.....,,..N....,,.TTT.T",
+    "T..A...T.....,,.......,,.....T",
+    "TTT....TTTTT.,,.TTTT..,,..m..T",
+    "T............,,.......,,.....T",
+    "T....P.......,,,,,,,,,,,.....T",
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+]
+game.pixel_art("tree", [
+    "...GG...",
+    "..GGGG..",
+    ".GGgGGG.",
+    "GGGGGgGG",
+    ".GgGGGG.",
+    "...bb...",
+    "...bb...",
+], {"G": "#2f7d32", "g": "#4caf50", "b": "#6d4c41"}, pixel=6)
+
+level = game.Tilemap(MAP, size=48, tiles={
+    "T": "tree", "~": "#3a86c8", "H": "#a1665e", ",": "#c9b27c", ".": "#7cb860", "D": "#5d4037",
+}, solid="T~H")
+world = game.world
+world.background = "#7cb860"
+
+(px, py), = level.find("P", replace=".")
+hero = game.Actor(px, py, 26, 26, color="#ffcf5a", body="dynamic", tag="hero")
+hero.face = 1
+
+people = []
+for ch, name, color, lines in [
+    ("N", "할머니", "#d97cff", ["숲에서 버섯 세 개만 따다 줄래?", "빨간 점이 있는 버섯이야."]),
+    ("A", "대장장이", "#ff8a65", ["불씨 마을 사람들은 모두 불을 지켜.", "숲 오른쪽에 버섯이 많대."]),
+]:
+    (x, y), = level.find(ch, replace=".")
+    p = game.Actor(x, y, 30, 30, color=color, body="static", tag="person")
+    p.name, p.lines = name, lines
+    people.append(p)
+
+for x, y in level.find("m", replace="."):
+    game.Actor(x, y, r=10, color="#e5484d", tag="mushroom", sensor=True)
+
+bag = 0
+done = False
+world.camera.follow(hero, speed=0.15)
+world.camera.zoom = 1.25
+
+
+@game.on_collide("hero", "mushroom")
+def pick(h, m):
+    global bag
+    m.remove()
+    bag += 1
+    game.sound("coin")
+    game.burst(m.x, m.y, 12, ["#e5484d", "white"], speed=120, life=0.4, size=3)
+
+
+def near_person():
+    for p in people:
+        if hero.distance_to(p) < 60:
+            return p
+    return None
+
+
+def talk(p):
+    global done, bag
+    if p.name == "할머니" and bag >= 3 and not done:
+        done = True
+        game.say(["고마워! 오늘 저녁은 버섯 수프야.", "(퀘스트 완료!)"], name=p.name)
+        game.sound("powerup")
+    elif done and p.name == "할머니":
+        game.say("수프가 아주 맛있게 끓고 있어.", name=p.name)
+    else:
+        game.say(p.lines, name=p.name)
+
+
+def update(dt):
+    if game.talking():
+        hero.vx = hero.vy = 0
+        return
+    jx, jy = game.joystick()
+    hero.vx, hero.vy = jx * 200, jy * 200
+    p = near_person()
+    if p and game.key_pressed("space"):
+        talk(p)
+
+
+def draw():
+    game.clear(world.background)
+    world.draw()
+    with world.camera:                     # 세계 자리로 그리기: 사람 이름표
+        for p in people:
+            game.text(p.name, p.x, p.top - 22, 16, "white", "center", True)
+    game.panel(16, 16, 230, 52)
+    game.text(f"버섯 {bag} / 3" + ("  ✔" if done else ""), 32, 28, 24, "#ffd685", bold=True)
+    p = near_person()
+    if p and not game.talking():
+        if game.button("말하기", game.WIDTH - 196, game.HEIGHT - 96, 170, 64, key=None):
+            talk(p)
+`,
+  },
+  {
+    lang: "python",
+    name: "물리 놀이터",
+    about: "톡 누르면 상자와 공이 떨어져서 쌓이고 튕겨요",
+    code: `# 물리 놀이터: 화면을 톡 누르면 상자나 공이 떨어져요. 무게(mass)와 튕김(bounce)이 다른 물체들이 서로 밀고 쌓여요.
+import game
+import random
+
+game.screen(960, 540)
+world = game.world
+world.gravity = 900
+world.bounds = True                      # 화면 테두리가 벽
+world.background = "#14182b"
+
+game.Actor(480, 520, 960, 40, color="#3b4261", body="static")                 # 바닥
+game.Actor(300, 380, 220, 16, color="#5b6aa0", body="static", angle=0)        # 선반
+ramp = game.Actor(700, 300, 160, 16, color="#8fa8ff", body="kinematic")       # 왔다 갔다 하는 발판
+ramp.vx = 120
+kind = "box"
+COLORS = ["#ff7a59", "#ffd685", "#7ee0a1", "#7cc7ff", "#d99bff"]
+
+
+def drop(x, y):
+    color = random.choice(COLORS)
+    if kind == "box":
+        s = random.randint(24, 56)
+        game.Actor(x, y, s, s, color=color, body="dynamic", mass=s * s / 900, friction=0.6, tag="thing")
+    else:
+        r = random.randint(10, 26)
+        game.Actor(x, y, r=r, color=color, body="dynamic", bounce=0.75, mass=r * r / 300, tag="thing")
+    game.sound("click", 0.4)
+
+
+for i in range(6):
+    drop(200 + i * 90, 100)
+
+
+def update(dt):
+    global kind
+    if ramp.right > 900 or ramp.left < 540:
+        ramp.vx = -ramp.vx
+    t = game.tapped()
+    if t and t[1] > 90:                  # 위쪽 버튼 줄은 빼고
+        drop(*t)
+    if game.key_pressed("space"):
+        drop(random.uniform(100, 860), 120)
+    for a in world.get("thing"):
+        if a.vy > 600 and a.on_ground:
+            game.burst(a.x, a.bottom, 6, "white", speed=80, life=0.25, size=2, angle=-90, spread=120)
+
+
+def draw():
+    global kind
+    game.clear(world.background)
+    world.draw()
+    if game.button("상자" if kind == "box" else "공", 20, 16, 120, 56):
+        kind = "ball" if kind == "box" else "box"
+    if game.button("모두 지우기", 156, 16, 180, 56):
+        for a in world.get("thing"):
+            a.remove()
+    game.text(f"물체 {world.count('thing')}개 · 톡 누르거나 space", 940, 34, 20, "#aab4d4", "right")
+`,
+  },
+  {
     lang: "c",
     name: "C 첫 만남",
     about: "printf로 출력하고 scanf로 입력받기",

@@ -581,6 +581,46 @@ test("게임: update 안의 오류는 줄 번호와 함께 실행 결과 탭에"
   await context.close();
 });
 
+test("게임 N2: 타일맵·물리로 떨어지고, 조이스틱(키보드)으로 움직이고, 버튼을 눌러요", { skip: !haveEngine }, async () => {
+  const { context, page, errors } = await openApp({ serviceWorkers: "block" });
+  await setCode(page, [
+    "import game",
+    "game.screen(400, 200)",
+    "game.world.gravity = 1000",
+    "game.Tilemap(['..........'] * 4 + ['##########'], size=40, tiles={'#': (0, 0, 255)})",
+    "box = game.Actor(200, 20, 40, 40, color=(255, 0, 0), body='dynamic')",
+    "clicks = 0",
+    "def update(dt):",
+    "    jx, jy = game.joystick()",
+    "    box.vx = jx * 300",
+    "def draw():",
+    "    global clicks",
+    "    game.clear((0, 0, 0))",
+    "    game.world.draw()",
+    "    if game.button('B', 330, 10, 60, 40, color=(0, 255, 0)):",
+    "        clicks += 1",
+    "        print('눌림', clicks)",
+  ].join("\n"));
+  await page.click("#btn-run");
+  await waitGame(page);
+  await page.waitForTimeout(900);
+  assert.deepEqual(await peek(page, 20, 185), [0, 0, 255, 255]); // 타일
+  assert.deepEqual(await peek(page, 200, 145), [255, 0, 0, 255]); // 떨어져서 바닥 위에 섰어요
+  await page.keyboard.down("ArrowRight");
+  await page.waitForTimeout(350);
+  await page.keyboard.up("ArrowRight");
+  await page.waitForTimeout(150);
+  assert.deepEqual(await peek(page, 200, 145), [0, 0, 0, 255]); // 오른쪽으로 갔어요
+  const box = await page.locator(".game-canvas").boundingBox();
+  await page.touchscreen.tap(box.x + (360 / 400) * box.width, box.y + (30 / 200) * box.height);
+  await page.waitForTimeout(300);
+  await page.click("#btn-stop");
+  await page.waitForFunction(() => window.bulssi.engine.state === "ready");
+  assert.match(await consoleText(page), /눌림 1/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test("게임 예제가 모두 오류 없이 돌아가요", { skip: !haveEngine }, async () => {
   const { context, page, errors } = await openApp({ serviceWorkers: "block" });
   const { EXAMPLES } = await import(path.join(ROOT, "docs/js/examples.js"));
