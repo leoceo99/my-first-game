@@ -1,5 +1,7 @@
 # B 개발실 — 프로그램팀
 
+> 다음 단계 → 산: [mountains/B-dev.md](mountains/B-dev.md)
+
 ## 산맥 (아이디어안)
 
 ### 1. 한 줄로

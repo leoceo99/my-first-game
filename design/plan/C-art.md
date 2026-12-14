@@ -1,5 +1,7 @@
 # C 아트실 — 아트팀
 
+> 다음 단계 → 산: [mountains/C-art.md](mountains/C-art.md)
+
 ## 산맥 (아이디어안)
 
 ### 1. 한 줄로

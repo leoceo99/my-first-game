@@ -1,5 +1,7 @@
 # A 기획실 — 기획팀
 
+> 다음 단계 → 산: [mountains/A-design.md](mountains/A-design.md)
+
 ## 산맥 (아이디어안)
 
 ### 1. 한 줄로

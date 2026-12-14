@@ -1,5 +1,7 @@
 # D 사운드실 — 사운드팀
 
+> 다음 단계 → 산: [mountains/D-sound.md](mountains/D-sound.md)
+
 ## 산맥 (아이디어안)
 
 ### 1. 한 줄로

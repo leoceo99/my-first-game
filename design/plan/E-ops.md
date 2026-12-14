@@ -1,5 +1,7 @@
 # E 운영실 — QA·빌드·출시·서버·라이브 운영팀
 
+> 다음 단계 → 산: [mountains/E-ops.md](mountains/E-ops.md)
+
 ## 산맥 (아이디어안)
 
 ### 1. 한 줄로

@@ -1,5 +1,7 @@
 # 0 시작 화면 — 회사 사무실
 
+> 다음 단계 → 산: [mountains/0-start.md](mountains/0-start.md)
+
 ## 산맥 (아이디어안)
 
 ### 1. 한 줄로
