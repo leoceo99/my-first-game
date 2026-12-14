@@ -102,8 +102,33 @@
 
 ## 7. 조사로 바뀐 것 한눈에
 
-1. 목표가 "오버워치까지"에서 **"오버워치 수준으로 모든 장르"** 로 넓어졌어요 → [장르 지도](genres.md)를 새로 만들고, 다섯 앱 산맥의 2번을 "모든 장르 기준"으로 바꿨어요.
+1. 목표가 "오버워치까지"에서 **"오버워치 수준으로 모든 장르"** 로 넓어졌어요 → [장르 지도](genres.md)를 새로 만들고, 다섯 앱의 기획이 이 문서를 규모의 기준으로 삼아요.
 2. 네트워크는 한 방식이 아니라 **네 방식**. 엔진에 **스냅숏(저장·복원)과 결정론 모드**가 처음부터 들어가요.
 3. 큰 세계(나눠 불러오기·묶음 LOD·지형), 탈것 물리, 파괴·복셀, 군중(수만), 절차 생성, 컷신 시간 줄이 엔진·도구 목록에 들어왔어요.
 4. 시험 기기는 **노트북**: 키보드·마우스가 먼저, 크롬·엣지 먼저, 데스크톱 판은 Electron 방식. 아이패드·폰은 두 번째(게임 하기, 펜 그림, 녹음).
 5. 차례가 3단계에서 **4단계**로: 1차 2D 모든 장르 → 2차 3D 혼자 하는 게임 → 3차 온라인 대전 → 4차 큰 세계(100명, 오픈월드, 공유 세계, VR).
+
+## 8. 사용자와 비슷한 프로그램 (아이디어안을 위해)
+
+### 누가 혼자 게임을 만드나
+- GDC 조사에서 **혼자 만드는 개발자**는 2024년 18% → 2025년 21%로 늘었어요(조사마다 숫자가 많이 달라서, 출처가 분명한 이 숫자를 써요).
+- 스팀에는 2025년 한 해에 약 2만 개의 게임이 나왔고 거의 다 인디 게임이에요. 혼자 만든 게임이 1억 달러 넘게 번 경우(Schedule I, 2025)도 있어요.
+- **정한 것**: 주 사용자는 "혼자 게임을 만드는 사람". 그 옆에 코드를 처음 배우는 사람, 한 분야만 잘하는 사람, 게임 회사에 가고 싶은 사람.
+
+출처: [Indie developer market analysis 2026](https://fungies.io/indie-developer-market-analysis-2026-2/),
+[Indie games accounted for 25% of Steam's revenue in 2025](https://www.notebookcheck.net/Indie-games-accounted-for-25-of-Steam-s-revenue-in-2025.1189429.0.html),
+[Indie gaming statistics 2026](https://levvvel.com/statistics/indie-gaming/)
+
+### 비슷한 프로그램과 불씨의 자리
+| 종류 | 예 | 잘하는 것 | 불씨와 다른 점 |
+|---|---|---|---|
+| 큰 엔진 | Unity, Unreal, Godot | 3D·온라인까지 다 되는 엔진 | 엔진만이에요. 그림·소리·서버·운영은 다른 프로그램과 서비스. 설치하고 배우기 어려워요 |
+| 브라우저 게임 만들기 | GDevelop, Construct 3 | 설치 없이 코드 없이(이벤트 블록) 2D, 요즘은 3D 편집도 조금 | 2D 중심, 큰 온라인 게임·그림·소리 만들기는 없어요 |
+| 브라우저 3D 편집기 | PlayCanvas | 브라우저에서 3D 장면 편집, 같이 편집, 한 번에 공개 | 팀을 위한 3D 장면 도구. 기획·그림·소리·운영은 없어요 |
+| 게임 플랫폼 안의 만들기 | Roblox Studio, 포트나이트 UEFN | 서버·플레이어가 이미 있어요 | 그 플랫폼 안에서만. 내 게임을 따로 내보낼 수 없어요 |
+| 분야별 도구 | Blender(3D), Aseprite·Krita(그림), Audacity·FMOD(소리), Trello(할 일) | 각 분야에서 깊어요 | 하나씩 따로 배우고 파일을 옮겨야 해요 |
+
+- **정한 것**: 불씨의 자리는 "**게임 회사 다섯 팀을 한 묶음으로, 처음 배우는 사람부터 큰 게임까지, 노트북 브라우저에서**". 분야별 도구와 겨루기보다, 그 도구에서 만든 파일을 잘 **가져오는** 쪽으로 해요.
+
+출처: [GDevelop features](https://gdevelop.io/features), [Construct vs GDevelop 2026](https://app.cinevva.com/guides/construct-vs-gdevelop),
+[Best web game engines for 2026](https://app.cinevva.com/guides/web-game-engines-comparison), [Phaser vs PlayCanvas vs Babylon.js 2026](https://tech-insider.org/phaser-vs-playcanvas-vs-babylonjs-2026/)
