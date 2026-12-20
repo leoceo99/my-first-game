@@ -49,15 +49,30 @@ h1{margin:0;font:700 26px/1.1 "Gowun Batang",serif}
 #echo{flex:none;height:52px;padding:0 22px;border-radius:26px;border:1px solid var(--echo);background:#0c1a26;color:var(--echo);
   font:600 16px "Noto Sans KR",sans-serif;box-shadow:0 0 18px #8cdcff33}
 #echo:active{background:#123044}
-#card{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#03020a66,#03020ae6 45%,#03020ae6 70%,#03020a99);padding:24px;text-align:center;overflow:auto}
+#card{position:absolute;inset:0;display:flex;flex-direction:column;background:linear-gradient(#03020a66,#03020ae6 45%,#03020ae6 70%,#03020a99);padding:24px;text-align:center;overflow:auto}
 #card[hidden]{display:none}
 .inner{max-width:420px}
+#card>.inner{margin:auto}  /* 화면에 다 들어가면 가운데, 넘치면 위에서부터 보여 줌 */
 #cardTitle{font:700 clamp(24px,4vw,32px)/1.25 "Gowun Batang",serif;margin:0 0 16px;text-wrap:balance}
 #cardText{color:#cfc9dc;margin:0 0 24px;white-space:pre-line;font:400 16px/1.7 "Gowun Batang",serif}
 .rules{margin:0 0 24px;padding:0;list-style:none;text-align:left;display:grid;gap:8px;font-size:14px;color:#b9b4c9}
 .rules b{color:var(--ink);font-weight:600}
 #cardBtn{height:52px;padding:0 34px;border-radius:26px;border:0;background:var(--gold);color:#1d1606;
   font:600 17px "Noto Sans KR",sans-serif;box-shadow:0 0 28px #ffd68566}
+.go{position:sticky;bottom:0;padding:18px 0 4px;background:linear-gradient(#03020a00,#03020af2 40%)}  /* 설명이 길어 스크롤되어도 시작 버튼은 항상 화면 아래에 보임 */
+/* 작은 화면 대응 (탐구 보고서 7번 개선 설계를 적용) */
+@media (max-height:520px){
+  #cardTitle{margin-bottom:8px}
+  #cardText{font-size:14px;line-height:1.5;margin-bottom:12px}
+  .rules{font-size:13px;gap:4px;margin-bottom:12px}
+}
+@media (max-width:360px){
+  header{padding:10px 12px 6px;gap:8px}
+  h1{font-size:22px;white-space:nowrap}
+  .right{gap:6px}
+  .pill{height:30px;padding:0 8px;font-size:12px;white-space:nowrap}
+  #stat{font-size:11px;line-height:1.25;white-space:normal;text-align:right}
+}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:14px}
 .ready #loading{display:none}
@@ -95,7 +110,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
         <li><b>어둠 속 흔적</b>에 빛을 비추면 조사된다. 모은 흔적은 <b>탐사 기록</b>에서 다시 볼 수 있다.</li>
         <li><b>반딧불</b>을 모으면 등불이 커진다. <b>메아리</b>로 앞을 살필 수 있다.</li>
       </ul>
-      <button id="cardBtn">탐사 시작</button>
+      <div class="go"><button id="cardBtn">탐사 시작</button></div>
     </div></div>
   </div>
   <div class="bar"><p id="msg" aria-live="polite">이어폰을 끼면 더 좋아요.</p><button id="echo">메아리</button></div>
