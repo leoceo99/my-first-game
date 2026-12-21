@@ -74,14 +74,14 @@
 
 ## 앱별 문서
 
-| 앱 | 산맥 (아이디어안) | 산 |
-|---|---|---|
-| 0 시작 화면 | [0-start.md](0-start.md) | [mountains/0-start.md](mountains/0-start.md) — 0-1~0-9 |
-| A 기획실 | [A-design.md](A-design.md) | [mountains/A-design.md](mountains/A-design.md) — A1~A10 |
-| B 개발실 | [B-dev.md](B-dev.md) | [mountains/B-dev.md](mountains/B-dev.md) — B1~B10 |
-| C 아트실 | [C-art.md](C-art.md) | [mountains/C-art.md](mountains/C-art.md) — C1~C12 |
-| D 사운드실 | [D-sound.md](D-sound.md) | [mountains/D-sound.md](mountains/D-sound.md) — D1~D10 |
-| E 운영실 | [E-ops.md](E-ops.md) | [mountains/E-ops.md](mountains/E-ops.md) — E1~E10 |
+| 앱 | 산맥 (아이디어안) | 산 | 나무 |
+|---|---|---|---|
+| 0 시작 화면 | [0-start.md](0-start.md) | [mountains/0-start.md](mountains/0-start.md) — 0-1~0-9 | [trees/0-start/](trees/0-start/) |
+| A 기획실 | [A-design.md](A-design.md) | [mountains/A-design.md](mountains/A-design.md) — A1~A10 | |
+| B 개발실 | [B-dev.md](B-dev.md) | [mountains/B-dev.md](mountains/B-dev.md) — B1~B10 | |
+| C 아트실 | [C-art.md](C-art.md) | [mountains/C-art.md](mountains/C-art.md) — C1~C12 | |
+| D 사운드실 | [D-sound.md](D-sound.md) | [mountains/D-sound.md](mountains/D-sound.md) — D1~D10 | |
+| E 운영실 | [E-ops.md](E-ops.md) | [mountains/E-ops.md](mountains/E-ops.md) — E1~E10 | |
 
 ## 일곱 단계 (기획 방법)
 
@@ -130,6 +130,22 @@
 9. **잘 됐다고 보는 기준** — 땅에서 검사할 숫자
 10. **정할 것** — 아직 열린 질문
 
+## 나무 쓰는 틀 — 모든 앱이 같아요
+
+나무는 `design/plan/trees/앱/산.md`에 산 하나씩 모아요. 나무 하나마다 열 칸이에요.
+산의 "정할 것"은 나무에서 **기획팀 제안**으로 답을 내고, 사용자가 보고 바꿀 수 있게 표시해요.
+
+1. **이 나무는** — 무엇을 하는 기능인지 한두 문장
+2. **이런 때 써요** — 사용자의 실제 장면 두세 개
+3. **나뭇가지 후보** — 화면 하나·동작 하나·흐름 하나 단위 (`0-1.1.1`, `A1.1.1`처럼 번호, 각각이 다음 단계의 **나뭇가지**)
+4. **화면** — 대략의 배치 그림
+5. **정한 값** — 기본값, 한계, 크기, 시간 같은 숫자
+6. **다루는 것** — 저장하는 데이터의 칸
+7. **막힐 때** — 비었을 때, 틀렸을 때, 깨졌을 때, 너무 클 때
+8. **이어짐** — 다른 나무와의 연결 (번호로)
+9. **차례** — 어느 나뭇가지가 1차~4차 중 언제
+10. **땅 검사** — 땅에서 그대로 시험할 항목
+
 ## 지금까지 만든 것은 어디로
 
 | 지금 있는 것 | 가는 곳 |
@@ -148,5 +164,6 @@
 - [x] 산맥: 불씨 전체, 0, A, B, C, D, E (네 번째 판 — 아이디어안)
 - [x] 산: 0(9), A(10), B(10), C(12), D(10), E(10) — 산 61개, 나무 후보 439개
 - [x] 산 다시 보기: 앱 사이 차례 맞추기, 빠진 것 더하기(리듬 채보, 경영 부품, 리플레이·관전, 팀 소통), 기술 부품 T1~T23 모두 산에 붙이기
-- [ ] 나무 · 나뭇가지 · 잎
+- [ ] 나무 ([목차](trees/)): 0 시작 화면 다 씀(나무 59, 나뭇가지 후보 299) · A~E 남음
+- [ ] 나뭇가지 · 잎
 - 땅: 틀까지 / 꽃: 산까지
