@@ -132,3 +132,187 @@
 
 출처: [GDevelop features](https://gdevelop.io/features), [Construct vs GDevelop 2026](https://app.cinevva.com/guides/construct-vs-gdevelop),
 [Best web game engines for 2026](https://app.cinevva.com/guides/web-game-engines-comparison), [Phaser vs PlayCanvas vs Babylon.js 2026](https://tech-insider.org/phaser-vs-playcanvas-vs-babylonjs-2026/)
+
+---
+
+# 나무를 위한 조사 (두 번째 조사)
+
+나무 단계는 **화면·숫자·기술**을 정하는 단계예요. 그래서 이번 조사는 앱마다 "비슷한 도구는 어떻게 하나", "브라우저에서 되나", "출시할 때 지킬 규칙은 무엇인가"를 찾았어요.
+각 절 끝의 **그래서 이렇게 정해요**가 나무 파일에 그대로 들어가요.
+
+## 9. 기획실(A) — 비슷한 도구는 어떻게 하나
+
+| 하는 일 | 비슷한 도구 | 배운 것 |
+|---|---|---|
+| 데이터 표 (A2) | CastleDB | 겉은 스프레드시트인데 **표마다 칸 종류(모델)가 정해져** 있어서 틀린 값을 막아요. 다른 표의 줄을 **바로 고르는 참조 칸**. 모델과 값이 **읽기 쉬운 JSON 파일 하나**에 |
+| 2D 지도 (A5) | LDtk | 숫자 칸(IntGrid)을 칠하면 **규칙으로 타일이 자동으로** 깔려요(자동 층). 규칙 묶음, 지역별 규칙(바이옴), 여러 칸짜리 물체(나무·바위)도 규칙으로. 물체(엔티티)는 따로 놓고 크기 제한 |
+| 대사 (A6) | Ink, Yarn Spinner | 둘 다 **글로 쓰는 대본**이라 기록·병합(git)에 좋아요. Yarn은 노드 그림 편집기도 있고, 컴파일할 때 **변수 종류 오류를 미리** 알려 줘요. Ink는 모든 갈래를 자동 시험하기 좋아요 |
+| 능력·버프 (A3·B7) | 언리얼 GAS | **속성**(체력 같은 숫자) · **효과**(속성을 바로/시간 동안 바꿈, 버프·디버프) · **태그**(상태: "기절", "무적") · **능력**(쿨타임·비용, 태그로 쓸 수 있는지 막음) · **큐**(효과음·파티클) 다섯 가지로 나눠요 |
+| 경제 (A8) | Machinations | **샘**(만들어 냄) · **통**(모임) · **빠짐**(없어짐) · **바꿈**(하나를 다른 것으로) · **문**(나눠 보냄) 블록을 이어 흐름을 그리고 **돌려 봐요**. 단, 흐름이 맞다고 재미가 있다는 뜻은 아니에요 |
+| 블록 코딩 (B) | Construct 이벤트 시트, GDevelop | **조건 → 행동** 줄, 그 밑의 **하위 이벤트**, 함수, 변수. Construct는 정해진 틀이라 배우기 쉽고, GDevelop은 더 자유롭지만 시트가 복잡해지기 쉬워요. 둘 다 막히면 JavaScript로 |
+| 번역 (A10) | ICU MessageFormat, Fluent, 언리얼 문자열 표 | 문장을 이어 붙이지 말고 **복수(plural)·성별(select)** 은 형식 안에서. 자리표시는 `%s`가 아니라 **이름 있는 자리** `{이름}`. 문자열 표에 한 번 쓰고 키로 불러 써요 |
+
+**그래서 이렇게 정해요**
+- A2 데이터 표: 칸 종류(숫자·글·참조·목록·그림·색·켜기/끄기)를 표마다 정하고, 참조 칸은 다른 표의 줄을 골라요. 저장은 **표 하나 = JSON 하나**(0-5 기록·병합이 쉽게).
+- A5 2D 지도: **숫자 칸 + 자동 타일 규칙 + 물체 층** 세 가지. 규칙 도우미(흔한 8방향 타일 규칙을 한 번에)를 1차에.
+- A6 대사: **글 대본이 원본**, 노드 그림은 같은 대본을 보는 두 번째 보기. 변수 종류 검사와 "모든 갈래 돌려 보기"를 A6.8 이야기 검사에.
+- A3·B7 능력: GAS처럼 **속성·효과·태그·능력·큐** 다섯 낱말로 통일해요. 영웅 슈팅·MOBA·RPG가 모두 이 틀 위에.
+- A8 경제: 샘·통·빠짐·바꿈·문 다섯 블록으로 그리고 "100번 돌려 보기".
+- 블록 코딩: **조건 → 행동 + 하위 이벤트**(Construct 방식, 처음 배우는 사람에게 쉬운 쪽). 블록은 언제든 파이썬 글로 바꿔 볼 수 있어요.
+- A10 번역: 글 모음은 **키 + 이름 있는 자리 + 복수/성별 형식**. 번역 검사가 자리 빠짐·복수 빠짐을 찾아요.
+
+출처: [CastleDB (GitHub)](https://github.com/KnightNine/castle), [Unity data management with CastleDB](https://gamedeveloper.com/programming/beyond-scriptable-objects-unity-data-management-with-castledb),
+[LDtk auto layers](https://ldtk.io/docs/general/auto-layers), [LDtk 1.2.0 devlog](https://deepnight.itch.io/ldtk/devlog/471310/ldtk-120-is-out-happy-new-year), [LDtk 0.9.0 biomes](https://deepnight.itch.io/ldtk/devlog/243249/090-biomes-tags),
+[Deep dive: Yarn Spinner](https://gamedeveloper.com/programming/deep-dive-yarn-spinner), [Darner's digest on Yarn Spinner](https://www.blog.radiator.debacle.us/2022/01/darners-digest-vol-3-on-yarn-spinner.html), [Ink narrative](https://dev-tools-portal.pages.dev/tools/ink-narrative/),
+[Understanding the Gameplay Ability System (Epic)](https://dev.epicgames.com/documentation/en-us/unreal-engine/understanding-the-unreal-engine-gameplay-ability-system), [Gameplay Effects (Epic)](https://dev.epicgames.com/documentation/en-us/unreal-engine/gameplay-effects-for-the-gameplay-ability-system-in-unreal-engine), [GASDocumentation](https://github.com/phalasz/gasdocumentation),
+[Machinations primer](https://dev.to/goldenxp/machinations-primer-2jfe), [Machinations tutorial](https://gamedeveloper.com/design/a-tutorial-to-machinations-diagrams),
+[Construct 3 vs GDevelop 2026](https://freedom251.com/construct-3-vs-gdevelop-which-game-engine-should-you-choose-in-2026/), [GDevelop vs Construct (forum)](https://forum.gdevelop.io/t/gdevelop-vs-construct-in-2022/37963),
+[ICU plural in game localization](https://loxily.com/en/blog/icu-plural-game-localization), [Fluent 1.0 (Mozilla)](https://hacks.mozilla.org/2019/04/fluent-1-0-a-localization-system-for-natural-sounding-translations/), [MessageFormat 2](https://messageformat.unicode.org/), [Unreal localization](https://dev.epicgames.com/documentation/en-us/unreal-engine/localization-overview-for-unreal-engine)
+
+## 10. 개발실(B) — 브라우저에서 되나
+
+| 질문 | 찾은 것 | 그래서 |
+|---|---|---|
+| C++를 브라우저 안에서 진짜로 컴파일? | Wasmer가 2024년에 브라우저 안 clang을 보여 줬어요. 크롬·사파리·파이어폭스에서 되지만 **clang 묶음이 약 100MB**(30MB로 줄이는 중), 예는 C만 | 1차는 **지금 있는 해석기**. 진짜 컴파일은 2차에 **골라서 받는 추가 묶음**(처음 한 번 내려받고 저장)으로. 앱 기본 크기는 그대로 |
+| 코드 편집기 자동 완성·오류 줄 | CodeMirror 6 + 언어 서버를 **웹 워커 안에서** 돌리는 예가 있어요(자동 완성·마우스 올리면 설명·오류 표시) | 편집기 도움은 **워커에서**, 화면은 안 멈추게 |
+| 파이썬 한 줄씩 실행(디버거) | Pyodide에 기본 디버거는 없지만 **`sys.settrace`로 줄마다 멈추는 디버거**를 만든 예가 있어요. 문제는 화면이 안 멈추게 하는 것 | 1차: 파이썬 워커에서 `sys.settrace` + 멈춤·한 줄·계속 버튼. 워커라서 화면은 그대로 |
+| 3D 물리 | Rapier는 WebAssembly 판이 **어느 기기에서나 같은 결과(결정론)** 를 기본으로 내요. Jolt도 WebAssembly 판(여러 스레드)이 있어요. 브라우저끼리 직접 비교한 자료는 없어요 | 2차 3D 물리는 **Rapier 먼저**(롤백·락스텝에 결정론이 필요해서). 차량·큰 장면에서 같은 장면으로 둘을 재 보고 정해요 |
+| 길 찾기(내비메시) | recast-navigation-js — Recast·Detour의 WebAssembly 판, **군중(Crowd)**, 임시 장애물, 타일 내비메시 | 2차 3D 길 찾기·군중은 이것으로 |
+| FPS 마우스 | `requestPointerLock({ unadjustedMovement: true })`로 **OS 마우스 가속을 끈 날 값**. 크롬 계열만, 클릭 같은 사용자 동작 뒤에만 | 되면 날 값, 안 되면 보통 값 + 감도 설정. 시점 잠금은 "클릭해서 시작" 화면으로 |
+| 여러 코어(스레드) | SharedArrayBuffer는 **COOP/COEP 헤더**가 있어야 하는데 **GitHub Pages는 헤더를 못 넣어요**. 서비스 워커가 헤더를 넣어 주는 방법(coi-serviceworker)이 흔해요. 대신 다른 곳의 그림·글꼴이 막힐 수 있어요 | 웹판은 **서비스 워커로 헤더**, 외부 파일은 앱 안에 넣어서. 데스크톱 판은 기본으로 |
+
+**그래서 이렇게 정해요** (B 산의 정할 것에 대한 답)
+- B4 3D: 엔진을 처음부터 다 만들지 않고 **검증된 WebAssembly 부품**(물리 Rapier, 길 찾기 Recast)을 우리 ECS에 붙여요. 그리기는 WebGPU(안 되면 WebGL2).
+- B8 진짜 컴파일: **추가 묶음**으로 내려받는 clang(2차). 인터넷 없이도 한 번 받은 뒤엔 돼요.
+- 디버거: 파이썬은 1차부터(`sys.settrace`), C·C++은 우리 해석기라 처음부터 한 줄씩 가능.
+
+출처: [Running Clang in the browser (Wasmer)](https://wasmer.io/posts/clang-in-browser), [Compiling C/C++ to WebAssembly (MDN)](https://developer.mozilla.org/en-US/docs/WebAssembly/C_to_Wasm),
+[codemirror-languageserver](https://www.npmjs.com/package/codemirror-languageserver), [codemirror-ts](https://github.com/val-town/codemirror-ts),
+[Pyodide debugging](https://pyodide.readthedocs.io/en/stable/development/debugging.html), [Python in the browser — sys.settrace](https://dev.to/viramchoksi/four-things-that-surprised-me-running-python-in-the-browser-4lci),
+[Alternatives to ammo.js (PlayCanvas)](https://developer.playcanvas.com/user-manual/physics/ammo-alternatives/), [JoltPhysics.js (npm)](https://npmjs.com/package/jolt-physics), [Physics engine comparison (Godot forum)](https://forum.godotengine.org/t/physics-engine-comparison-rapier-vs-godot-vs-box2d-3d-vs-jolt/142786),
+[recast-navigation-js](https://www.npmjs.com/package/recast-navigation),
+[Disable mouse acceleration (web.dev)](https://web.dev/articles/disable-mouse-acceleration), [Pointer Lock API (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_Lock_API),
+[COOP and COEP (web.dev)](https://web.dev/articles/coop-coep), [GitHub Pages headers discussion #13309](https://github.com/orgs/community/discussions/13309), [Zoom — SharedArrayBuffer](https://developers.zoom.us/docs/meeting-sdk/web/sharedarraybuffer/)
+
+## 11. 아트실(C) — 다른 도구와 맞추기
+
+- **Aseprite**: 프레임에 **태그**(걷기·뛰기 같은 동작 이름), 그림 위에 **조각(slice)** 표시, 내보내기는 **스프라이트 시트 PNG + JSON**(태그·조각 포함, 빽빽하게 채우기 선택).
+- **2D 뼈대 (Spine, DragonBones)**: 둘 다 **IK와 메시 변형(FFD)**, 메시에 **무게**를 주면 뼈를 따라 꼭짓점이 움직여요. Spine은 유료이고 성숙, DragonBones는 무료. Spine은 공식 웹 실행기(spine-ts)가 있어요.
+- **3D 압축**: glTF에 **KTX2(Basis) 그림 압축 + meshopt 모양 압축**이 흔한 조합(gltf-transform 도구). KTX2는 기기가 되는 GPU 형식으로 바꿔 읽고, 안 되면 보통 그림으로.
+- **뼈대 자동**: Mixamo는 오래 개발이 멈췄고 사람형만 돼요. **Mesh2Motion**은 무료·공개 웹앱으로 **사람형·네발·새**에 뼈를 넣고 동작을 입혀요(GLB·glTF·FBX).
+
+**그래서 이렇게 정해요**
+- C2 스프라이트: 우리 저장 형식도 **시트 + JSON(태그·조각)** 으로, **Aseprite JSON을 그대로 가져와요**.
+- C2.3·C6 2D 뼈대: 뼈 + 메시 + 무게 + IK를 1차 목표로. **Spine·DragonBones JSON 가져오기**는 C12에서(내보내기는 우리 형식). (C2 산의 정할 것에 대한 답: "가져오기는 맞추고, 원본은 우리 형식")
+- C11 줄이기: 3D 내보낼 때 **KTX2 + meshopt를 자동으로**, 설정은 "작게/보통/선명" 셋.
+- C6.1 뼈대 자동: 사람형·네발·새 세 바탕(탈것은 바퀴 뼈 바탕을 따로). Mesh2Motion처럼 **점 몇 개를 찍어 맞추는** 방식.
+
+출처: [Aseprite CLI](https://github.com/eric-blue/docs/blob/main/cli.md), [Aseprite sprites in Phaser 3](https://saricden.github.io/aseprite-sprites-in-phaser3-5), [Unity Aseprite importer features](https://docs.unity3d.com/Packages/com.unity.2d.aseprite@1.0/manual/AsepriteFeatures),
+[What is Spine?](https://es.esotericsoftware.com/spine-in-depth), [Spine demos](https://en.esotericsoftware.com/spine-demos), [Spine vs DragonBones (PlayCanvas forum)](https://forum.playcanvas.com/t/solved-spine-vs-dragonbone-integration-opinions-on-those-tools/27522),
+[KTX2Loader (three.js)](https://threejs.org/docs/pages/KTX2Loader.html), [gltfpack](https://github.com/brisyramshere/meshoptimizer/blob/master/gltf), [Draco + KTX2 example](https://discourse.threejs.org/t/compression-draco-ktx2-example/31382),
+[Mesh2Motion — open source Mixamo alternative](https://gamefromscratch.com/mesh2motion-open-source-mixamo-alternative/), [Auto-rigging — three.js forum](https://discourse.threejs.org/t/auto-rigging-still-something-only-mixamo-can-do/43709)
+
+## 12. 사운드실(D) — 숫자와 낱말
+
+- **sfxr(jsfxr)**: 버튼 하나로 시작하는 **기본 소리 11가지** — 동전, 레이저, 폭발, 힘 얻기, 맞음, 점프, 선택음, 신스, 톤, 클릭, 무작위. 소리 하나를 **짧은 글(JSON·Base58)** 로 저장해요.
+- **BeepBox**: 채널 여러 개(멜로디·베이스·화음·드럼), 피아노 롤, 음계 도우미, **곡을 주소(링크) 안에 담아** 나눠요. WAV·MIDI(나중에 MP3)·JSON 내보내기. 쉬운 대신 음마다 세밀한 크기·미끄러짐은 없어요.
+- **FMOD 낱말**: **이벤트**(게임이 부르는 소리 하나) · **파라미터**(게임이 넣는 값, 소리를 바꿈) · **버스**(묶어서 크기 조절) · **스냅숏**(믹스 장면, 여럿이 겹치면 합쳐짐) · **VCA** · **뱅크**(묶어 내보낸 파일).
+- **크기 기준(라우드니스)**: 콘솔·TV는 **-24 LUFS ±2**, 최고 **-1 dBTP**(30분 이상 재기). 휴대 기기는 **-18**(소니·ITU) 또는 **-16**(GANG)으로 갈려요. 휴대폰 하나의 기준은 아직 없어요.
+- **소리 늦음**: `AudioContext.outputLatency`로 기기의 소리 늦음을 알 수 있어요(크롬 102, 파이어폭스 70, **사파리 18.4부터**). 블루투스 이어폰이면 크게 늘어요.
+
+**그래서 이렇게 정해요**
+- D1 효과음: 첫 화면에 **11가지 바탕 버튼**, 소리 하나 = 짧은 글 하나(다른 사람에게 글로 보내기).
+- D4 작곡실: 채널 + 패턴 + 피아노 롤(BeepBox 방식), WAV·MIDI 내보내기. 세밀한 음 조절은 2차.
+- D5·D7 낱말: 이벤트·파라미터·버스·스냅숏을 그대로 써요(나중에 FMOD를 배운 사람도 익숙하게). 사용자 말로는 "소리 이름·조절 값·소리 묶음·믹스 장면".
+- D7.4 크기 기준: 바탕값 **노트북·PC -16 LUFS**(헤드폰·작은 스피커가 많아서), 고르기로 콘솔 -24 / 휴대 -18. 최고 -1 dBTP는 항상.
+- D8 박자: `outputLatency`가 있으면 자동으로 빼고, 없거나 블루투스면 **"박자에 맞춰 눌러 보세요" 맞추기**(리듬 틀 처음에).
+
+출처: [jsfxr (GitHub)](https://github.com/chr15m/jsfxr), [jsfxr README](https://cdn.jsdelivr.net/npm/jsfxr@1.4.1/README.md),
+[BeepBox](https://beepbox.co/), [BeepBox 4.0 release](https://github.com/johnnesky/beepbox/releases/tag/v4.0), [How to create 8-bit music online](https://music.loop.fans/learn/how-to-create-8-bit-music-online-for-free),
+[FMOD Studio concepts](https://www.fmod.com/docs/studio/fmod-studio-concepts.html), [FMOD glossary](https://www.fmod.com/docs/studio/glossary.html), [FMOD parameters](https://www.fmod.com/docs/2.03/studio/parameters.html),
+[IESD mix reference levels (GANG)](https://www.audiogang.org/wp-content/uploads/2015/04/IESD-Mix-Ref-Levels-v03.02.pdf), [Mastering a game with Wwise](https://audiokinetic.com/en/mastering-a-game-with-wwise-part1), [ITU-R BS.2434](https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BS.2434-2018-PDF-E.pdf), [Different loudness ranges for console and mobile](https://designingsound.org/2013/02/different-loudness-ranges-for-console-and-mobile-games/),
+[Audio output latency (web.dev)](https://web.dev/articles/audio-output-latency), [AudioWorklet latency: Firefox vs Chrome](https://jefftk.com/p/audioworklet-latency-firefox-vs-chrome)
+
+## 13. 운영실(E) — 출시 규칙과 서버
+
+### 가게마다 필요한 것
+| 곳 | 꼭 지킬 것 |
+|---|---|
+| **itch.io 웹 게임** | 압축 푼 전체 **500MB 이하**, 파일 하나 **200MB 이하**, 파일 수 **1000개 이하**, 파일 이름 **대소문자 구별**·UTF-8 |
+| **스팀** | 2024년부터 큰 그림만 받아요. 많이 쓰는 크기: 메인 1232×706, 작은 462×174, 라이브러리 600×900, 헤더 920×430, 라이브러리 배경 3840×1240(글자 없이), 로고 1280×720 (올리기 전에 스팀 공식 틀로 다시 확인) |
+| **스팀 AI 표시** | 2026년 1월 바뀜: **플레이어가 보는 것**(그림·소리·글, 상점 페이지·홍보물 포함)에 생성 AI를 썼는지만 알려요. 만드는 동안 도우미로 쓴 AI는 안 알려도 돼요 |
+| **구글 플레이** | IARC 질문지(무료, 자동). 안 하면 "등급 없음"으로 막힐 수 있어요 |
+
+### 한국 규칙
+- **등급분류**: 2025년 3월 게임산업법이 바뀌어 자체등급분류 사업자 조건이 쉬워지고, 작은 내용 고침은 다시 심의 안 받는 쪽으로 가고 있어요. **사업자 등록 없는 개인 개발자**도 심의받게 하는 것과 심의료 면제는 검토 중(정해지지 않음). 구글 플레이·스팀처럼 자체등급분류 사업자인 가게에 내면 그 가게의 질문지로 등급을 받아요.
+- **확률형 아이템 표시**(2024년 3월 22일부터): 뽑기(캡슐형)·강화형·합성형, 컴플리트 가챠, **천장**까지 표시. 확률은 **백분율**, 바뀌면 **미리 알림**, 게임 안·홈페이지·광고에 찾기 쉽게. 어기면 시정 명령, 안 따르면 2년 이하 징역 또는 2천만 원 이하 벌금. **최근 3년 연평균 매출 1억 원 이하** 회사의 게임은 예외.
+- **개인정보**: 만 14세 미만의 개인정보는 **법정대리인 동의**와 확인이 필요해요(개인정보 보호법 제22조의2). 인터넷 게임 회원 가입은 **16세 미만 친권자 동의** 규정도 있어요(청소년 보호법 — 현행 여부는 법령 원문으로 확인).
+
+### 온라인 서버
+- **Colyseus**: Node.js, **방(room) 중심**, 상태를 손님에게 자동으로 맞춰 줘요. 배우기 쉽지만 계정·순위표 같은 서비스는 없고 늘리기는 한 기계 위주.
+- **Nakama**: Go, 계정·친구·길드·순위표·토너먼트·매치메이킹까지. 서버 코드는 Go·TypeScript·Lua.
+- **롤백(GGPO)**: 상대 입력을 **"지난번과 같다"고 짐작**, 틀리면 되돌려 다시 계산. 입력 지연 몇 프레임을 더해 되돌리기를 줄이고, 앞서 가는 쪽을 1~2프레임 멈춰 맞춰요. 2019년 MIT 공개.
+- **오버워치**: 처음 약 21Hz에서 고대역 업데이트로 **약 63Hz**, 보간 지연 약 60ms → 약 20ms. **쏘는 사람 편**(favor the shooter). GDC 2017 발표: 엄격한 ECS 덕에 네트워크 코드가 시스템 셋에 모였어요.
+- **WebTransport**: 사파리 26.4로 모든 엔진(Baseline, 2026년 3월). 단 **OS 판**이 정해요(옛 iOS는 안 됨). 회사망은 QUIC를 막기도 해서 **WebSocket 대비**가 필요해요.
+
+**그래서 이렇게 정해요**
+- E4 내보내기: **itch 검사**(크기·파일 수·이름)를 빌드 전 검사에 넣어요.
+- E7 출시 도우미: 가게별 그림 크기 목록(스팀·itch·구글 플레이), **AI 표시 체크**(플레이어가 보는 것만), 등급 질문지 도우미, 한국 등급 안내(바뀌는 중이라 "확인할 곳" 링크를 같이).
+- A8.7·E7 확률 표시: 보상표(A8.2)에서 **확률 공개 페이지를 자동**으로 만들어요 — 유형(뽑기·강화·합성·천장), 백분율, 바뀐 날. 매출 예외는 안내만(판단은 만든 사람).
+- 개인정보: 불씨 게임은 **기본으로 개인정보를 모으지 않아요**(계정 없이 놀기). 3차 온라인 계정을 켤 때 나이 묻기·보호자 동의 틀이 같이 켜져요.
+- E5·E6 서버: 우리 서버는 **방 중심(Colyseus 방식)으로 시작**하고, 계정·친구·순위표·매치메이킹(Nakama 방식)을 3차에 붙여요. 영웅 슈팅 바탕 **60Hz**, 배틀로얄 **20~30Hz**, 쏘는 사람 편 + 되감기 판정.
+- 연결: WebTransport 먼저, 안 되면 WebSocket(자동).
+
+출처: [itch.io HTML5 limits (forum)](https://itch.io/t/144349/html5-files-limits-are-bugging-me), [itch.io file limits](https://itch.io/post/2824755),
+[Steamworks store assets](https://partner.steamgames.com/doc/store/assets), [Steamworks library assets](https://partner.steamgames.com/doc/store/assets/libraryassets), [Steam increases store image requirements](https://gamedeveloper.com/business/steam-increases-store-image-requirements-details-phase-out-of-old-specs), [Steam capsule sizes](https://www.steampageanalyzer.com/blog/steam-capsule-sizes),
+[Steam updates AI disclosure form (PC Gamer)](https://www.pcgamer.com/software/ai/steam-updates-ai-disclosure-form-to-specify-that-its-focused-on-ai-generated-content-that-is-consumed-by-players-not-efficiency-tools-used-behind-the-scenes/), [Valve rewrote AI disclosure rules (VGC)](https://www.videogameschronicle.com/news/valve-has-significantly-rewritten-steams-rules-for-how-developers-much-disclose-ai-use),
+[Google Play content ratings](https://support.google.com/googleplay/android-developer/answer/9859655), [Google Play — IARC (2015)](https://android-developers.googleblog.com/2015/03/creating-better-user-experiences-on.html),
+[게임산업법 개정 (신&김 뉴스레터)](https://www.shinkim.com/kor/media/newsletter/pdf/2774), [시행규칙 개정안 (한국경제)](https://www.hankyung.com/article/202508113299i), [개인 개발자 심의 검토 (게임메카)](https://www.gamemeca.com/view.php?gid=479749), [게임 등급분류 안내 (토스)](https://toss.im/apps-in-toss/blog/game_rating_classification),
+[확률형 아이템 정보공개 (정책브리핑)](https://www.korea.kr/news/policyNewsView.do?newsId=148922651), [확률 공개 3월 22일 시행 (뉴시스)](https://www.newsis.com/view/NISX20240102_0002577849), [핵심은 유·무료 구분 (지디넷)](https://zdnet.co.kr/view/?no=20240222164405),
+[만 14세 미만 법정대리인 동의 절차](https://www.nepla.ai/wiki/it-정보-방송통신/개인정보-위치정보-신용정보/개인정보의-처리에-대한-적법한-동의를-받는-방법/만-14세-미만-아동의-법정대리인-동의-절차-rv5n71yqnzm4), [청소년의 온라인 게임 이용 (찾기쉬운 생활법령)](https://www.easylaw.go.kr/CSA/template/hwp/csm/2858/2-1-3-1/parsed/content.view.html),
+[Colyseus](https://colyseus.io/), [Nakama vs Colyseus (Heroic Labs forum)](https://forum.heroiclabs.com/t/nakama-vs-colyseus/1632), [Compare game backends](https://comparegamebackends.netlify.app/backends),
+[GGPO — Wikipedia](https://en.wikipedia.org/wiki/GGPO), [Rollback netcode explained (Infil)](https://ki.infil.net/w02-netcode-p4.html),
+[Overwatch high bandwidth update (PC Gamer)](https://pcgamer.com/overwatchs-high-bandwidth-update-is-live-heres-a-rundown-of-what-it-means), [Overwatch 2016 netcode architecture (Edgegap)](https://edgegap.com/blog/game-backend-deep-dive-overwatch-2016-netcode-architecture-rollback),
+[WebTransport is now Baseline](https://webrtc.ventures/2026/04/webtransport-is-now-baseline-what-it-means-for-real-time-media/), [WebTransport — caniuse](https://caniuse.com/webtransport)
+
+## 14. 모두가 할 수 있게 (접근성)
+
+- **Game Accessibility Guidelines**는 **기본·중간·고급** 세 단계로 나눠요. 기본은 만들기 쉽고 가장 많은 사람에게 닿아요 — 중요한 말에 **자막**, 자막을 또렷하게, **조작 바꾸기**.
+- 조작 바꾸기가 게임 조작에만 되고 **메뉴에는 안 되는** 게임이 많아요.
+- Xbox 접근성 기준은 자막에 **말하는 사람 표시**를 더해요.
+
+**그래서 이렇게 정해요**
+- 모든 장르 틀에 **기본 단계가 처음부터 켜져** 있어요: 자막(말하는 사람 이름), 조작 바꾸기(메뉴 포함), 글자 크기, 색만으로 구별하지 않기.
+- A9.8 접근성 검사는 **기본 → 중간 → 고급** 순서의 체크리스트로, 0-2.7 품질 목록의 "모두가 할 수 있나" 칸과 이어져요.
+
+출처: [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/), [Why and how](https://gameaccessibilityguidelines.com/why-and-how/), [Xbox Accessibility Guidelines](https://learn.microsoft.com/en-us/gaming/accessibility/guidelines), [XAG 104 subtitles](https://devdocs.xbox.com/gaming/accessibility/xbox-accessibility-guidelines/104), [5 often overlooked accessibility features (PC Gamer)](https://www.pcgamer.com/5-often-overlooked-videogame-accessibility-features/)
+
+## 15. 노트북 브라우저 다시 확인 (5절 보충)
+
+- **OPFS**(브라우저 안 저장소): 사파리도 되지만 **개인정보 보호(비공개) 창에선 안 되고**, 사용자가 사이트 데이터를 지우면 **같이 지워져요**.
+- **폴더 열기(showDirectoryPicker)**: 크롬·엣지만. 파이어폭스·사파리는 반대 입장이라 당분간 없어요. 대신 `<input webkitdirectory>`로 **폴더 읽기**만 돼요.
+- **그래서**: 1차부터 **"내 컴퓨터에 백업"(zip `.bulssi` 내려받기)을 눈에 띄게**, 오래 안 했으면 알려 줘요(0-5). 노트북 폴더와 바로 잇기는 크롬·엣지에서만 켜고, 다른 브라우저는 "폴더에서 가져오기"만.
+
+출처: [Origin private file system — caniuse](https://caniuse.com/wf-origin-private-file-system), [OPFS (WebKit)](https://webkit.org/?p=12257), [OPFS (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system),
+[showDirectoryPicker — caniuse](https://caniuse.com/mdn-api_window_showdirectorypicker), [File system access — web features](https://web-platform-dx.github.io/web-features-explorer/features/file-system-access), [How to open a directory (web.dev)](https://web.dev/patterns/files/open-a-directory)
+
+## 16. 만드는 사람들은 지금 (GDC 2026)
+
+- 2026년 GDC 조사(2,300~2,600명, 발표마다 다름): 생성 AI를 일에 쓰는 사람 **36% → 40%**, 많이 쓰는 것은 ChatGPT(74%)·Gemini(37%). 인디에서 AI를 쓰라고 압박받는 비율은 9%(대형 27%).
+- 오래된 인디 팀은 **Unity 54%**, 새 인디 개발자는 **Godot 11%**. 스팀 덱을 위해 만드는 사람 **28%**.
+- **그래서**: AI 연결(0-7)은 **고르기**로 두고 끄고도 모든 기능이 돼요. "노트북·휴대 PC에서 잘 돌아가기"(스팀 덱 같은 기기)를 성능 기준에 넣어요(B8).
+
+출처: [GDC 2026 State of the Game Industry](https://gdconf.com/article/gdc-2026-state-of-the-game-industry-reveals-impact-of-layoffs-generative-ai-and-more/), [GDC 26 report (GamingOnLinux)](https://www.gamingonlinux.com/2026/01/gdc-26-report-36-of-devs-use-generative-ai-while-28-target-steam-deck-and-8-linux), [GDC November 2026 survey](https://www.gamingonlinux.com/2026/11/gdc-november-2026-survey-shows-40-percent-of-developers-using-generative-ai/), [What 2,600 game professionals told GDC](https://www.gamedeveloper.com/business/layoffs-ai-and-next-gen-what-2-600-game-professionals-told-gdc-this-year)
+
+## 17. 두 번째 조사로 바뀐 것 한눈에
+
+| 어디 | 바뀐 것 |
+|---|---|
+| A2·A5·A6 | 표 = 칸 종류 + 참조 + JSON 하나 / 지도 = 숫자 칸 + 자동 타일 규칙 + 물체 / 대사 = 글 대본이 원본 |
+| A3·B7 | 능력 낱말을 **속성·효과·태그·능력·큐**로 통일 |
+| A8 | 경제 블록 다섯(샘·통·빠짐·바꿈·문), 확률 공개 페이지 자동 |
+| B | 3D는 검증된 부품(Rapier·Recast) + 우리 ECS, 진짜 C++ 컴파일은 2차 추가 묶음, 파이썬 디버거 1차 |
+| C | Aseprite·Spine JSON 가져오기, 3D 내보내기 KTX2+meshopt 자동, 뼈대 자동 바탕 셋(사람·네발·새) |
+| D | 기본 소리 11가지, FMOD 낱말, 크기 기준 바탕 -16 LUFS, 박자 맞추기 화면 |
+| E | itch 검사, 스팀 그림 크기·AI 표시, 한국 확률 표시·등급 안내, 방 중심 서버 → 계정 서비스, 60Hz/20~30Hz |
+| 모두 | 접근성 기본 단계가 모든 틀에 처음부터, 백업 내려받기를 눈에 띄게, AI는 고르기 |
