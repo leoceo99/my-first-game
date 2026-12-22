@@ -316,3 +316,265 @@
 | D | 기본 소리 11가지, FMOD 낱말, 크기 기준 바탕 -16 LUFS, 박자 맞추기 화면 |
 | E | itch 검사, 스팀 그림 크기·AI 표시, 한국 확률 표시·등급 안내, 방 중심 서버 → 계정 서비스, 60Hz/20~30Hz |
 | 모두 | 접근성 기본 단계가 모든 틀에 처음부터, 백업 내려받기를 눈에 띄게, AI는 고르기 |
+
+---
+
+# 개발이란 무엇인가 (세 번째 조사)
+
+사용자가 물었어요: "언리얼 엔진, 3D 물리 엔진 같은 게 다 되게 한 거지?" 용어를 몰라도 판단할 수 있게,
+**게임·앱을 만든다는 게 무엇인지**부터 쉬운 말로 정리하고, 큰 엔진의 기능 목록을 **한 줄씩** 불씨 계획과 맞춰 봤어요.
+
+## 18. 앱과 게임을 만든다는 것 — 쉬운 말로
+
+**앱(어플)** 은 사람이 누르고 쓰면 반응하는 프로그램이에요. 앱을 만드는 일은 보통 이 차례로 가요(소프트웨어 개발 주기).
+1. **기획** — 무엇을, 누구를 위해, 왜 만드나. (불씨의 산맥이 이 단계였어요.)
+2. **설계** — 화면, 기능 목록, 데이터 모양. (산·나무·나뭇가지·잎.)
+3. **만들기** — 코드를 쓰고 그림·소리를 넣어요. 큰 일은 부분으로 나눠 여러 사람이 동시에.
+4. **시험** — 버그 찾기. 요즘은 만들면서 같이 시험해요(늦게 찾을수록 고치기 비싸서).
+5. **내보내기(배포)** — 사람들이 받을 수 있게 가게·웹에 올려요.
+6. **돌보기(유지 보수)** — 버그 고치기, 새 기능, 빠르게 하기. 끝나는 날이 없어요.
+
+한 번에 끝까지 가는 방식(폭포수)보다, **짧게 만들고 시험하고 고치기를 되풀이**하는 방식(애자일)이 요즘 기본이에요.
+
+**게임**은 앱의 한 종류인데, 다른 점이 셋 있어요.
+- **1초에 60번 도는 반복(게임 루프)**: 입력 읽기 → 세상 바꾸기(움직임·부딪힘·AI) → 그리기를 1초에 60번. 보통 앱은 누를 때만 반응해요.
+- **자산이 많아요**: 그림, 3D 모델, 애니메이션, 소리, 음악, 지도, 대사. 코드보다 자산이 훨씬 커요.
+- **재미를 시험해야 해요**: 버그가 없어도 재미없으면 실패라서, 만들고 해 보고 숫자를 고치는 일을 끝없이 해요(불씨의 A7 밸런스 실험실, E3 봇 시험).
+
+게임 회사의 차례는 이름이 조금 달라요.
+- **프리프로덕션** — 기획, 원화, 빠른 시제품(재미 확인).
+- **프로덕션** — 본격 제작. 대부분의 시간.
+- **알파** — 기능이 거의 다 들어감(다듬기 전).
+- **베타** — 내용이 다 들어감, 버그·빠르기·밸런스만 고침.
+- **골드** — 출시판 확정.
+- **라이브 운영** — 출시 뒤 패치·시즌·이벤트(오버워치처럼).
+
+게임 회사의 일꾼은 **기획(게임 규칙·레벨) · 프로그래머 · 아티스트(원화·3D·텍스처) · 애니메이터 · 테크니컬 아티스트(그림과 코드 사이) · 사운드 · QA(시험) · 프로듀서(일정)** 로 나뉘어요.
+작은 팀은 한 사람이 여러 모자를 써요. **불씨는 이 모자를 다섯 앱으로 나눠 한 사람이 다 쓸 수 있게** 하는 프로그램이에요:
+기획 → A 기획실, 프로그래머 → B 개발실, 아티스트·애니메이터·테크니컬 아티스트 → C 아트실, 사운드 → D 사운드실, QA·출시·라이브 운영 → E 운영실, 프로듀서 → 0 시작 화면의 할 일 판(0-6).
+
+**그래서 이렇게 정해요**: 위 차례가 불씨 계획에 다 있는지 맞춰 봤어요. 기획(A)·만들기(B·C·D)·시험(E2·E3)·내보내기(E4·E7)·돌보기(E8·E9)·일정(0-6)이 다 있어요.
+빠진 것은 없어요. 회사의 차례도 0-6.3.1 이정표 차례(첫 플레이 → 세로 조각 → 알파 → 베타 → 출시 → 시즌)에 이미 들어 있어요.
+
+출처: [TechTarget — The 7 stages of the SDLC](https://www.techtarget.com/searchSoftwareQuality/tip/The-stages-of-the-SDLC-explained),
+[Coursera — What Is the Software Development Life Cycle?](https://www.coursera.org/articles/software-development-life-cycle),
+[IBM — What is the SDLC?](https://www.ibm.com/think/topics/sdlc),
+[Unity Learn — The games production cycle](https://learn.unity.com/tutorial/the-games-production-cycle.md?language=en),
+[G2 — The 7 Stages of Game Development](https://www.g2.com/articles/stages-of-game-development),
+[Pre-Production? Alpha? What?](https://dougpennant.substack.com/p/pre-production-alpha-what),
+[Game Developer — Understanding the Roles of Game Dev Professionals](https://www.gamedeveloper.com/game-platforms/understanding-the-roles-of-game-dev-professionals),
+[UMBC — Development Roles](https://userpages.cs.umbc.edu/olano/class/493-25-2/roles.md.html)
+
+## 19. 엔진이란, 그리고 언리얼과 불씨의 관계
+
+**게임 엔진**은 모든 게임이 똑같이 필요로 하는 어려운 부분을 미리 만들어 둔 바탕이에요:
+그리기(렌더링), 물리, 소리, 애니메이션, 입력, AI(길 찾기), 네트워크, 그리고 이것들을 다루는 편집기.
+게임을 만드는 사람은 이 위에 **자기 게임만의 규칙과 자산**을 얹어요. 언리얼·유니티·고도가 대표 엔진이에요.
+
+**솔직한 답**: 불씨 안에 언리얼이 들어 있는 게 아니에요. 언리얼은 에픽게임즈가 만든 따로 된 큰 프로그램이고, 브라우저 앱 안에 넣을 수 없어요.
+불씨는 **언리얼이 하는 일을 불씨 엔진(B4)이 직접 하도록** 계획했어요. 엔진의 각 부분 중 혼자 만들기 너무 어렵고 이미 검증된 것은 **공개된 부품을 가져다 써요**:
+- **3D 물리 엔진 = Rapier**(무료 공개, 브라우저에서 돌아가는 WebAssembly판이 있음, 기기가 달라도 같은 결과).
+- **길 찾기 = Recast/Detour**(언리얼·유니티도 쓰는 그 부품).
+- 그림 압축(KTX2·Basis), 모델 압축(meshopt) 같은 것도 공개 부품.
+
+그래서 질문의 답은 "**언리얼급 기능 목록을 목표로 하지만, 언리얼 자체를 쓰는 건 아니고, 3D 물리 엔진은 진짜 물리 엔진(Rapier)을 넣는다**"예요.
+다만 아래 21~22절처럼 **브라우저라서 언리얼과 똑같이 못 하는 것**이 있고, 그건 숨기지 않고 적어요.
+
+출처: [Wikipedia — Game engine](https://en.wikipedia.org/wiki/Game_engine),
+[GDQuest — Game Engine Basics](https://www.gdquest.com/library/game_engine_basics),
+[Cornell CS3152 — Game architecture slides](https://www.cs.cornell.edu/courses/cs3152/2026sp/lectures/lecture3/slides-3.pdf),
+[Rapier README](https://github.com/dimforge/rapier)
+
+## 20. 물리 엔진이 하는 일 — 하나씩 맞춰 보기
+
+물리 엔진은 "물체가 떨어지고, 부딪히고, 튕기고, 매달리는 것"을 1초에 60번 계산해요. 진짜 물리가 아니라 **눈에 그럴듯한** 계산이에요(빠르기 위해).
+아래는 물리 엔진의 일과 Rapier가 해 주는지, 불씨 계획에 적혀 있었는지예요.
+
+| 물리 엔진의 일 | 쉬운 말 | Rapier | 불씨 계획(전) | 이제 |
+|---|---|---|---|---|
+| 강체 | 딱딱한 물체가 떨어지고 부딪힘 | 됨 | B4.5 있음 | 그대로 |
+| 고정·움직이는 몸 | 벽(안 움직임), 문·엘리베이터(코드로 움직임) | 됨 | 적혀 있지 않음 | **B4.5에 적음** |
+| 모양 | 상자·공·캡슐·원기둥·볼록 껍질·지형·모델 그대로 | 됨 | 적혀 있지 않음 | **B4.5에 적음** |
+| 광선·모양 쏘기 | 총알이 어디 맞나, 저기가 보이나 | 됨 | B4.5 있음 | 그대로 |
+| 감지 구역 | "이 상자 안에 들어오면" (함정·점령 지점·문 열림) | 됨(센서) | 적혀 있지 않음 | **B4.5에 적음** |
+| 관절 | 경첩(문), 미닫이, 공 관절(어깨), 고정, 밧줄, 스프링 | 됨 | **없었음** | **B4.5에 적음** |
+| 래그돌 | 쓰러질 때 흐느적 넘어지는 몸(관절 묶음) | 됨(다관절) | **없었음** | **B4.5 + C6.1(뼈대에서 자동)** |
+| 빠른 물체 놓치지 않기(CCD) | 빠른 총알·공이 벽을 뚫고 지나가지 않게 | 됨 | 없었음 | **B4.5에 적음** |
+| 재질 | 마찰(얼음·진흙), 튕김(공·고무) | 됨 | 없었음 | **B4.5에 적음** |
+| 부딪힘 층 | 같은 팀 총알은 통과, 유령은 벽 통과 | 됨(충돌 그룹) | 없었음 | **B4.5에 적음** |
+| 캐릭터 이동 | 계단·비탈 오르기, 미끄러지기 | 됨 | B4.5 있음 | 그대로 |
+| 차량 | 바퀴·서스펜션·엔진 | 됨(광선 차량) | B4.5·T6 있음 | 그대로 |
+| 부드러운 몸·천 | 망토·깃발·젤리 | 새 판에서 지원(C 묶음) | C6.8 "흔들림"만 | **B4.5에 적음(3차), 2차는 뼈 흔들림** |
+| 물에 뜨기 | 배·떠다니는 상자 | 직접(힘 더하기) | 없었음 | **B4.5에 적음(2차)** |
+| 부수기 | 벽이 조각나기 | 조각을 강체로 | B4.5·C3.7 있음 | 그대로 |
+| 결정론 | 같은 입력 = 같은 결과(온라인 롤백·리플레이) | 됨(기기 사이) | B4.2 있음 | 그대로 |
+| 화면 부드럽게 | 물리는 60번, 화면은 144번일 때 사이 채우기 | 직접 | 없었음 | **B4.1에 적음** |
+
+**그래서 이렇게 정해요**: 3D 물리는 **Rapier**로 확정(10절과 같음). 위 표의 "적음" 열을 B4.5 나무 후보 설명에 다 넣어요. 래그돌은 아트실 뼈대 자동(C6.1)에서 **몸 관절도 같이** 만들어요.
+
+출처: [Wikipedia — Physics engine](https://en.wikipedia.org/wiki/Physics_engine),
+[Wikipedia — Game physics](https://en.wikipedia.org/wiki/Game_physics),
+[PlayCanvas — Physics](https://developer.playcanvas.com/user-manual/physics/),
+[Autodesk Stingray — Basic physics concepts](https://help.autodesk.com/cloudhelp/ENU/Stingray-Help/stingray_help/creating_gameplay/physics/basic_physics_concepts.html),
+[CRYENGINE — Physics System Programming](https://www.cryengine.com/docs/static/engines/cryengine-3/categories/1638401/pages/1605653),
+[Jolt Physics](https://github.com/jrouwe/JoltPhysics),
+[Rapier README (soft bodies in C bindings)](https://github.com/dimforge/rapier),
+[Rapier user guide — Joints](https://github.com/dimforge/rapier.rs)
+
+## 21. 큰 엔진의 기능 목록과 한 줄씩 맞추기
+
+고도 엔진의 공식 "모든 기능 목록"(약 900줄)을 처음부터 끝까지, 그리고 언리얼 5.7·유니티 6의 대표 기능을 불씨 번호와 맞췄어요.
+표시: ✔ 이미 있음 · **＋ 이번에 더함** · △ 낮춰서(만화풍 3D 수준으로) · ✕ 하지 않음(이유와 함께).
+
+**편집기**
+- ✔ 장면 나무·코드 편집기·디버거·이름 바꾸기·프로파일러(CPU·GPU)·핫 리로드·실행 중 살피기·여러 창 실행·게임을 편집기 안에서·시간 조절 — B1·B2·B3·B8.
+- ✔ 내장 도움말·여러 언어 편집기 — B1.8·꽃.
+- ✕ 편집기 플러그인(사용자가 불씨를 넓히는 코드) — 4차까지 안 해요. 사용자 코드가 불씨 안에서 돌면 열쇠 규칙(0-7.3)을 지키기 어려워서요. 대신 "내 틀·내 부품"(0-2.6, A9.3)으로 넓혀요.
+
+**2D**
+- ✔ 스프라이트·애니메이션·패럴랙스·2D 빛(노멀맵)·타일맵·2D 카메라·경로·2D 물리·2D 파티클 — B4.3, C2, A5.
+
+**3D 그리기**
+- ✔ 물리 기반 재질 + 만화(툰) 셰이딩, 노멀맵, 그림자, LOD, 많이 그리기, 후처리, 외곽선 — B4.4, C5.
+- **＋** 빛 종류(해·점·스포트·면 빛), **빛 굽기 + 빛 탐침**(구운 빛을 움직이는 물체에도), **반사 탐침·화면 반사**, **화면 공간 그늘(SSAO)**, **안개(높이·부피 안개)**, **빛 번짐(블룸)·초점 흐림·노출·톤 매핑·색 보정표(LUT)**, **데칼**, **계단 현상 없애기(TAA·FXAA)와 낮은 해상도로 그려 키우기**, **가려진 것 안 그리기(컬링)**, **텍스처 나눠 받기**, **하늘(절차 하늘·HDRI)**, **2D HDR** — B4.4 설명에 다 적어요.
+- △ 실시간 전역 조명(언리얼 루멘, 고도 SDFGI) — 노트북 브라우저에선 **구운 빛 + 빛 탐침 + SSAO**로 대신해요. 오버워치도 구운 빛을 써요.
+- ✕ 나나이트(수십억 면), 하드웨어 레이 트레이싱, 메타휴먼(사진 같은 사람) — 22절: 브라우저가 아직 못 해요. 목표는 사진 같은 그래픽이 아니라 **스타일 있는 3D 60 FPS**.
+
+**3D 모델·지도**
+- ✔ 기본 모양, 3D 타일(그리드맵), 회색 상자(CSG — A5 블록아웃), 절차 생성, 경로, glTF 내보내기·실행 중 불러오기 — A5, C3, C12, T17.
+
+**물리** — 20절 표.
+
+**셰이더**
+- ✔ 노드로 셰이더(C5.7), 코드 셰이더(B), 하늘·안개 셰이더 — **＋** 하늘·안개 셰이더를 C5.7 모음에 적어요.
+
+**코드**
+- ✔ 파이썬·C·C++, 신호(이벤트), 수학, 무작위, 정규식, 여러 스레드(B8.5) — B4.11.
+- ✔ 간단한 식 계산 — A2 계산 칸.
+
+**소리**
+- ✔ 버스·효과·3D 소리·무작위 높이·순서/무작위 고르기·절차 소리(D1)·마이크(D3)·MIDI 입력(D4) — D 전부.
+- **＋** 글을 읽어 주는 목소리(TTS) — 메뉴 읽어 주기(A9.8.4 고급 접근성)에 브라우저 말하기 기능으로.
+
+**입력**
+- ✔ 키 바꾸기·키보드·마우스·게임패드·터치·펜 압력(C1.1) — B4.8.
+- **＋** **게임패드 진동**(맞을 때 떨림), 게임패드 자이로(조준 보조) — B4.8에 적어요. 브라우저 Gamepad 진동은 크롬·엣지에서 돼요.
+
+**길 찾기** — ✔ A*·내비메시·움직이는 장애물 피하기·실행 중 만들기 — B7.1.
+
+**네트워크** — ✔ 웹소켓·WebRTC·HTTP·고수준 멀티플레이 — B6. ✕ TCP·UDP 직접(브라우저는 못 함 → WebTransport가 대신, 10절).
+
+**여러 나라 말** — ✔ 유니코드·복수형·가짜 긴 말 — A10. △ 오른쪽→왼쪽 글(4차, A10 제안).
+
+**창과 OS** — ✔ 전체 화면·창 크기 — E1.2. △ 트레이 아이콘·알림 — 데스크톱 판(E4.6)에서만.
+
+**폰** — ✔ 가상 조이스틱·터치 단추 — A9.5.4. ✕ 앱 안 결제·광고 — A8에서 정한 대로 진짜 돈은 다루지 않아요(가게 결제는 출시한 뒤 사용자가 직접).
+
+**VR** — ✔ WebXR(4차) — B4.13.
+
+**UI** — ✔ 단추·글·목록·탭·끌어 놓기·붙이기·줄 상자·여러 해상도·테마·단추 소리 — A9, C10.
+
+**애니메이션**
+- ✔ 뼈대·섞기·층·상태 그림·IK·키 애니메이션·곡선·애니메이션 이벤트(소리·코드 부르기) — B4.6, C6.
+- **＋** **루트 모션**(동작이 캐릭터를 실제로 옮김), **발 IK**(비탈·계단에 발 맞추기), **아무 값이나 움직이기**(UI·빛·재질 값), **맞을 때 물리 섞기**(래그돌과 동작 섞어 휘청이기) — B4.6에 적어요.
+- **＋** **모션 매칭**(언리얼 5.7: 동작 모음에서 지금 움직임에 맞는 순간을 골라 자연스럽게) — 3차, 고를 수 있게.
+
+**파일과 기타**
+- ✔ 게임 저장·JSON·묶음 파일·추가 묶음(나눠 받기 — E4.2) — B4.10.
+- **＋** **영상 재생**(오프닝·컷신 영상) — B4에 새 나무 후보 `B4.14`.
+- ✔ 게임 화면을 영상으로 찍기(무비 메이커) — E7.3 "리플레이로 영상".
+- ✔ 명령줄로 자동 실행 — E3 봇 시험(화면 없이).
+
+**언리얼 5.7에만 있는 큰 것**
+- ✔ 월드 파티션(큰 세계 칸 불러오기) — B4.9. ✔ 시퀀서(컷신) — C9. ✔ 나이아가라(이펙트) — C7. ✔ 메타사운드(절차 소리) — D1·D2.6.
+- ✔ PCG(절차 생성 도구, 5.7에서 정식) — T17, C8.2 흩뿌리기. ✔ Mass(수천 AI) — B7.6. ✔ 카오스 부수기 — B4.5·C3.7.
+- ✔ 게임플레이 능력 시스템(GAS) — A4(다섯 낱말). ✔ 강화 입력 — B4.8. ✔ 서브스트레이트(층 재질) — C5.2.
+- **＋** **스마트 오브젝트**(NPC가 쓸 수 있는 자리: 의자·자판기·엄폐물) + 플레이어 **상호작용**("E 줍기·열기·말 걸기") — B5에 새 나무 후보 `B5.12`.
+
+**유니티 6에만 있는 큰 것**
+- ✔ 셰이더 그래프(C5.7) · VFX 그래프(C7) · 타임라인(C9) · ECS(B4.1) · 렌더 그래프(B4.4 안쪽 구조).
+- ✔ 어드레서블(필요할 때 받는 자산) — E4.2 나눠 받기.
+
+**그래서 이렇게 정해요**: 빠진 것은 "**＋**" 표시한 것들이고, 모두 B4·B5·C 산 설명에 넣었어요(아래 24절 표). 나무 후보가 새로 넷 생겨요: `B4.14` 영상 재생, `B5.12` 상호작용과 스마트 오브젝트, `E4.10` 네이티브·콘솔, `E8.7` 플레이어 창작.
+
+출처: [Godot — List of features (공식 문서 원본)](https://github.com/godotengine/godot-docs/blob/master/about/list_of_features.rst),
+[Unreal Engine 5.7 is now available](https://www.unrealengine.com/news/unreal-engine-5-7-is-now-available),
+[Unreal Engine 5.7 release notes](https://dev.epicgames.com/documentation/unreal-engine/unreal-engine-5-7-release-notes?lang=ko),
+[CG Channel — Unreal Engine 5.7: five key features](https://www.cgchannel.com/2025/11/unreal-engine-5-7-five-key-features-for-cg-artists/),
+[Unreal Engine 5 — Wikipedia](https://en.wikipedia.org/wiki/Unreal_Engine_5),
+[Unreal Engine 5 is now available](https://www.unrealengine.com/blog/unreal-engine-5-is-now-available),
+[Lyra sample game](https://dev.epicgames.com/documentation/en-us/unreal-engine/lyra-sample-game-in-unreal-engine),
+[New in Unity 6.0 LTS](https://docs.unity3d.com/Manual/WhatsNewUnity6.html),
+[Unity — Graphics (SRP)](https://unity.com/en/srp)
+
+## 22. 브라우저라서 못 하는 것 (정직하게)
+
+| 언리얼이 하는 것 | 브라우저에서 | 불씨는 |
+|---|---|---|
+| 하드웨어 레이 트레이싱(진짜 빛 반사) | WebGPU에 **아직 없음**(2026년 표준 제안 단계) | 화면 반사 + 반사 탐침. 표준이 나오면 4차에 |
+| 나나이트(아주 많은 면) | WebGPU에 메시 셰이더·바인드리스가 **아직 없음**(바인드리스는 표준 만드는 중) | LOD 자동(C11.3) + 묶음 LOD |
+| 루멘(실시간 전역 조명) | 노트북 GPU로는 무거움 | 구운 빛 + 빛 탐침 + SSAO |
+| 아주 큰 메모리 | WebAssembly 64비트 메모리는 크롬·파이어폭스만(사파리는 아직) | 기본은 4GB 안에서 돌게 짜기, 큰 세계는 칸 불러오기 |
+| 콘솔(플스·엑박·스위치) | 웹 게임은 콘솔에 못 올림 | 23절 |
+| 빠르기 | WebGPU는 아직 브라우저마다 버그·차이가 있음(엄격한 비교 자료는 적음) | B4.12 품질 단계 자동, E3.5 빠르기 시험 |
+
+**그래서 이렇게 정해요**: "오버워치 수준"은 **게임의 크기와 구조**(영웅·능력·온라인 판정·지도·운영)는 그대로, **그래픽은 오버워치처럼 만화풍 3D**로 잡아요. 사진 같은 그래픽은 목표가 아니에요(산맥과 같음).
+브라우저가 새 기능을 갖추면(레이 트레이싱·바인드리스) 4차에 더하는 자리를 B4.4에 남겨요.
+
+출처: [Chrome — What's next for WebGPU](https://developer.chrome.com/blog/next-for-webgpu),
+[W3C GPU for the Web WG — Activity in 2026](https://www.w3.org/groups/wg/gpu/activity/2026/),
+[Khronos — WebGL and WebGPU (SIGGRAPH 2026)](https://www.khronos.org/developers/linkto/webgl-and-webgpu-sigg26),
+[Chrome — New in WebGPU 145](https://developer.chrome.com/blog/new-in-webgpu-145),
+[Can I use — WebAssembly Memory64](https://caniuse.com/wf-wasm-memory64),
+[SpiderMonkey — Is Memory64 actually worth using?](https://spidermonkey.dev/blog/2025/01/15/is-memory64-actually-worth-using.html),
+[WebKit bug 300538 (Memory64)](https://bugs.webkit.org/show_bug.cgi?id=300538),
+[arXiv — WebGPU dispatch overhead](https://arxiv.org/abs/2604.02344),
+[GameGPU — WebGPU ships everywhere, the browser still is not a rendering target](https://en.gamegpu.com/news/soft/webgpu-ships-everywhere-now-the-browser-still-is-not-a-rendering-target)
+
+## 23. 콘솔과 네이티브
+
+- 콘솔에 게임을 내려면 **각 회사의 개발자 프로그램 승인**(엑스박스 ID@Xbox, 닌텐도 개발자 포털, 플레이스테이션 파트너스), **개발 키트(전용 기계)**, **인증 검사**(기술·내용·빠르기 체크리스트)가 필요해요.
+  엑스박스가 개인 개발자에게 가장 열려 있고(GDK 무료, 승인되면 개발 키트), 닌텐도·소니는 더 까다로워요.
+- 유니티는 콘솔 라이선스가 있어야 콘솔로 내보내고, 고도는 **외부 이식 회사**를 통해요. 웹 게임을 그대로 콘솔에 올리는 길은 없어요.
+- 불씨에는 기회가 하나 있어요: 불씨 게임은 **C++(`game.h`)로도 돌고, 파이썬 → C++ 변환기(B8.4)도 있어요**. 그래서 **브라우저 없이 도는 진짜 실행 파일(네이티브)** 로 내보내는 길을 열어 둘 수 있어요.
+
+**그래서 이렇게 정해요**: 운영실에 새 나무 후보 `E4.10` **네이티브·콘솔 (4차, 조건부)** — ① C++ 엔진판으로 윈도우·맥·리눅스 실행 파일, ② 콘솔은 사용자가 그 회사의 승인·개발 키트를 받았을 때 그 회사 도구로 빌드하는 **이식 안내 + 내보낸 C++ 프로젝트**까지. 콘솔 회사의 비밀 도구를 불씨에 넣지는 않아요(계약상 못 넣어요).
+
+출처: [Xbox — Publish your game](https://developer.microsoft.com/games/publish),
+[Xbox developer docs](https://devdocs.xbox.com/index.md),
+[Xsolla — Score dev kits for Xbox, PlayStation and Nintendo](https://xsolla.com/blog/score-dev-kits-for-xbox-playstation-and-nintendo),
+[Game Developer — How to get on consoles as an indie](https://gamedeveloper.com/business/how-to-get-on-consoles-as-an-indie),
+[Unity — Console and PC games](https://unity.com/solutions/console-and-pc-games),
+[Godot — Console support](https://docs.godotengine.org/en/3.3/tutorials/platform/consoles.html),
+[Wikipedia — Game development kit](https://en.wikipedia.org/wiki/Game_development_kit)
+
+## 24. 오버워치에서 하나 더: 플레이어가 만드는 모드(워크숍)
+
+- 오버워치에는 **워크숍**이 있어요. 플레이어가 **규칙 = 사건 + 조건 + 행동**을 쌓아 자기만의 모드를 만들고, **코드로 나눠요**. 조건 여럿은 "모두 맞으면"이고, 플레이어마다 따로 도는 규칙도 있어요. 지도 모양은 못 바꿔요.
+- 이건 불씨 A3 블록(사건 시트: 조건 → 행동)과 **같은 모양**이에요. 불씨 계획이 맞는 방향이라는 확인이에요.
+- 빠져 있던 것: 불씨로 만든 게임의 **플레이어가** 모드·지도를 만들어 나누는 기능(오버워치급 게임의 라이브 운영에 흔함).
+
+**그래서 이렇게 정해요**: 새 나무 후보 `E8.7` **플레이어 창작 (3차 모드 → 4차 지도)** — 게임 만든 사람이 "플레이어에게 열 블록·값·지도 부품"을 고르면, 게임 안에 작은 A3 블록 편집기·A5 지도 편집기가 들어가고, 만든 것은 코드·파일로 나눠요. 플레이어 창작물은 **블록만**(코드 없음 — 안전), 서버에서 검사(E10).
+
+출처: [Introducing the Overwatch Workshop](https://overwatch.blizzard.com/en-us/news/22938941/introducing-the-overwatch-workshop/),
+[Engadget — Overwatch Workshop adds custom options](https://www.engadget.com/2019-04-24-overwatch-custom-games-workshop-scripting-mode.html),
+[GameSpot — Overwatch introduces Workshop](https://gamespot.com/articles/overwatch-introduces-workshop-for-custom-game-mode/1100-6466451/),
+[Blizzard forums — Workshop syntax wiki](https://us.forums.blizzard.com/en/overwatch/t/wiki-workshop-syntax-script-database/335011)
+
+## 25. 세 번째 조사로 바뀐 것 한눈에
+
+| 어디 | 바뀐 것 |
+|---|---|
+| B4.1 | 물리 60번·화면 144번 사이 부드럽게 채우기 |
+| B4.4 | 빛 종류, 빛 굽기·빛 탐침, 반사 탐침·화면 반사, SSAO, 높이·부피 안개, 블룸·초점 흐림·노출·톤 매핑·LUT, 데칼, TAA·FXAA, 낮은 해상도로 그려 키우기, 컬링, 텍스처 나눠 받기, 하늘. 레이 트레이싱 자리(4차) |
+| B4.5 | 몸 종류, 모양, 감지 구역, 관절(경첩·미닫이·공·고정·밧줄·스프링), 래그돌, CCD, 재질(마찰·튕김), 부딪힘 층, 물에 뜨기(2차), 천·부드러운 몸(3차). 물리 = Rapier 확정 |
+| B4.6 | 루트 모션, 발 IK, 아무 값이나 움직이기, 맞을 때 물리 섞기, 모션 매칭(3차) |
+| B4.8 | 게임패드 진동·자이로 |
+| B4.14 (새) | 영상 재생 |
+| B5.12 (새) | 상호작용과 스마트 오브젝트 |
+| C5.7 | 하늘·안개 셰이더 |
+| C6.1 | 뼈대 자동에서 래그돌 몸 관절도 |
+| E4.10 (새) | 네이티브·콘솔 (4차, 조건부) |
+| E8.7 (새) | 플레이어 창작 (3차 모드 → 4차 지도) |
+| A9.8.4 | 메뉴 읽어 주기에 브라우저 말하기(TTS) |
+| (그대로) | 개발 차례(0-6.3.1)·일꾼 나눔(다섯 앱)은 이미 맞음 |
