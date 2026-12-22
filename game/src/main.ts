@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildDummy, buildWorld, DUMMY } from './engine/world';
+import { applyLook, setPostFx } from './engine/look';
 import { buildRig, BLADE_BASE, BLADE_TIP } from './engine/rig';
 import { CameraRig } from './engine/camera';
 import { Input, isTyping } from './engine/input';
@@ -42,6 +43,7 @@ const auto = new AutoQuality(picked.source === 'default' && !params.has('bench')
 const renderer = new THREE.WebGLRenderer({ antialias: startAntialias, preserveDrawingBuffer: true });
 app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
+applyLook(renderer, scene); // 사실적 조명·그림자·톤 매핑·안개 (engine/look.ts)
 const cam = new THREE.PerspectiveCamera(62, app.clientWidth / app.clientHeight, 0.05, 150);
 const obstacles = buildWorld(scene);
 const dummy = buildDummy(scene);
@@ -60,6 +62,7 @@ const rig = new CameraRig(cam);
 const trail = new BladeTrail(scene);
 const sfx = new Sfx();
 applyQuality(renderer, scene, QUALITY[quality], app.clientWidth, app.clientHeight);
+setPostFx(QUALITY[quality].postFx);
 window.addEventListener('resize', () => {
   cam.aspect = app.clientWidth / app.clientHeight;
   cam.updateProjectionMatrix();
@@ -110,6 +113,7 @@ function toast(id: string, vars: Record<string, string | number> = {}) {
 function setQuality(l: QualityLevel, remember: boolean) {
   quality = l;
   applyQuality(renderer, scene, QUALITY[l], app.clientWidth, app.clientHeight);
+  setPostFx(QUALITY[l].postFx);
   showQuality();
   perf.reset();
   if (remember) {
@@ -219,6 +223,7 @@ window.addEventListener('keydown', (e) => {
 
 // ── 개발용: 자동 테스트가 주인공을 옮길 때 쓴다
 (window as any).__dev = {
+  scene, renderer, // 성능 측정용(A-1)
   setPlayer(x: number, z: number, yaw: number) { player = makePlayer(x, z, yaw, 0.12); gait = newGait(); },
   setQuality(l: QualityLevel) { setQuality(l, false); },
   startBench,
