@@ -78,7 +78,7 @@
 |---|---|---|---|
 | 0 시작 화면 | [0-start.md](0-start.md) | [mountains/0-start.md](mountains/0-start.md) — 0-1~0-9 | [trees/0-start/](trees/0-start/) |
 | A 기획실 | [A-design.md](A-design.md) | [mountains/A-design.md](mountains/A-design.md) — A1~A10 | [trees/A-design/](trees/A-design/) |
-| B 개발실 | [B-dev.md](B-dev.md) | [mountains/B-dev.md](mountains/B-dev.md) — B1~B10 | |
+| B 개발실 | [B-dev.md](B-dev.md) | [mountains/B-dev.md](mountains/B-dev.md) — B1~B10 | [trees/B-dev/](trees/B-dev/) |
 | C 아트실 | [C-art.md](C-art.md) | [mountains/C-art.md](mountains/C-art.md) — C1~C12 | |
 | D 사운드실 | [D-sound.md](D-sound.md) | [mountains/D-sound.md](mountains/D-sound.md) — D1~D10 | |
 | E 운영실 | [E-ops.md](E-ops.md) | [mountains/E-ops.md](mountains/E-ops.md) — E1~E10 | |
@@ -166,6 +166,6 @@
 - [x] 산맥: 불씨 전체, 0, A, B, C, D, E (네 번째 판 — 아이디어안)
 - [x] 산: 0(9), A(10), B(10), C(12), D(10), E(10) — 산 61개, 나무 후보 442개
 - [x] 산 다시 보기: 앱 사이 차례 맞추기, 빠진 것 더하기(리듬 채보, 경영 부품, 리플레이·관전, 팀 소통), 기술 부품 T1~T23 모두 산에 붙이기
-- [ ] 나무 ([목차](trees/)): 0 시작 화면 다 씀(나무 59, 나뭇가지 후보 299) · A 기획실 다 씀(나무 78, 나뭇가지 후보 392) · B~E 남음
+- [ ] 나무 ([목차](trees/)): 0 시작 화면 다 씀(나무 59, 나뭇가지 후보 299) · A 기획실 다 씀(나무 78, 나뭇가지 후보 392) · B 개발실 다 씀(나무 81, 나뭇가지 후보 404) · C~E 남음
 - [ ] 나뭇가지 · 잎
 - 땅: 틀까지 / 꽃: 산까지
