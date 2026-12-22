@@ -68,7 +68,7 @@
 | **4차** | 큰 세계를 만들어요 — 배틀로얄 100명, 큰 오픈월드, 공유 세계, VR |
 
 ## 바탕 문서
-- [자료조사](research.md): 게임 회사 팀 구성, 큰 엔진의 기능, 장르별 기술, 2026년 브라우저, 사용자와 비슷한 프로그램 — 출처와 함께.
+- [자료조사](research.md): 게임 회사 팀 구성, 큰 엔진의 기능, 장르별 기술, 2026년 브라우저, 사용자와 비슷한 프로그램, 그리고 나무를 위한 두 번째 조사(앱별 도구·가게 규칙·접근성) — 출처와 함께.
 - [장르 지도](genres.md): "오버워치 수준"의 뜻, 열여섯 장르, 같이 쓰는 기술 부품 23개, 장르 틀.
 - [산 재료](draft/): 앞 판에서 쓴 앱별 기능 목록. 기획이 아니라 산을 쓸 때 쓴 재료예요.
 
@@ -77,7 +77,7 @@
 | 앱 | 산맥 (아이디어안) | 산 | 나무 |
 |---|---|---|---|
 | 0 시작 화면 | [0-start.md](0-start.md) | [mountains/0-start.md](mountains/0-start.md) — 0-1~0-9 | [trees/0-start/](trees/0-start/) |
-| A 기획실 | [A-design.md](A-design.md) | [mountains/A-design.md](mountains/A-design.md) — A1~A10 | |
+| A 기획실 | [A-design.md](A-design.md) | [mountains/A-design.md](mountains/A-design.md) — A1~A10 | [trees/A-design/](trees/A-design/) |
 | B 개발실 | [B-dev.md](B-dev.md) | [mountains/B-dev.md](mountains/B-dev.md) — B1~B10 | |
 | C 아트실 | [C-art.md](C-art.md) | [mountains/C-art.md](mountains/C-art.md) — C1~C12 | |
 | D 사운드실 | [D-sound.md](D-sound.md) | [mountains/D-sound.md](mountains/D-sound.md) — D1~D10 | |
@@ -161,9 +161,10 @@
 ## 지금 어디까지
 
 - [x] 자료조사, 장르 지도
+- [x] 두 번째 자료조사(나무를 위해): 앱별 비슷한 도구, 브라우저 한계, 가게·한국 규칙, 접근성 — [research.md 9~17절](research.md#나무를-위한-조사-두-번째-조사)
 - [x] 산맥: 불씨 전체, 0, A, B, C, D, E (네 번째 판 — 아이디어안)
 - [x] 산: 0(9), A(10), B(10), C(12), D(10), E(10) — 산 61개, 나무 후보 439개
 - [x] 산 다시 보기: 앱 사이 차례 맞추기, 빠진 것 더하기(리듬 채보, 경영 부품, 리플레이·관전, 팀 소통), 기술 부품 T1~T23 모두 산에 붙이기
-- [ ] 나무 ([목차](trees/)): 0 시작 화면 다 씀(나무 59, 나뭇가지 후보 299) · A~E 남음
+- [ ] 나무 ([목차](trees/)): 0 시작 화면 다 씀(나무 59, 나뭇가지 후보 299) · A 기획실 다 씀(나무 78, 나뭇가지 후보 392) · B~E 남음
 - [ ] 나뭇가지 · 잎
 - 땅: 틀까지 / 꽃: 산까지
