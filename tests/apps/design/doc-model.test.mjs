@@ -3,7 +3,7 @@
 // 화면이 있어야 하는 잎(그림 끌어 놓기, 도식 그리기, 끌기 화면 등)은 화면을 만든 뒤 브라우저 시험으로 따로 해요.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as M from "../../docs/js/a-design/doc-model.js";
+import * as M from "../../../docs/apps/design/doc-model.js";
 
 const doc = (...specs) => ({
   id: "d", title: "t",
