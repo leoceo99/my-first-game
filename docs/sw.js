@@ -4,7 +4,7 @@
  */
 "use strict";
 
-const CACHE = "bulssi-v25";
+const CACHE = "bulssi-v26";
 const APP_FILES = [
   "./", "./index.html", "./style.css", "./worker.js", "./py/runner.py", "./py/convert.py", "./py/game.py", "./py/game_world.py", "./py/ai.py", "./py/turtle.py",
   "./js/game/render.js", "./js/game/view.js", "./js/game/loop.js",
@@ -16,8 +16,15 @@ const APP_FILES = [
   "./icons/apple-touch-icon.png",
 ];
 
+// 앱마다 자기 파일 목록을 따로 가져요(겹쳐 고치지 않게). 없으면 건너뛰어요.
+for (const list of ["./common/files.js", "./apps/design/files.js", "./apps/dev/files.js",
+                    "./apps/art/files.js", "./apps/sound/files.js", "./apps/ops/files.js"]) {
+  try { importScripts(list); } catch (err) { /* 아직 없는 앱 */ }
+}
+const ALL_FILES = APP_FILES.concat(self.BULSSI_FILES || []);
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_FILES)).catch(() => {}));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ALL_FILES)).catch(() => {}));
   self.skipWaiting();
 });
 
