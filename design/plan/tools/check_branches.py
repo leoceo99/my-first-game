@@ -9,7 +9,7 @@ def tree_branches():
         t=p.read_text()
         for sec in re.split(r'^## ',t,flags=re.M)[1:]:
             tid=sec.split()[0]
-            d[tid]=re.findall(r'^- `('+re.escape(tid)+r'\.\d+)` ([^—\n]*)',sec,re.M)
+            d[tid]=re.findall(r'^- `('+re.escape(tid)+r'\.\d+)` ([^—→\n]*)',sec,re.M)
     return d
 TB=tree_branches()
 CIRC='①②③④⑤⑥⑦⑧⑨⑩'
