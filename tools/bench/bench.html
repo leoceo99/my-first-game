@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>B4.1 속도 시험</title>
+<canvas id="c" width="960" height="540"></canvas><pre id="out">도는 중…</pre>
+<script type="module">
+const off = document.getElementById("c").transferControlToOffscreen();
+const w = new Worker("./worker.mjs", { type: "module" });
+w.onmessage = ({ data }) => { window.result = data; document.getElementById("out").textContent = JSON.stringify(data, null, 1); };
+w.onerror = (e) => { window.result = { error: e.message }; };
+w.postMessage({ canvas: off }, [off]);
+</script>
