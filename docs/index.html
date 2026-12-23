@@ -157,7 +157,8 @@
     <div class="modal" id="ai-modal" hidden>
       <form class="modal-card ai-card" id="ai-form" role="dialog" aria-modal="true" aria-labelledby="ai-title">
         <h2 id="ai-title">AI 연결</h2>
-        <p>내 열쇠(API 키)를 넣으면 파이썬에서 <code>import ai</code> 로 AI 에게 물을 수 있어요. 열쇠는 이 기기에만 저장되고, 코드에는 보이지 않아요. 쓴 만큼 그 회사에 요금이 나가요.</p>
+        <p>내 열쇠(API 키)를 넣으면 파이썬에서 <code>import ai</code> 로 AI 에게 물을 수 있어요. 열쇠는 이 기기에만 저장돼요. 쓴 만큼 그 회사에 요금이 나가요.</p>
+        <p class="ai-warn" id="ai-warn">⚠ 아직은 AI 열쇠를 내 코드에서 읽을 수 있어요 — 남이 준 코드를 붙여 넣거나 가져와서 돌리지 마세요.</p>
         <label class="ai-field">회사
           <select id="ai-provider"></select>
         </label>
