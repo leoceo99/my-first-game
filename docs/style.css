@@ -588,6 +588,7 @@ kbd, .welcome code {
   font-size: 16px;
 }
 .ai-field input { font-weight: 400; color: inherit; }
+.ai-card .ai-warn { color: var(--danger); font-weight: 600; }
 .ai-keylink { font-size: 14px; justify-self: start; }
 .ai-result:empty { display: none; }
 .ai-result.ok { color: #2fa36b; }

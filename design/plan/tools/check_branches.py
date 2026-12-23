@@ -9,7 +9,7 @@ def tree_branches():
         t=p.read_text()
         for sec in re.split(r'^## ',t,flags=re.M)[1:]:
             tid=sec.split()[0]
-            d[tid]=re.findall(r'^- `('+re.escape(tid)+r'\.\d+)` ([^—\n]*)',sec,re.M)
+            d[tid]=re.findall(r'^- `('+re.escape(tid)+r'\.\d+)` ([^—→\n]*)',sec,re.M)
     return d
 TB=tree_branches()
 CIRC='①②③④⑤⑥⑦⑧⑨⑩'
@@ -22,7 +22,8 @@ for f in files:
     want=[b for b,_ in TB[tid]]
     if [r[0] for r in rows]!=want: print(f,'table mismatch',[r[0] for r in rows],want); bad+=1
     for (b,n),(rb,rn,ph) in zip(TB[tid],rows):
-        if n.strip()!=rn.strip(): print(f,b,'name',repr(n.strip()),repr(rn.strip())); bad+=1
+        tn=re.sub(r'\s*\(\d차\)$','',n.strip())
+        if tn!=rn.strip(): print(f,b,'name',repr(tn),repr(rn.strip())); bad+=1
     secs=re.split(r'^## ',t,flags=re.M)[1:]
     written=[s.split()[0] for s in secs]
     for s in secs:
@@ -47,3 +48,4 @@ for f in files:
         base='.'.join(parts[:3])
         if base not in names and '.'.join(parts[:2]) not in names: print(f,'bad ref',r); bad+=1
 print('files',len(files),'branches',nbr,'leaves',nleaf,'bad',bad)
+sys.exit(1 if bad else 0)
