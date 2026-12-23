@@ -11,6 +11,14 @@
 | 「개발 조사」 | 개발팀 | `claude/research-dev` | `docs/research/dev/` |
 | 「아트·사운드 조사」 | 아트·사운드팀 | `claude/research-art` | `docs/research/art/` |
 
+### 세션 등록부 (12-23 생성, 모델 Sonnet)
+| 세션 | ID |
+|---|---|
+| 스토리 조사 | `session_01BfrX547bX54LvafQ1mF7NW` |
+| 디자인 조사 | `session_01BfrX51sLUM2NmmhLkv5df9` |
+| 개발 조사 | `session_01BfrX4yyraDYoBwgsG45YXF` |
+| 아트·사운드 조사 | `session_01BfrX53KUNCNoKEy7qMtGwW` |
+
 ## 2. 일하는 방식
 1. 시작할 때 읽기: `CLAUDE.md` → 이 파일 → `docs/P0_작업전수조사/00_작업순서.md` → 자기 팀 체크리스트(01~08 중 해당) → `docs/research/<팀>/_조사목록.md`.
 2. **조사 목록**(`_조사목록.md`)을 위에서부터 하나씩 한다. 목록은 총괄이 넣고, 조사 세션도 체크리스트의 `미정` 항목 중 조사가 필요한 것을 찾아 **제안 칸**에 추가할 수 있다(총괄이 승인해 본 목록으로 옮김).
