@@ -2,4 +2,5 @@
 // 파일을 더하면 여기에 줄을 더해요(docs/ 기준 경로). 다른 앱 목록은 건드리지 않아요.
 self.BULSSI_FILES = (self.BULSSI_FILES || []).concat([
   "./apps/dev/files.js",
+  "./js/engine-core/physics.js", "./js/engine-core/commands.json",
 ]);
