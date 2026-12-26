@@ -1,0 +1,12 @@
+{
+  "id": "place.test.elder_house",
+  "canon": false,
+  "kind": "건물",
+  "region": "test",
+  "parent": "place.test.well_square",
+  "nameId": "place.test.elder_house.name",
+  "when": "trust(C-900) > 0",
+  "owner": "C-900",
+  "exits": [{ "to": "place.test.well_square" }],
+  "tags": ["시험용", "정사 아님"]
+}

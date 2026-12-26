@@ -19,7 +19,9 @@ import { advanceGait, gaitPhase, newGait, runBlend } from './sim/gait';
 import { locomotionPose, type Vec3 } from './sim/pose';
 import { surfaceAt, type Surface } from './sim/surface';
 import { advanceAttack, bladeSweepHits, guardPose, inHitWindow, sampleClip, startOrQueue, type AttackState, type SwordSet } from './sim/sword';
-import { deserialize, serialize } from './sim/save';
+import { loadLife, newRun, revives, rewindDeath, sealLife, writeSnapshot, type DeathContext, type Difficulty, type LifeSnapshot, type RunState } from './sim/save';
+import { SaveSlot } from './sim/saveSlot';
+import { SunShadow } from './engine/shadow';
 import { t, type StringTable } from './sim/strings';
 import ko from '../data/strings/ko.json';
 import swordData from '../data/combat/longsword_basic.json';
@@ -61,6 +63,7 @@ elder.root.rotation.y = ELDER.yaw;
 elder.root.scale.setScalar(0.95);
 scene.add(elder.root);
 obstacles.push({ kind: 'circle', x: ELDER.x, z: ELDER.z, r: 0.35 });
+const sunShadow = new SunShadow(scene);
 const rig = new CameraRig(cam);
 const trail = new BladeTrail(scene);
 const sfx = new Sfx();
@@ -80,8 +83,10 @@ let attack: AttackState | null = null;
 let jumpPressed = false;
 let hits = 0;
 const steps: Record<Surface, number> = { grass: 0, dirt: 0, stone: 0 };
-const SAVE_KEY = 'proto.save.slot1';
-let memorySave: string | null = null; // 브라우저 저장소가 막힌 경우의 임시 보관
+// 저장 칸 1개 = 출신 한 판. 시작할 때 저장된 판(목숨·잠긴 삶)을 먼저 읽어 둔다.
+const slot = new SaveSlot(() => localStorage, 'proto.save.slot1');
+const stored = slot.read();
+let run: RunState = stored.state === 'ok' ? stored.data.run : newRun();
 
 // ── 글자
 const text = (el: string, id: string) => { $(el).textContent = t(S, id); };
@@ -155,22 +160,57 @@ function gpuName(): string {
   return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
 }
 
-// ── 저장 / 불러오기
+// ── 저장 / 불러오기 · 죽음 (규칙은 sim/save.ts)
+const snapshotNow = (): LifeSnapshot => ({ savedAt: new Date().toISOString(), player: { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch }, camera: rig.mode });
+/** 판을 저장소에 쓴다. 다른 탭 등에서 이미 잠긴 삶이 있으면 쓰지 않고 저장된 판을 따른다. */
+function persist(next: RunState): 'stored' | 'memory' | 'refused' {
+  const result = slot.write(next, new Date().toISOString());
+  if (result !== 'refused') run = next;
+  else {
+    const r = slot.read();
+    if (r.state === 'ok') run = r.data.run;
+    toast('ui.proto.save_refused');
+  }
+  return result;
+}
 function save() {
-  const data = serialize({ savedAt: new Date().toISOString(), player: { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch }, camera: rig.mode });
-  try { localStorage.setItem(SAVE_KEY, data); memorySave = data; toast('ui.proto.saved'); }
-  catch { memorySave = data; toast('ui.proto.saved_memory'); }
+  const next = writeSnapshot(run, snapshotNow());
+  if (!next) return toast('ui.death.ended_no_save');
+  const result = persist(next);
+  if (result !== 'refused') toast(result === 'stored' ? 'ui.proto.saved' : 'ui.proto.saved_memory');
+}
+function restore(snap: LifeSnapshot) {
+  const p = snap.player;
+  player = makePlayer(p.x, p.z, p.yaw, p.pitch);
+  gait = newGait();
+  attack = null;
+  if (rig.mode !== snap.camera) { rig.toggle(); showCam(); }
 }
 function load() {
-  let raw: string | null = null;
-  try { raw = localStorage.getItem(SAVE_KEY); } catch { /* 막힘 */ }
-  const data = deserialize(raw ?? memorySave);
-  if (!data) return toast('ui.proto.no_save');
-  const p = data.player;
-  player = makePlayer(p.x, p.z, p.yaw, p.pitch);
-  attack = null;
-  if (rig.mode !== data.camera) { rig.toggle(); showCam(); }
+  const r = slot.read();
+  if (r.state === 'broken') return toast('ui.proto.save_broken');
+  if (r.state === 'ok') {
+    // 저장소가 지금 상태보다 옛것이면(죽음 뒤 쓰기 실패 등) 되살리지 않는다
+    if (!revives(run, r.data.run)) run = r.data.run;
+  }
+  const snap = loadLife(run);
+  if (!snap) return toast(run.ended ? 'ui.death.ending' : 'ui.proto.no_save');
+  restore(snap);
   toast('ui.proto.loaded');
+}
+/** 요람의 날: 지금 시험판에서는 게임 시작 자리 */
+const cradle = (): LifeSnapshot => ({ savedAt: new Date().toISOString(), player: { x: 0, z: 2, yaw: 0, pitch: 0.12 }, camera: rig.mode });
+function die(cause = 'test', context: DeathContext = 'story') {
+  if (run.ended) return toast('ui.death.ending');
+  const start = cradle();
+  const result = sealLife(run, cause, { context, cradle: start });
+  swordDrawn = false;
+  talk.close();
+  if (result.outcome === 'retry') { restore(start); return toast('ui.death.retry'); }
+  if (persist(result.run) === 'refused') return;
+  if (result.outcome === 'ending') return toast('ui.death.ending');
+  restore(start);
+  toast('ui.death.rewind', { life: run.life, left: run.livesLeft });
 }
 
 // ── 행동
@@ -231,6 +271,13 @@ window.addEventListener('keydown', (e) => {
   setQuality(l: QualityLevel) { setQuality(l, false); },
   startBench,
   talk: () => talk.debug(),
+  // 죽음·되감기 시험 (cause: 죽은 까닭, context: 'story'|'tutorial'|'practice')
+  die,
+  rewindDeath() { const prev = rewindDeath(run); if (prev && persist(prev) !== 'refused') { const snap = loadLife(run); if (snap) restore(snap); } return !!prev; },
+  newRun(opts: { difficulty?: Difficulty; rewindOption?: boolean } = {}) { persist(newRun({ ...opts, runId: `run-${Date.now()}` })); },
+  run: () => run,
+  shadow: () => sunShadow.state(player.x, player.z),
+  setHeroShadow(on: boolean) { hero.root.traverse((o) => { o.castShadow = on; }); },
 };
 
 // ── 반복
@@ -325,6 +372,7 @@ function loop(now: number) {
   rig.update(player, dt, bobY, roll);
   hero.setFirstPerson(!rig.showBody);
   look.sky.position.copy(cam.position);
+  sunShadow.follow(player.x, player.z, QUALITY[quality]);
   renderer.render(scene, cam);
 
   meter.tick(now);

@@ -1,0 +1,12 @@
+{
+  "id": "place.test.well_square",
+  "canon": false,
+  "kind": "바깥",
+  "region": "test",
+  "nameId": "place.test.well_square.name",
+  "descId": "place.test.well_square.desc",
+  "residents": ["C-900"],
+  "scenes": ["scene.test.elder_night"],
+  "exits": [{ "to": "place.test.elder_house", "when": "trust(C-900) > 0" }],
+  "tags": ["시험용", "정사 아님"]
+}

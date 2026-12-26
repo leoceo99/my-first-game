@@ -15,6 +15,8 @@ export interface QualitySettings {
   shadows: boolean;
   /** 그림자 지도 해상도(정사각형 한 변 픽셀). 클수록 그림자 가장자리가 깨끗하다. */
   shadowMapSize: number;
+  /** 그림자를 그리는 범위(플레이어 둘레 정사각형 한 변, m). 넓을수록 멀리까지 그림자가 지지만 거칠어진다. */
+  shadowRange: number;
   /** 그림자 가장자리 부드럽게(PCF 소프트). 높음에서만. */
   softShadows: boolean;
   /** 후처리 단계: none=끔, basic=색 보정 정도, full=전부(아트팀이 정한다) */
@@ -24,9 +26,9 @@ export interface QualitySettings {
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { level: 'low', pixelRatioCap: 0.75, antialias: false, shadows: false, shadowMapSize: 512, softShadows: false, postFx: 'none', anisotropy: 1 },
-  medium: { level: 'medium', pixelRatioCap: 1, antialias: true, shadows: true, shadowMapSize: 1024, softShadows: false, postFx: 'basic', anisotropy: 4 },
-  high: { level: 'high', pixelRatioCap: 1.5, antialias: true, shadows: true, shadowMapSize: 2048, softShadows: true, postFx: 'full', anisotropy: 8 },
+  low: { level: 'low', pixelRatioCap: 0.75, antialias: false, shadows: false, shadowMapSize: 512, shadowRange: 48, softShadows: false, postFx: 'none', anisotropy: 1 },
+  medium: { level: 'medium', pixelRatioCap: 1, antialias: true, shadows: true, shadowMapSize: 1024, shadowRange: 48, softShadows: false, postFx: 'basic', anisotropy: 4 },
+  high: { level: 'high', pixelRatioCap: 1.5, antialias: true, shadows: true, shadowMapSize: 2048, shadowRange: 64, softShadows: true, postFx: 'full', anisotropy: 8 },
 };
 
 export const DEFAULT_QUALITY: QualityLevel = 'medium';

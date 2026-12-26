@@ -178,5 +178,53 @@
   "ui.talk.rewound": {
     "text": "삶이 되감겼습니다 ({life}번째 삶). 장로는 당신을 기억하지 못합니다",
     "context": "되감기 버튼을 누른 뒤 알림. {life}는 숫자."
+  },
+  "ui.proto.save_broken": {
+    "text": "저장이 깨져 불러올 수 없습니다",
+    "context": "저장 데이터와 백업이 모두 손상됐을 때 알림. 죽어서 잠긴 것과 구별되어야 함."
+  },
+  "ui.proto.save_refused": {
+    "text": "저장하지 않았습니다. 더 뒤의 저장이 이미 있습니다",
+    "context": "다른 탭에서 죽음이 저장됐거나 더 새 게임의 저장이 있을 때, 덮어쓰기를 막았다는 알림."
+  },
+  "ui.death.rewind": {
+    "text": "죽었습니다. 요람의 날로 되감겼습니다 ({life}번째 삶, 남은 목숨 {left})",
+    "context": "죽음 처리 뒤 알림. {life}와 {left}는 숫자. 시험판 임시 문장."
+  },
+  "ui.death.ending": {
+    "text": "마지막 목숨이 끝났습니다. 이 판은 엔딩입니다",
+    "context": "셋째 삶에서 죽었거나, 끝난 판을 불러오려 할 때 알림. 시험판 임시 문장."
+  },
+  "ui.death.retry": {
+    "text": "쓰러졌습니다. 목숨은 줄지 않습니다",
+    "context": "튜토리얼·연습장에서 죽었을 때 알림."
+  },
+  "ui.death.ended_no_save": {
+    "text": "끝난 판에는 저장할 수 없습니다",
+    "context": "셋째 삶이 끝난 뒤 저장을 누르면 보이는 알림."
+  },
+  "place.test.well_square.name": {
+    "text": "우물 광장",
+    "context": "[시험용 장소] 장소 이름. 지도·안내에 짧게."
+  },
+  "place.test.well_square.desc": {
+    "text": "마을 한가운데 돌로 덮인 우물. 밤에는 사람이 없다.",
+    "context": "[시험용 장소] 장소 설명 한두 문장. 담담한 서술."
+  },
+  "place.test.elder_house.name": {
+    "text": "장로의 집",
+    "context": "[시험용 장소] 건물 이름. 장로의 신뢰를 얻어야 들어갈 수 있다."
+  },
+  "quest.test.elder_secret.name": {
+    "text": "우물가의 밤",
+    "context": "[시험용 퀘스트] 퀘스트 이름. 짧게."
+  },
+  "quest.test.elder_secret.step_ask": {
+    "text": "장로의 물음에 답한다",
+    "context": "[시험용 퀘스트] 단계 목표 글. 명령형이 아닌 담백한 서술."
+  },
+  "quest.test.elder_secret.step_learn": {
+    "text": "장로가 숨기는 것을 알아낸다",
+    "context": "[시험용 퀘스트] 단계 목표 글."
   }
 }

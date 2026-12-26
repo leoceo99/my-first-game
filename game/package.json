@@ -12,7 +12,8 @@
     "check": "npm run test && npm run e2e",
     "artifact": "tsc --noEmit && vite build --mode artifact && node scripts/check-artifact.mjs",
     "check:dialogue": "vitest run tests/unit/dialogue.test.ts -t \"대화 검사기\"",
-    "intents": "node scripts/build-intents.mjs"
+    "intents": "node scripts/build-intents.mjs",
+    "score:intents": "node scripts/score-intents.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

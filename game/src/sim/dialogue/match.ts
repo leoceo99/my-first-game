@@ -24,12 +24,21 @@ export function similarity(a: string, b: string): number {
 }
 
 /**
- * examples: 의도 ID → 예문들. allowed가 있으면 그 의도만 본다.
- * 빈 입력·한 글자 입력은 바로 침묵(silence)으로 본다 (docs/13 5절 4).
+ * 빈 입력: 아무것도 안 썼거나 "…"·기호·숫자만 (docs/12 4절 a, docs/13 5절 4).
+ * 의도가 아니라 게임 규칙(input.empty)으로 받는다 → SceneRunner.answerEmpty(). 한 글자("네", "응")는 빈 입력이 아니다.
  */
-export function matchIntent(input: string, examples: Record<string, string[]>, allowed?: Set<string>, threshold = 0.34): MatchResult {
-  const text = normalize(input);
-  if (text.length <= 1 && (!allowed || allowed.has('silence'))) return { intent: 'silence', score: 1, second: 0 };
+export function isEmptyInput(input: string): boolean {
+  return input.replace(/[\s\d.,!?…~"'“”‘’·()\-_*#@^%&+=:;/\\[\]{}<>|]/g, '') === '';
+}
+
+/** 게임 전체 기본 기준값 (정확도 시험 T-108 뒤에 다시 정한다). 장면이 threshold로 바꿀 수 있다 */
+export const DEFAULT_THRESHOLD = 0.34;
+
+/**
+ * examples: 의도 ID → 예문들. allowed가 있으면 그 의도만 본다.
+ * 빈 입력은 먼저 isEmptyInput으로 걸러 낸다. 여기서는 의도를 못 찾으면 intent = null(되묻기).
+ */
+export function matchIntent(input: string, examples: Record<string, string[]>, allowed?: Set<string>, threshold = DEFAULT_THRESHOLD): MatchResult {
   let best: string | null = null, top = 0, second = 0;
   for (const [id, exs] of Object.entries(examples)) {
     if (allowed && !allowed.has(id)) continue;
