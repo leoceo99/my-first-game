@@ -9,7 +9,7 @@ export const STEP = 1 / 60;
 const EPS = 0.01;
 const CELL = 64;
 export const BODY = { none: 0, dynamic: 1, static: 2, kinematic: 3 };
-const FIELDS = ["x", "y", "vx", "vy", "w", "h", "gravity", "bounce", "friction", "drag", "mass", "maxSpeed", "dx", "dy"];
+const FIELDS = ["x", "y", "vx", "vy", "w", "h", "gravity", "bounce", "friction", "drag", "mass", "maxSpeed", "dx", "dy", "uid"];
 
 const floor = Math.floor;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -56,7 +56,7 @@ export class World {
     this.w[i] = s.w ?? 32; this.h[i] = s.h ?? 32;
     this.gravity[i] = s.gravity ?? 1; this.bounce[i] = s.bounce || 0; this.friction[i] = s.friction || 0;
     this.drag[i] = s.drag || 0; this.mass[i] = s.mass ?? 1; this.maxSpeed[i] = s.maxSpeed || 0;
-    this.dx[i] = 0; this.dy[i] = 0;
+    this.dx[i] = 0; this.dy[i] = 0; this.uid[i] = s.uid ?? i;
     this.body[i] = typeof s.body === "number" ? s.body : BODY[s.body || "none"];
     this.shape[i] = s.shape === "circle" || s.shape === 1 ? 1 : 0;
     this.sensor[i] = s.sensor ? 1 : 0; this.oneway[i] = s.oneway ? 1 : 0;
@@ -71,8 +71,25 @@ export class World {
     this.alive[i] = 0;
     const k = this.list.indexOf(i);
     if (k >= 0) this.list.splice(k, 1);
-    for (const key of [...this.pairs]) if (key.startsWith(i + ",") || key.endsWith("," + i)) this.pairs.delete(key);
+    const u = this.uid[i];
+    for (const key of [...this.pairs]) if (key.startsWith(u + ",") || key.endsWith("," + u)) this.pairs.delete(key);
     this.free.push(i);
+  }
+
+  // 겉이 틱마다 물체 n개를 배열로 통째로 넣을 때: 0..n-1 번이 살아 있는 물체(차례 = 겉의 물체 목록 차례).
+  // 닿기 짝(pairs)은 uid 로 이어지므로 틱마다 번호가 바뀌어도 괜찮아요.
+  load(n) {
+    if (n > this.cap) { let c = this.cap; while (c < n) c *= 2; this.grow(c); }
+    this.alive.fill(0);
+    this.alive.fill(1, 0, n);
+    this.list = Array.from({ length: n }, (_, k) => k);
+    this.next = n; this.free = [];
+  }
+
+  // 지도를 통째로 바꿔요: [{rows, size, solid, oneway, x, y}, …]
+  setMaps(maps) {
+    this.maps = [];
+    for (const m of maps) this.addMap(m);
   }
 
   clear() {
@@ -465,8 +482,8 @@ export class World {
     for (const cell of this.makeGrid(this.list.filter((a) => this.alive[a]), 1.0).values()) {
       if (cell.length < 2) continue;
       for (let i = 0; i < cell.length; i++) for (let j = i + 1; j < cell.length; j++) {
-        const a = cell[i], b = cell[j];
-        const key = a < b ? a + "," + b : b + "," + a;
+        const a = cell[i], b = cell[j], ua = this.uid[a], ub = this.uid[b];
+        const key = ua < ub ? ua + "," + ub : ub + "," + ua;
         if (cur.has(key) || !this.overlap(a, b, 0.5)) continue;
         cur.add(key);
         if (!this.pairs.has(key)) order.push([a, b]);
