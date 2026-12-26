@@ -31,6 +31,7 @@ export function applyFrame(renderer, out) {
   if (out.cmds && out.cmds.length) renderer.draw(out.cmds);
   if (out.sounds && out.sounds.length) postMessage({ type: "game-sound", list: out.sounds });
   if (out.ui) postMessage({ type: "game-ui", ui: out.ui });
+  if (out.saved && out.saved.length) postMessage({ type: "game-saved", list: out.saved });
 }
 
 /** 반복 없이 그린 그림 한 장 */

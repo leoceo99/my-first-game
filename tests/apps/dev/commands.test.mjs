@@ -31,6 +31,7 @@ test("B4.11.1 C++ 명령은 모두 파이썬에도 있어요(언어별 짝 c_onl
 
 test("B4.11.1.2 빠진 것(진행 중): C++에 없는 파이썬 명령 수가 늘지 않아요", () => {
   // 바탕을 옮기며(B4.1) 물체·장면·시간 명령이 C++에도 생기면 이 수가 0으로 줄어요(그때 '빠진 것 0' 시험으로 바꿔요).
+  // 27 → 35 (2026-12-26): A3 블록 부탁으로 파이썬 먼저 넣은 것 — choice·table·data·state·save·load·slots·delete_save.
   const pyOnly = data.commands.filter((c) => !c.cpp).map((c) => c.name);
-  assert.ok(pyOnly.length <= 27, `C++에 없는 명령 ${pyOnly.length}개: ${pyOnly.join(", ")}`);
+  assert.ok(pyOnly.length <= 35, `C++에 없는 명령 ${pyOnly.length}개: ${pyOnly.join(", ")}`);
 });

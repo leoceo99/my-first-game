@@ -147,6 +147,10 @@ export class Engine {
       case "game-sound":
         this.handlers.onGameSound?.(msg.list);
         break;
+      case "game-saved":
+        // 게임이 game.save 한 칸: 화면(앱)이 게임 몫 저장소에 써요. data 가 null 이면 지운 칸
+        for (const [slot, data] of msg.list) this.handlers.onGameSave?.(slot, data);
+        break;
       case "game-ui":
         this.handlers.onGameUi?.(msg.ui);
         break;
@@ -199,6 +203,8 @@ export class Engine {
       seed: Math.floor(Math.random() * 2 ** 31),
       time: Math.floor(Date.now() / 1000),
       files: extra.files || {},
+      gameData: extra.gameData || null, // 기획실 표 {tables} (B4.10.3) — 게임이 data.표[줄].칸 으로 읽어요
+      saves: extra.saves || null,       // 이 게임 몫 저장 칸 {칸: 저장 꼴} (B4.10.1)
       gameView: extra.gameView || null,
       ai: extra.ai || null, // AI 연결 (열쇠 포함): 워커에게만 넘겨요
     };
@@ -211,7 +217,7 @@ export class Engine {
     this.setState("running");
     const msg = {
       type: "run", runId: run.runId, code: run.code, answers: run.answers, seed: run.seed, time: run.time, files: run.files,
-      lang: this.lang, ai: run.ai,
+      gameData: run.gameData, saves: run.saves, lang: this.lang, ai: run.ai,
     };
     const transfer = [];
     // 게임 코드면 새 그림판을 만들어 워커에게 넘겨요 (워커가 직접 그려요)

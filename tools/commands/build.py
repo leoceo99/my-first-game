@@ -6,6 +6,7 @@ docs/js/engine-core/commands.json 을 써요. 블록(A3)·도움말(B1.8)·자�
 
 지금은 코드에서 원본을 뽑아요(뒤집힌 방향). 바탕을 다 옮긴 뒤엔 이 파일이 원본이 되고 겉을 여기서 만들어요(B4.11.1 ②).
 """
+import ast
 import inspect
 import json
 import os
@@ -25,6 +26,9 @@ GROUPS = {
     "입력": "key key_pressed key_released keys pointer pointer_down tapped touches touch_controls joystick",
     "소리": "sound tone",
     "수학": "overlaps circles_touch distance clamp lerp",
+    "무작위": "random random_int seed choice",
+    "데이터": "data table",
+    "저장": "state save load slots delete_save",
     "물체": "Actor Tilemap Camera World world on_collide burst",
     "장면": "Scene run go restart scene",
     "시간": "after every tween",
@@ -49,6 +53,24 @@ KO_EXTRA = {
     "Camera.shake": "화면을 흔들어요", "World.gravity": "아래로 당기는 힘 (x, y)", "World.bounds": "물체가 못 나가는 테두리",
     "World.add": "물체나 지도를 넣어요", "World.remove": "물체나 지도를 빼요", "World.first": "그 이름표의 첫 물체",
     "World.count": "그 이름표의 물체 수",
+    "data": "기획실 표 모음: data.무기[\"펄스총\"].피해 (B4.10.3)", "state": "저장되는 게임 값 사전 (game.save / game.load)",
+}
+# 물체 칸(__init__ 에서 self.칸 = …)의 설명 — 줄 끝 # 설명이 있으면 그것을 써요
+KO_FIELDS = {
+    "Actor.x": "가운데 x", "Actor.y": "가운데 y", "Actor.w": "너비", "Actor.h": "높이",
+    "Actor.shape": "모양 'rect'(사각형) 또는 'circle'(원)", "Actor.image": "그림 이름", "Actor.frame": "지금 그림 칸 번호",
+    "Actor.color": "색", "Actor.body": "몸 종류 (None·dynamic·static·kinematic)", "Actor.vx": "가로 속도 (1초에 몇 칸)",
+    "Actor.vy": "세로 속도 (1초에 몇 칸, 아래가 +)", "Actor.angle": "돌아간 각도(도)", "Actor.visible": "보이면 True, 숨기려면 False",
+    "Actor.layer": "그리는 층 (클수록 위)", "Actor.bounce": "튕김 (0~1)", "Actor.friction": "땅에서 미끄러짐을 줄이는 힘",
+    "Actor.drag": "공기 저항", "Actor.max_speed": "가장 빠른 속도 (None 이면 끝없음)", "Actor.mass": "무게",
+    "Actor.sensor": "닿기만 알고 막지 않으면 True", "Actor.gravity": "중력을 받는 정도 (1 = 보통, 0 = 안 받음)",
+    "Actor.oneway": "위에서만 밟히는 발판이면 True", "Actor.life": "남은 수명(초) — 0 이 되면 사라져요",
+    "Actor.age": "만들어지고 흐른 시간(초)", "Actor.alive": "세계에 있으면 True", "Actor.tags": "이름표 모음",
+    "Actor.on_ground": "땅(바닥·발판) 위에 서 있으면 True", "Actor.on_ceiling": "머리가 천장에 닿았으면 True",
+    "Tilemap.size": "한 칸 크기", "Tilemap.x": "지도 왼쪽 위 x", "Tilemap.y": "지도 왼쪽 위 y",
+    "Tilemap.layer": "그리는 층", "Tilemap.visible": "보이면 True",
+    "World.actors": "세계에 있는 물체 목록", "World.maps": "세계에 있는 지도 목록", "World.background": "배경색",
+    "World.paused": "True 면 물리가 멈춰요", "World.time": "세계가 흐른 시간(초)", "World.camera": "이 세계의 카메라",
 }
 SKIP_MODULES = {"math", "random", "sys", "json", "time", "inspect"}
 
@@ -78,6 +100,29 @@ def arg_list(fn):
     return out
 
 
+def init_fields(cls):
+    """__init__ 에서 self.칸 = … 으로 만드는 공개 칸 [(이름, 줄 끝 설명)]."""
+    try:
+        src = inspect.getsource(cls.__init__)
+    except (TypeError, OSError):
+        return []
+    lines = src.splitlines()
+    import textwrap
+    tree = ast.parse(textwrap.dedent(src))
+    out = {}
+    for node in ast.walk(tree):
+        targets = []
+        if isinstance(node, ast.Assign):
+            for tg in node.targets:
+                targets.extend(tg.elts if isinstance(tg, ast.Tuple) else [tg])
+        for tg in targets:
+            if isinstance(tg, ast.Attribute) and isinstance(tg.value, ast.Name) and tg.value.id == "self" \
+                    and not tg.attr.startswith("_") and tg.attr not in out:
+                line = lines[node.lineno - 1]
+                out[tg.attr] = line.split("#", 1)[1].strip() if "#" in line else ""
+    return list(out.items())
+
+
 def c_names():
     src = open(os.path.join(ROOT, "docs", "js", "c", "game.js"), encoding="utf-8").read()
     return set(re.findall(r"^\s+game_([a-z_0-9]+): B\(", src, re.M))
@@ -93,9 +138,9 @@ def build():
         if name.startswith("_") or name in SKIP_MODULES or inspect.ismodule(v):
             continue
         kind = "class" if isinstance(v, type) else "function" if callable(v) else "value"
-        if kind == "value" and name not in ("WIDTH", "HEIGHT", "world"):
+        if kind == "value" and name not in ("WIDTH", "HEIGHT", "world", "data", "state"):
             continue
-        e = {"name": name, "group": GROUP_OF.get(name, "기타"), "kind": kind, "ko": (first_line(v) or KO_EXTRA.get(name, "")) if kind != "value" else "",
+        e = {"name": name, "group": GROUP_OF.get(name, "기타"), "kind": kind, "ko": (first_line(v) or KO_EXTRA.get(name, "")) if kind != "value" else KO_EXTRA.get(name, ""),
              "py": f"game.{name}", "cpp": f"game::{name}" if name in cset else None, "phase": 1}
         if kind == "function":
             e["args"] = arg_list(v)
@@ -110,6 +155,10 @@ def build():
                 elif callable(mv) or isinstance(mv, (staticmethod, classmethod)):
                     f = mv.__func__ if isinstance(mv, (staticmethod, classmethod)) else mv
                     members.append({"name": mn, "kind": "method", "args": arg_list(f), "ko": first_line(f) or KO_EXTRA.get(f"{name}.{mn}", "")})
+            have = {m["name"] for m in members}
+            for fn_, note in init_fields(v):
+                if fn_ not in have:
+                    members.append({"name": fn_, "kind": "field", "ko": KO_FIELDS.get(f"{name}.{fn_}") or note})
             e["members"] = members
         cmds.append(e)
     py_names = {c["name"] for c in cmds}

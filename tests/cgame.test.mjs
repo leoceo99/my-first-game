@@ -183,3 +183,11 @@ int main() { game::sound("내 점프"); return 0; }`, "cpp");
   assert.equal(bad.result.status, "error");
   assert.match(bad.result.error.title, /빈칸/);
 });
+
+test("C++: 씨앗 무작위(B4.2.3.1) — game::seed 뒤 수가 파이썬 game.random 과 같아요", () => {
+  const r = run(`#include "game.h"
+#include <iostream>
+int main() { game::seed(42); for (int i = 0; i < 4; i++) std::cout << game::random_int(1, 1000) << " "; return 0; }`, "cpp");
+  assert.equal(r.result.status, "ok");
+  assert.equal(r.out().trim(), "602 449 853 670");
+});

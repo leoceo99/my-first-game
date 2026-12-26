@@ -840,6 +840,51 @@
    ]
   },
   {
+   "name": "seed",
+   "group": "무작위",
+   "kind": "function",
+   "ko": "무작위 씨앗을 정해요. 같은 씨앗이면 game.random 이 늘 같은 차례로 나와요 (다시 하기·시험에 좋아요).",
+   "py": "game.seed",
+   "cpp": "game::seed",
+   "phase": 1,
+   "args": [
+    [
+     "n"
+    ]
+   ]
+  },
+  {
+   "name": "random_int",
+   "group": "무작위",
+   "kind": "function",
+   "ko": "lo 부터 hi 까지(둘 다 포함) 아무 정수 (씨앗을 따라요 — game.seed).",
+   "py": "game.random_int",
+   "cpp": "game::random_int",
+   "phase": 1,
+   "args": [
+    [
+     "lo"
+    ],
+    [
+     "hi"
+    ]
+   ]
+  },
+  {
+   "name": "choice",
+   "group": "무작위",
+   "kind": "function",
+   "ko": "목록에서 아무거나 하나 (씨앗을 따라요 — game.seed).",
+   "py": "game.choice",
+   "cpp": null,
+   "phase": 1,
+   "args": [
+    [
+     "items"
+    ]
+   ]
+  },
+  {
    "name": "Actor",
    "group": "물체",
    "kind": "class",
@@ -1158,6 +1203,14 @@
       [
        "loop",
        "True"
+      ],
+      [
+       "events",
+       "None"
+      ],
+      [
+       "then",
+       "None"
       ]
      ],
      "ko": "그림을 차례로 바꿔 움직이게 해요. frames 는 그림 이름 목록 ['walk1', 'walk2'] 이나"
@@ -1491,6 +1544,11 @@
      "name": "bounds",
      "kind": "property",
      "ko": "물체가 못 나가는 테두리"
+    },
+    {
+     "name": "map",
+     "kind": "property",
+     "ko": "지금 세계의 지도 (가장 나중에 넣은 Tilemap, 없으면 None). 여럿이면 world.maps 목록."
     },
     {
      "name": "add",
@@ -2117,6 +2175,92 @@
    ]
   },
   {
+   "name": "data",
+   "group": "데이터",
+   "kind": "value",
+   "ko": "기획실 표 모음: data.무기[\"펄스총\"].피해 (B4.10.3)",
+   "py": "game.data",
+   "cpp": null,
+   "phase": 1
+  },
+  {
+   "name": "table",
+   "group": "데이터",
+   "kind": "function",
+   "ko": "기획실 표를 이름으로 읽어요: game.table(\"무기\")[\"펄스총\"].피해 (data.무기[\"펄스총\"].피해 와 같아요).",
+   "py": "game.table",
+   "cpp": null,
+   "phase": 1,
+   "args": [
+    [
+     "name"
+    ]
+   ]
+  },
+  {
+   "name": "save",
+   "group": "저장",
+   "kind": "function",
+   "ko": "game.state 를 칸에 저장해요 (껐다 켜도 남아요). 저장할 수 있는 값: 수·글·참거짓·목록·사전.",
+   "py": "game.save",
+   "cpp": null,
+   "phase": 1,
+   "args": [
+    [
+     "slot",
+     "'자동'"
+    ]
+   ]
+  },
+  {
+   "name": "load",
+   "group": "저장",
+   "kind": "function",
+   "ko": "칸에서 game.state 를 다시 꺼내요. 칸이 없으면 False (처음 하는 게임).",
+   "py": "game.load",
+   "cpp": null,
+   "phase": 1,
+   "args": [
+    [
+     "slot",
+     "'자동'"
+    ]
+   ]
+  },
+  {
+   "name": "slots",
+   "group": "저장",
+   "kind": "function",
+   "ko": "저장된 칸 목록 [(칸 이름, 저장한 게임 시각), …].",
+   "py": "game.slots",
+   "cpp": null,
+   "phase": 1,
+   "args": []
+  },
+  {
+   "name": "delete_save",
+   "group": "저장",
+   "kind": "function",
+   "ko": "칸을 지워요.",
+   "py": "game.delete_save",
+   "cpp": null,
+   "phase": 1,
+   "args": [
+    [
+     "slot"
+    ]
+   ]
+  },
+  {
+   "name": "state",
+   "group": "저장",
+   "kind": "value",
+   "ko": "저장되는 게임 값 사전 (game.save / game.load)",
+   "py": "game.state",
+   "cpp": null,
+   "phase": 1
+  },
+  {
    "name": "world",
    "group": "물체",
    "kind": "value",
@@ -2136,7 +2280,6 @@
   "paper_begin",
   "paper_end",
   "random",
-  "random_int",
   "rgb",
   "rgba",
   "time",

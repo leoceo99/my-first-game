@@ -4,7 +4,7 @@
  */
 "use strict";
 
-const CACHE = "bulssi-v27";
+const CACHE = "bulssi-v28";
 const APP_FILES = [
   "./", "./index.html", "./style.css", "./worker.js", "./py/runner.py", "./py/convert.py", "./py/game.py", "./py/game_world.py", "./py/ai.py", "./py/turtle.py",
   "./js/game/render.js", "./js/game/view.js", "./js/game/loop.js",

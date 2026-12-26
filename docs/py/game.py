@@ -5,6 +5,7 @@
 자세한 설계는 design/game-engine.md 에 있어요.
 """
 import math as _math
+import random as _stdrandom
 
 WIDTH = 960
 HEIGHT = 540
@@ -44,6 +45,8 @@ class _State:
         self.frame = 0
         self.fps = 0.0
         self.depth = 0          # push/pop 짝 맞추기
+        self.rng = None         # game.random 의 씨앗 상태 (seed 로 정하거나, 처음 쓸 때 실행 씨앗에서)
+        self.saved = []         # 이번 프레임에 저장한 칸 [[칸 이름, 저장 꼴], …] → 화면이 저장소에 써요
         self.namespace = {}     # 사용자 코드가 실행되는 이름 공간 (update, draw 를 찾는 곳)
 
 
@@ -452,6 +455,55 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
+# ---------- 씨앗 있는 무작위 (B4.2: 같은 씨앗이면 파이썬·C++ 이 같은 수를 내요) ----------
+
+_M32 = 0xFFFFFFFF
+
+
+def _rand01():
+    """0 이상 1 미만 수 하나 (mulberry32 — C++ game::random 과 같은 계산)."""
+    if _s.rng is None:
+        _s.rng = _stdrandom.getrandbits(32)
+    a = _s.rng = (_s.rng + 0x6D2B79F5) & _M32
+    t = ((a ^ (a >> 15)) * (a | 1)) & _M32
+    t = ((t + (((t ^ (t >> 7)) * (t | 61)) & _M32)) & _M32) ^ t
+    return ((t ^ (t >> 14)) & _M32) / 4294967296
+
+
+def seed(n):
+    """무작위 씨앗을 정해요. 같은 씨앗이면 game.random 이 늘 같은 차례로 나와요 (다시 하기·시험에 좋아요)."""
+    if isinstance(n, bool) or not isinstance(n, (int, float, str)):
+        raise TypeError(f"seed 에는 수나 글을 넣어요. 받은 값: {n!r}")
+    if isinstance(n, str):
+        h = 2166136261
+        for ch in n.encode("utf-8"):
+            h = ((h ^ ch) * 16777619) & _M32
+        n = h
+    _s.rng = int(n) & _M32
+
+
+def random(lo=0.0, hi=1.0):
+    """lo 이상 hi 미만의 아무 수 (씨앗을 따라요 — game.seed)."""
+    lo, hi = _num(lo, "lo"), _num(hi, "hi")
+    return lo + _rand01() * (hi - lo)
+
+
+def random_int(lo, hi):
+    """lo 부터 hi 까지(둘 다 포함) 아무 정수 (씨앗을 따라요 — game.seed)."""
+    lo, hi = int(_num(lo, "lo")), int(_num(hi, "hi"))
+    if hi < lo:
+        raise ValueError("random_int(작은 수, 큰 수) 처럼 써요")
+    return lo + int(_rand01() * (hi - lo + 1))
+
+
+def choice(items):
+    """목록에서 아무거나 하나 (씨앗을 따라요 — game.seed)."""
+    items = list(items)
+    if not items:
+        raise ValueError("빈 목록에서는 고를 수 없어요")
+    return items[int(_rand01() * len(items))]
+
+
 # ---------- 엔진 안쪽 (runner.py 가 불러요) ----------
 
 def _begin_frame(data):
@@ -485,6 +537,8 @@ def _end_frame():
     for _ in range(_s.depth):  # push() 만 하고 pop() 을 잊어도 다음 프레임이 꼬이지 않게
         cmds.append(["pop"])
     out = {"cmds": cmds, "requests": _s.requests, "sounds": _s.sounds}
+    if _s.saved:
+        out["saved"], _s.saved = _s.saved, []
     if _s.size_changed:
         out["size"] = [WIDTH, HEIGHT]
         _s.size_changed = False
