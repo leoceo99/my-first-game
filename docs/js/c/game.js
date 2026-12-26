@@ -98,6 +98,15 @@ class GameState {
   }
 }
 
+/** 0 이상 1 미만 (mulberry32 — docs/py/game.py _rand01 과 같은 계산). 씨앗이 없으면 처음 쓸 때 아무 씨앗 */
+function rand01(g) {
+  if (g.rng == null) g.rng = Math.floor(Math.random() * 2 ** 32) >>> 0;
+  const a = (g.rng = (g.rng + 0x6d2b79f5) >>> 0);
+  let t = Math.imul(a ^ (a >>> 15), a | 1);
+  t = (t + Math.imul(t ^ (t >>> 7), t | 61)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
 export function gameOf(rt) {
   if (!rt.game) rt.game = new GameState();
   return rt.game;
@@ -384,8 +393,13 @@ export const GAME_BUILTINS = {
   game_distance: B(D, [D, D, D, D], (rt, [x1, y1, x2, y2]) => Math.hypot(x2 - x1, y2 - y1)),
   game_clamp: B(D, [D, D, D], (rt, [v, lo, hi]) => (v < lo ? lo : v > hi ? hi : v)),
   game_lerp: B(D, [D, D, D], (rt, [a, b, t]) => a + (b - a) * t),
-  game_random: B(D, [D, D], (rt, [lo, hi]) => lo + Math.random() * (hi - lo)),
-  game_random_int: B(I, [I, I], (rt, [lo, hi]) => lo + Math.floor(Math.random() * (hi - lo + 1))),
+  // 씨앗 있는 무작위(B4.2) — 파이썬 game.random 과 같은 mulberry32: 같은 씨앗이면 같은 수
+  game_random: B(D, [D, D], (rt, [lo, hi]) => lo + rand01(gameOf(rt)) * (hi - lo)),
+  game_random_int: B(I, [I, I], (rt, [lo, hi], line) => {
+    if (hi < lo) throw runtimeError(line, "random_int(작은 수, 큰 수) 처럼 써요", "");
+    return lo + Math.floor(rand01(gameOf(rt)) * (hi - lo + 1));
+  }),
+  game_seed: B(T.void, [I], (rt, [n]) => { gameOf(rt).rng = n >>> 0; }),
 };
 
 Object.assign(BUILTINS, GAME_BUILTINS);

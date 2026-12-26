@@ -148,12 +148,23 @@ async function loadImports(code) {
   }
 }
 
-async function run({ runId, code, answers, seed, files, canvas, dpr, ai }) {
+/** 기획실 표·저장 칸을 실행 전에 게임 모듈에 넣어요 (없으면 비워요 — 앞 실행 것이 남지 않게) */
+function setGameData(gameData, saves) {
+  try {
+    const game = pyodide.pyimport("game");
+    game._set_data(JSON.stringify(gameData || { tables: {} }));
+    game._set_saves(JSON.stringify(saves || {}));
+    game.destroy();
+  } catch { /* 게임 엔진이 없으면 그냥 넘어가요 */ }
+}
+
+async function run({ runId, code, answers, seed, files, canvas, dpr, ai, gameData, saves }) {
   aiConn = ai || null;
   let result;
   loop.abandon(); // 혹시 남아 있던 게임은 조용히 정리해요
   try {
     if (!answers || answers.length === 0) await loadImports(code);
+    setGameData(gameData, saves);
     const json = runFn(code, JSON.stringify(answers || []), seed, "replay", bridge, JSON.stringify(files || {}));
     result = JSON.parse(json);
   } catch (err) {

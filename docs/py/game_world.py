@@ -7,6 +7,7 @@ rect(), image(), _s 같은 game.py 의 이름을 그대로 써요. 사용자는 
 물리는 게임용(아케이드식)이에요: 사각형·원, 중력, 벽·바닥 충돌, 튕김, 미끄러짐, 서로 밀기, 한쪽으로만 통과하는 발판.
 물체가 돌면서 부딪히는 진짜 강체 물리(회전)는 아직 없어요.
 """
+import json as _json
 import random as _random
 import inspect as _inspect
 import sys as _sys
@@ -320,16 +321,26 @@ class Actor:
                 and self.bottom >= t - margin and self.top <= t + vh + margin)
 
     # ----- 움직이는 그림 -----
-    def animate(self, frames, fps=8, loop=True):
+    def animate(self, frames, fps=8, loop=True, events=None, then=None):
         """그림을 차례로 바꿔 움직이게 해요. frames 는 그림 이름 목록 ['walk1', 'walk2'] 이나
-        load_sheet 그림의 칸 번호 목록 [0, 1, 2, 3]. 매 프레임 불러도 처음부터 다시 시작하지 않아요."""
+        load_sheet 그림의 칸 번호 목록 [0, 1, 2, 3]. 매 프레임 불러도 처음부터 다시 시작하지 않아요.
+        events={2: 발소리} 처럼 몇 번째 그림(0부터)이 나올 때 부를 함수, then 은 한 번만 도는 애니메이션이 끝날 때."""
         frames = list(frames)
         if not frames:
             raise ValueError("animate 에는 그림이 하나 이상 필요해요")
+        events = dict(events or {})
+        for k, fn in events.items():
+            if not isinstance(k, int) or not callable(fn):
+                raise TypeError("events 는 {그림 번호: 함수} 처럼 써요 (예: {2: 발소리})")
+        if then is not None and not callable(then):
+            raise TypeError("then 에는 함수를 넣어요")
         if self._anim is not None and self._anim[0] == frames and self._anim[1] == fps and self._anim[2] == loop:
+            self._anim[4], self._anim[5] = events, then
             return
-        self._anim = [frames, float(fps), bool(loop), 0.0]
+        self._anim = [frames, float(fps), bool(loop), 0.0, events, then, 0]
         self._show_frame(frames[0])
+        if 0 in events:
+            events[0]()
 
     def stop_animation(self):
         self._anim = None
@@ -349,9 +360,21 @@ class Actor:
         a = self._anim
         a[3] += dt
         n = len(a[0])
-        i = int(a[3] * a[1])
-        i = i % n if a[2] else min(i, n - 1)
+        raw = int(a[3] * a[1])
+        i = raw % n if a[2] else min(raw, n - 1)
         self._show_frame(a[0][i])
+        if raw > a[6]:
+            events, then, last = a[4], a[5], a[6]
+            a[6] = raw
+            if events:
+                for k in range(last + 1, raw + 1):   # 낮은 fps 로 건너뛴 그림의 이벤트도 불러요
+                    if not a[2] and k >= n:
+                        break
+                    fn = events.get(k % n)
+                    if fn is not None:
+                        fn()
+            if then is not None and not a[2] and last < n <= raw:
+                then()
 
     def __repr__(self):
         name = type(self).__name__
@@ -739,6 +762,11 @@ class World:
         self._bounds = _rect4(v, "bounds") if v is not None and v is not False else None
 
     # ----- 넣고 빼기 -----
+    @property
+    def map(self):
+        """지금 세계의 지도 (가장 나중에 넣은 Tilemap, 없으면 None). 여럿이면 world.maps 목록."""
+        return self.maps[-1] if self.maps else None
+
     def add(self, thing):
         if isinstance(thing, Tilemap):
             if thing.world is not None and thing.world is not self:
@@ -1516,13 +1544,28 @@ def _enter(sc):
 # =====================================================================
 
 class _Timer:
-    __slots__ = ("fn", "left", "every", "alive")
+    """after / every 가 돌려주는 타이머. .cancel() 취소, .pause() 멈춤, .resume() 다시, .running 도는 중인지, .left 남은 초."""
+    __slots__ = ("fn", "left", "every", "alive", "paused")
 
     def __init__(self, fn, left, every):
-        self.fn, self.left, self.every, self.alive = fn, left, every, True
+        self.fn, self.left, self.every, self.alive, self.paused = fn, left, every, True, False
 
     def cancel(self):
+        """타이머를 없애요 (다시 못 켜요)."""
         self.alive = False
+
+    def pause(self):
+        """남은 시간을 그대로 두고 멈춰요."""
+        self.paused = True
+
+    def resume(self):
+        """멈춘 곳부터 다시 흘러요."""
+        self.paused = False
+
+    @property
+    def running(self):
+        """지금 흐르고 있는지 (취소·멈춤·끝나지 않았는지)."""
+        return self.alive and not self.paused
 
 
 def after(seconds, fn):
@@ -1598,7 +1641,7 @@ def tween(obj, seconds, ease="smooth", then=None, **targets):
 def _tick_timers(dt):
     if _s.timers:
         for t in list(_s.timers):
-            if not t.alive:
+            if not t.alive or t.paused:
                 continue
             t.left -= dt
             if t.left <= 0:
@@ -1801,9 +1844,199 @@ def on_collide(tag_a, tag_b, fn=None):
 _core_reset = _reset
 
 
+# =====================================================================
+# 표 읽기 (B4.10.3 · A2.6): data.무기["펄스총"].피해  — 불씨가 실행 전에 기획실 표를 넣어 줘요
+# 저장 (B4.10.1): game.state 는 늘 저장, game.save("칸1") / game.load("칸1") / game.slots()
+# =====================================================================
+
+_GAME_DATA = {"tables": {}}     # _set_data 로 바뀌어요 (실행이 바뀌어도 남아요 — 다음 실행 전 불씨가 다시 넣음)
+_SAVES = {}                     # 칸 이름 → 저장 꼴 {판, 시각, 장면, 값들}
+_SAVE_VERSION = 1
+
+
+def _set_data(text):
+    """불씨(일꾼)가 부르는 곳: {"tables": {표 이름: [{id, name, values: {칸: 값}}]}} JSON 글."""
+    global _GAME_DATA
+    d = _json.loads(text) if isinstance(text, str) else dict(text or {})
+    _GAME_DATA = {"tables": dict(d.get("tables") or {})}
+
+
+def _set_saves(text):
+    """불씨가 실행 전에 이 게임 몫 저장소의 칸들을 넣어요: {칸 이름: 저장 꼴}."""
+    global _SAVES
+    _SAVES = dict(_json.loads(text) if isinstance(text, str) else (text or {}))
+
+
+def _similar(word, names):
+    import difflib
+    near = difflib.get_close_matches(str(word), [str(n) for n in names], n=1, cutoff=0.5)
+    return f" — 혹시 {near[0]}?" if near else ""
+
+
+class _Row:
+    """표의 줄 하나: 줄.피해 또는 줄["피해"]. 읽기만 해요."""
+    __slots__ = ("_table", "_name", "_values")
+
+    def __init__(self, table, name, values):
+        object.__setattr__(self, "_table", table)
+        object.__setattr__(self, "_name", name)
+        object.__setattr__(self, "_values", values)
+
+    def __getattr__(self, col):
+        if col.startswith("__"):
+            raise AttributeError(col)
+        return self[col]
+
+    def __getitem__(self, col):
+        v = self._values
+        if col not in v:
+            raise KeyError(f"‘{self._table}’ 표 ‘{self._name}’ 줄에 ‘{col}’ 칸이 없어요{_similar(col, v)}")
+        return v[col]
+
+    def __setattr__(self, k, v):
+        raise AttributeError("표 값은 읽기만 해요 — 게임이 바꾸는 값은 game.state 에 넣어요")
+
+    def get(self, col, default=None):
+        return self._values.get(col, default)
+
+    @property
+    def name(self):
+        return self._name
+
+    def __repr__(self):
+        return f"<{self._table} {self._name}>"
+
+
+class _Table:
+    """표 하나: 표["펄스총"] 으로 줄, for 줄 in 표: 로 모든 줄, len(표)."""
+    __slots__ = ("_name", "_rows")
+
+    def __init__(self, name, rows):
+        self._name = name
+        self._rows = {}
+        for r in rows:
+            key = r.get("name") or r.get("id")
+            self._rows[str(key)] = _Row(name, str(key), dict(r.get("values") or {}))
+        for r in rows:  # id 로도 찾을 수 있게 (이름이 먼저)
+            if r.get("id") is not None and str(r["id"]) not in self._rows:
+                self._rows[str(r["id"])] = self._rows[str(r.get("name") or r["id"])]
+
+    def __getitem__(self, row):
+        r = self._rows.get(str(row))
+        if r is None:
+            raise KeyError(f"‘{self._name}’ 표에 ‘{row}’ 줄이 없어요{_similar(row, self.names())}")
+        return r
+
+    def __contains__(self, row):
+        return str(row) in self._rows
+
+    def names(self):
+        """줄 이름 목록."""
+        seen, out = set(), []
+        for r in self._rows.values():
+            if id(r) not in seen:
+                seen.add(id(r))
+                out.append(r.name)
+        return out
+
+    def __iter__(self):
+        return iter([self._rows[n] for n in self.names()])
+
+    def __len__(self):
+        return len(self.names())
+
+    def __repr__(self):
+        return f"<{self._name} 표 {len(self)}줄>"
+
+
+class _Data:
+    """기획실 표 모음: data.무기 / data["무기"] → 표."""
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return table(name)
+
+    def __getitem__(self, name):
+        return table(name)
+
+    def __contains__(self, name):
+        return name in _GAME_DATA["tables"]
+
+    def names(self):
+        """표 이름 목록."""
+        return list(_GAME_DATA["tables"])
+
+    def __repr__(self):
+        return f"<게임 표 {len(_GAME_DATA['tables'])}개>"
+
+
+data = _Data()
+
+
+def table(name):
+    """기획실 표를 이름으로 읽어요: game.table("무기")["펄스총"].피해 (data.무기["펄스총"].피해 와 같아요)."""
+    tables = _GAME_DATA["tables"]
+    if name not in tables:
+        raise KeyError(f"‘{name}’ 표가 없어요{_similar(name, tables)}")
+    return _Table(name, tables[name])
+
+
+def _save_slot(slot):
+    slot = str(slot)
+    if not slot.strip() or len(slot) > 40:
+        raise ValueError("저장 칸 이름은 1~40글자예요 (예: \"칸1\")")
+    return slot
+
+
+def save(slot="자동"):
+    """game.state 를 칸에 저장해요 (껐다 켜도 남아요). 저장할 수 있는 값: 수·글·참거짓·목록·사전."""
+    slot = _save_slot(slot)
+    try:
+        values = _json.loads(_json.dumps({"state": state}, ensure_ascii=False))
+    except (TypeError, ValueError) as e:
+        raise TypeError(f"game.state 에 저장할 수 없는 값이 있어요 (수·글·참거짓·목록·사전만 돼요): {e}") from None
+    sc = _s.scene
+    entry = {"판": _SAVE_VERSION, "시각": round(_s.time, 3),
+             "장면": type(sc).__name__ if sc is not None and not isinstance(sc, _FunctionScene) else None,
+             "값들": values}
+    _SAVES[slot] = entry
+    _s.saved.append([slot, entry])
+    return True
+
+
+def load(slot="자동"):
+    """칸에서 game.state 를 다시 꺼내요. 칸이 없으면 False (처음 하는 게임)."""
+    slot = _save_slot(slot)
+    entry = _SAVES.get(slot)
+    if entry is None:
+        return False
+    state.clear()
+    state.update((entry.get("값들") or {}).get("state") or {})
+    return True
+
+
+def slots():
+    """저장된 칸 목록 [(칸 이름, 저장한 게임 시각), …]."""
+    return [(k, v.get("시각", 0)) for k, v in _SAVES.items()]
+
+
+def delete_save(slot):
+    """칸을 지워요."""
+    slot = _save_slot(slot)
+    if _SAVES.pop(slot, None) is not None:
+        _s.saved.append([slot, None])
+
+
+state = {}
+
+
 def _reset(namespace=None):
-    global world
+    global world, state
     _core_reset(namespace)
+    state = {}
+    if _GAME_DATA["tables"] and namespace is not None:
+        namespace.setdefault("data", data)   # 블록이 만든 코드가 data.표[줄].칸 으로 읽어요
     _s.world = world = World()
     _s.scene = None
     _s.next_scene = None
