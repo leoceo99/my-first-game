@@ -4,14 +4,31 @@
     "UserPromptSubmit": [
       {
         "hooks": [
-          { "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/korean-reminder.sh\"" }
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/korean-reminder.sh\""
+          }
         ]
       }
     ],
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/korean-reminder.sh\" | sed 's/UserPromptSubmit/SessionStart/'" }
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/korean-reminder.sh\" | sed 's/UserPromptSubmit/SessionStart/'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/game-check.sh\"",
+            "timeout": 180
+          }
         ]
       }
     ]
