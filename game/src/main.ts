@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildDummy, buildWorld, DUMMY } from './engine/world';
 import { applyLook, setPostFx } from './engine/look';
+import { pickLook } from './sim/look';
 import { buildRig, BLADE_BASE, BLADE_TIP } from './engine/rig';
 import { CameraRig } from './engine/camera';
 import { Input, isTyping } from './engine/input';
@@ -23,6 +24,7 @@ import { t, type StringTable } from './sim/strings';
 import ko from '../data/strings/ko.json';
 import swordData from '../data/combat/longsword_basic.json';
 
+declare const __DEFAULT_LOOK__: string; // vite.config.ts의 define
 const S = ko as StringTable;
 const SWORD = swordData as unknown as SwordSet;
 const $ = (id: string) => document.getElementById(id)!;
@@ -43,7 +45,8 @@ const auto = new AutoQuality(picked.source === 'default' && !params.has('bench')
 const renderer = new THREE.WebGLRenderer({ antialias: startAntialias, preserveDrawingBuffer: true });
 app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-applyLook(renderer, scene); // 사실적 조명·그림자·톤 매핑·안개 (engine/look.ts)
+const lookPreset = pickLook(params.get('look') ?? __DEFAULT_LOOK__); // 주소의 ?look=day|dusk (견본 2안)
+const look = applyLook(renderer, scene, lookPreset); // 사실적 조명·하늘·안개·후처리 (engine/look.ts)
 const cam = new THREE.PerspectiveCamera(62, app.clientWidth / app.clientHeight, 0.05, 150);
 const obstacles = buildWorld(scene);
 const dummy = buildDummy(scene);
@@ -321,6 +324,7 @@ function loop(now: number) {
   const roll = player.onGround ? Math.sin(ph) * 0.012 * amount : 0;
   rig.update(player, dt, bobY, roll);
   hero.setFirstPerson(!rig.showBody);
+  look.sky.position.copy(cam.position);
   renderer.render(scene, cam);
 
   meter.tick(now);
@@ -341,7 +345,7 @@ function loop(now: number) {
   }
   // 자동 테스트가 읽는 상태값
   (window as unknown as { __game: object }).__game = {
-    frames, fps: meter.fps, camera: rig.mode, quality, perf: perf.summary(), drawCalls: info.calls, triangles: info.triangles,
+    frames, fps: meter.fps, look: lookPreset.id, camera: rig.mode, quality, perf: perf.summary(), drawCalls: info.calls, triangles: info.triangles,
     shadows: renderer.shadowMap.enabled, pixelRatio: renderer.getPixelRatio(), benching: !!bench && !bench.done,
     player: { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, onGround: player.onGround, speed },
     surface, steps: { ...steps }, swordDrawn, attack: attack?.clipId ?? null, hits,

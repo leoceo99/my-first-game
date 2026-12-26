@@ -210,6 +210,9 @@ export function mat(kind: Kind, rx = 1, ry = rx, tint?: number): THREE.MeshStand
   return m;
 }
 
+/** 창문 유리: 빛을 내는 단색(낮엔 어두운 유리, 해 질 녘엔 불빛). 색은 look.ts가 견본 설정대로 정한다 */
+export const windowMat = new THREE.MeshBasicMaterial({ color: 0x1b2229 });
+
 /** 물체 하나(그림자 주고받음). 외곽선 없음. */
 export function solid(geo: THREE.BufferGeometry, material: THREE.Material, cast = true) {
   const m = new THREE.Mesh(geo, material);
