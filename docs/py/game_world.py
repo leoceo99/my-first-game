@@ -18,6 +18,11 @@ _BODIES = (None, "dynamic", "static", "kinematic")
 _BODY_HELP = "body 는 None(물리 없음), 'dynamic'(움직이고 부딪힘), 'static'(벽·바닥), 'kinematic'(움직이는 발판) 중 하나예요"
 
 
+def _hyp(a, b):
+    """물리용 길이. math.hypot 대신 sqrt(a*a+b*b) — JS 엔진 바탕(engine-core/physics.js)과 마지막 자리까지 같게."""
+    return _math.sqrt(a * a + b * b)
+
+
 def _call_arity(fn):
     """update 가 dt 를 받는지 (update(dt) / update()) 알아내요."""
     try:
@@ -918,7 +923,7 @@ class World:
                 a.vx *= f
                 a.vy *= f
             if a.max_speed:
-                sp = _math.hypot(a.vx, a.vy)
+                sp = _hyp(a.vx, a.vy)
                 if sp > a.max_speed:
                     a.vx, a.vy = a.vx / sp * a.max_speed, a.vy / sp * a.max_speed
             dx, dy = a.vx * h, a.vy * h
@@ -1071,7 +1076,7 @@ class World:
                     continue
                 if ref is not None and ref.shape == "circle":
                     ddx, ddy = a.x - ref.x, a.y - ref.y
-                    d = _math.hypot(ddx, ddy)
+                    d = _hyp(ddx, ddy)
                     pen = rad + ref.w * 0.5 - d
                     if pen <= 0:
                         continue
@@ -1162,7 +1167,7 @@ class World:
         ac, bc = a.shape == "circle", b.shape == "circle"
         if ac and bc:
             dx, dy = b.x - a.x, b.y - a.y
-            d = _math.hypot(dx, dy)
+            d = _hyp(dx, dy)
             pen = a.w * 0.5 + b.w * 0.5 - d
             if pen <= 0:
                 return
@@ -1173,7 +1178,7 @@ class World:
             px = clamp(c.x, rr.x - hw, rr.x + hw)
             py = clamp(c.y, rr.y - hh, rr.y + hh)
             dx, dy = c.x - px, c.y - py
-            d = _math.hypot(dx, dy)
+            d = _hyp(dx, dy)
             rad = c.w * 0.5
             if d >= rad:
                 return
