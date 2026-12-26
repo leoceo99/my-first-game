@@ -1,6 +1,9 @@
 {
-  "life": { "type": "int", "scope": "run", "range": [1, 3], "default": 1, "desc": "지금 몇 번째 삶인가 (되감기마다 1 증가)" },
-  "trust": { "type": "int", "scope": "life", "per": "character", "range": [-3, 3], "desc": "인물별 신뢰. 되감기면 0" },
-  "knows.장로의아들": { "type": "bool", "scope": "meta", "default": false, "desc": "[시험 장면 전용] 우물가의 두 사람 중 하나가 장로의 아들임을 주인공이 앎. 되감겨도 남는다" },
-  "SURE": { "type": "list", "scope": "life", "default": [], "desc": "주인공이 입으로 단정한 것들 (의심 설계 5절)" }
+  "life": {"type": "int", "scope": "run", "range": [1, 3], "default": 1, "desc": "지금 몇 번째 삶인가 (되감기마다 1 증가)"},
+  "trust": {"type": "int", "scope": "life", "per": "character", "range": [-3, 3], "desc": "인물별 신뢰. 되감기면 0"},
+  "knows.장로의아들": {"type": "bool", "scope": "meta", "default": false, "desc": "[시험 장면 전용] 우물가의 두 사람 중 하나가 장로의 아들임을 주인공이 앎. 되감겨도 남는다"},
+  "SURE": {"type": "list", "scope": "life", "default": [], "desc": "주인공이 입으로 단정한 것들 (의심 설계 5절)"},
+  "FAMILY_OK": {"type": "list", "scope": "run", "default": [], "desc": "결정 노드에서 4계열 결과가 OK였던 기록 '장면ID|계열|상대' (의심 설계 5절, docs/12 3-4 familyResult)"},
+  "FAMILY_FAIL": {"type": "list", "scope": "run", "default": [], "desc": "결정 노드에서 4계열 결과가 FAIL이었던 기록 '장면ID|계열|상대'"},
+  "cnt.c900_q": {"type": "int", "scope": "scene", "range": [0, 99], "default": 0, "desc": "[시험 인물 전용] 이 장면에서 C-900에게 질문한 횟수(인물 카드 counters가 자동으로 셈)"}
 }

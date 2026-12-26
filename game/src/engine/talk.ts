@@ -1,8 +1,8 @@
-// 대화 상자 (E-2): 주관식 입력 + "말 고르기" 버튼. 규칙은 sim/dialogue, 여기는 화면만 다룬다.
+// 대화 상자 (E-2, 2-5 확정판 형식): 주관식 입력 + "말 고르기" 버튼. 규칙은 sim/dialogue, 여기는 화면만 다룬다.
 import { t, type StringTable } from '../sim/strings';
 import { DialogueState, SceneRunner, type Turn } from '../sim/dialogue/runtime';
-import { matchIntent } from '../sim/dialogue/match';
-import { CHARACTERS, choiceText, examplesFor, FLAGS, INTENTS, KO } from '../sim/dialogue/data';
+import { isEmptyInput, matchIntent } from '../sim/dialogue/match';
+import { characterName, choiceText, DIALOGUE_DATA, examplesFor, FLAGS, KO } from '../sim/dialogue/data';
 import type { Scene } from '../sim/dialogue/types';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -37,7 +37,7 @@ export class TalkUI {
     $('talk-log').textContent = '';
     this.shown.length = 0;
     $('talk').hidden = false;
-    this.runner = new SceneRunner(this.scene, INTENTS, this.state);
+    this.runner = new SceneRunner(this.scene, DIALOGUE_DATA, this.state);
     this.show(this.runner.begin());
     ($('talk-input') as HTMLInputElement).focus();
   }
@@ -48,16 +48,17 @@ export class TalkUI {
     this.runner = null;
   }
 
-  /** 입력한 말 → 임시 매칭기로 의도 하나 (결과는 플레이어에게 숨긴다: docs/08 A안) */
+  /** 입력한 말 → 빈 입력이면 게임 규칙, 아니면 임시 매칭기로 의도 하나 (결과는 플레이어에게 숨긴다: docs/08 A안).
+   *  매칭은 공통 60개 전부를 본다: 일반 장면에서 ★ 의도가 맞으면 실행기가 그 계열로 보낸다(docs/12 4절 f). */
   private sayTyped(): void {
     const input = $('talk-input') as HTMLInputElement;
     const text = input.value.trim();
     if (!this.runner || this.runner.ended) return;
-    const ask = this.scene.nodes[this.runner.currentNode].ask!;
-    const m = matchIntent(text, this.examples, new Set(this.runner.allowed(ask).keys()));
     input.value = '';
     this.player(text || '…');
-    this.show(this.runner.answer(m.intent));
+    if (isEmptyInput(text)) { this.show(this.runner.answerEmpty()); return; }
+    const m = matchIntent(text, this.examples, this.runner.matchable(), this.runner.threshold);
+    this.show(this.runner.answer(m.intent, text));
   }
 
   private choose(intent: string): void {
@@ -84,7 +85,7 @@ export class TalkUI {
   private show(turn: Turn): void {
     for (const l of turn.lines) {
       this.shown.push(l.id);
-      const name = CHARACTERS[l.speaker]?.name ?? l.speaker;
+      const name = characterName(l.speaker);
       this.line(name, l.id ? KO[l.id]?.text ?? `[${l.id}]` : t(this.S, 'ui.talk.silence'), 'npc');
     }
     const box = $('talk-choices');

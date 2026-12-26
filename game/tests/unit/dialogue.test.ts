@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate, parseEffect, parseExpr, specificity } from '../../src/sim/dialogue/expr';
 import { DialogueState, SceneRunner } from '../../src/sim/dialogue/runtime';
-import { matchIntent } from '../../src/sim/dialogue/match';
+import { isEmptyInput, matchIntent } from '../../src/sim/dialogue/match';
 import { checkAll, checkScene, type CheckContext } from '../../src/sim/dialogue/check';
-import { CHARACTERS, examplesFor, FLAGS, INTENTS, KO, SCENE_TABLES, SCENES } from '../../src/sim/dialogue/data';
+import { CHARACTERS, DICTIONARY, examplesFor, FLAGS, INTENTS, KO, SCENE_TABLES, SCENES } from '../../src/sim/dialogue/data';
 import type { Scene } from '../../src/sim/dialogue/types';
 
-const ctx: CheckContext = { ledger: FLAGS, characters: CHARACTERS, intents: INTENTS, locales: { ko: KO } };
+const ctx: CheckContext = { ledger: FLAGS, characters: CHARACTERS, intents: INTENTS, dictionary: DICTIONARY, locales: { ko: KO } };
 const scene = SCENES[0];
 const clone = (): Scene => JSON.parse(JSON.stringify(scene));
 
@@ -63,10 +63,17 @@ describe('장면 실행 (시험 장면: 밤의 우물)', () => {
     expect(a.node).toBe('q1');
     expect(r.answer(null).node).toBe('q2');
   });
-  it('받지 않는 의도(중요 장면 전용 ★)는 못 알아들은 것으로 본다', () => {
+  it('받지 않는 의도(중요 장면 전용 ★)는 계열로만 읽는다 (docs/12 확정판 4절 f)', () => {
     const r = new SceneRunner(scene, INTENTS, new DialogueState(FLAGS));
     r.begin();
-    expect(r.answer('confess').lines[0].id).toBe('scene.test.elder_night.c900_q1_again');
+    const t = r.answer('confess'); // 믿는다 계열, common50 밖
+    expect(t.lines[0].id).toBe('scene.test.elder_night.c900_f_trust_01'); // 의도별 반응 없이 계열 기본 반응
+    expect(t.node).toBe('q2');
+  });
+  it('모르는 의도 ID는 되묻는다', () => {
+    const r = new SceneRunner(scene, INTENTS, new DialogueState(FLAGS));
+    r.begin();
+    expect(r.answer('없는의도').lines[0].id).toBe('scene.test.elder_night.c900_q1_again');
   });
   it('예외(byIntent)가 계열 기본보다 먼저: 단정·고발은 SURE에 남고 차가운 끝', () => {
     const st = new DialogueState(FLAGS);
@@ -90,7 +97,7 @@ describe('장면 실행 (시험 장면: 밤의 우물)', () => {
     expect(t.lines.map((l) => l.id)).toEqual(['scene.test.elder_night.c900_echo', 'scene.test.elder_night.c900_03']);
     // 이전 삶의 기억이 있으면 장면 전용 의도(아들 지목)가 열린다
     r.answer('deflect'); // 숨긴다 → 둘째 질문
-    const end = r.answer('name_son');
+    const end = r.answer('scene:name_son');
     expect(end.lines.map((l) => l.id)).toEqual(['scene.test.elder_night.c900_r2_son', 'scene.test.elder_night.c900_end_son']);
   });
   it('한 삶 안에서 같은 말을 두 번 하지 않는다 (같은 계열 두 번 → 두 번째 기본 반응)', () => {
@@ -111,15 +118,17 @@ describe('임시 의도 매칭', () => {
   it('예문과 비슷한 말은 맞히고, 빈 입력은 침묵, 엉뚱한 말은 못 알아들음', () => {
     expect(matchIntent('도와주시겠소?', ex).intent).toBe('ask_help');
     expect(matchIntent('고맙소 정말', ex).intent).toBe('thank');
-    expect(matchIntent('', ex).intent).toBe('silence');
-    expect(matchIntent('ㅋ', ex).intent).toBe('silence');
+    // 빈 입력은 의도가 아니라 게임 규칙(answerEmpty)으로 따로 받는다
+    expect(isEmptyInput('')).toBe(true);
+    expect(isEmptyInput(' … ')).toBe(true);
+    expect(isEmptyInput('네')).toBe(false); // 한 글자는 빈 입력이 아니다
     expect(matchIntent('양자역학 컴퓨터 주식', ex).intent).toBeNull();
   });
   it('허용된 의도만 본다', () => {
     expect(matchIntent('도와주시겠소?', ex, new Set(['thank', 'silence'])).intent).not.toBe('ask_help');
   });
   it('장면 전용 의도도 예문으로 알아듣는다', () => {
-    expect(matchIntent('그중 하나는 장로님 아들이었소', ex).intent).toBe('name_son');
+    expect(matchIntent('그중 하나는 장로님 아들이었소', ex).intent).toBe('scene:name_son');
   });
 });
 
@@ -165,9 +174,12 @@ describe('대화 검사기', () => {
     expect(e).toMatch(/목록\(list\)이 아니라/);
     expect(e).toMatch(/세 삶 반복 대사가 2줄/);
   });
-  it('의도 사전은 60개, 계열마다 15개, 중요 10개', () => {
+  it('의도 사전은 60개(계열 16·14·14·16, D3 수정안), 중요 10개, 대답 묶음 약 20개', () => {
     expect(INTENTS).toHaveLength(60);
-    for (const f of ['믿는다', '따진다', '떠본다', '숨긴다']) expect(INTENTS.filter((i) => i.family === f)).toHaveLength(15);
+    const counts = Object.fromEntries(['믿는다', '따진다', '떠본다', '숨긴다'].map((f) => [f, INTENTS.filter((i) => i.family === f).length]));
+    expect(counts).toEqual({ 믿는다: 16, 따진다: 14, 떠본다: 14, 숨긴다: 16 });
+    expect(Object.keys(DICTIONARY.replyGroups).length).toBeGreaterThanOrEqual(15);
+    expect(Object.keys(DICTIONARY.replyGroups).length).toBeLessThanOrEqual(25);
     expect(INTENTS.filter((i) => i.tier === 'important')).toHaveLength(10);
   });
 });

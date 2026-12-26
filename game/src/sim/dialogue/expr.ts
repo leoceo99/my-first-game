@@ -1,6 +1,6 @@
-// 대화 장면의 조건·효과 식 (docs/12 3-5). 작은 규칙 언어: 함수 정의·반복 없음 → 검사기가 미리 모두 해석할 수 있다.
-// 조건 예: trust(C-900) > 0 && knows('우물가의두사람') || life == 2
-// 효과 예: set PIECE_T = '甲만' · trust(C-900) += 1 · add SURE '범인=방앗간' · set knows.우물가의두사람 = true
+// 대화 장면의 조건·효과 식 (docs/12 확정판 3-5). 작은 규칙 언어: 정해 둔 읽기 함수만, 함수 정의·반복 없음 → 검사기가 미리 모두 해석할 수 있다.
+// 조건 예: trust(C-900) > 0 && knows('우물가의두사람') || life == 2 · resolve 줄: intent == 'truth' && !has('열쇠')
+// 효과 예: set PIECE_T = '甲만' · trust(C-900) += 1 · cnt.c900_q += 1 · add SURE '범인=방앗간' · set knows.우물가의두사람 = true
 
 export type Value = number | string | boolean | string[];
 
@@ -11,13 +11,20 @@ export type Expr =
   | { k: 'name'; name: string }
   | { k: 'trust'; who: string }
   | { k: 'knows'; what: string }
+  | { k: 'has'; what: string }
   | { k: 'not'; e: Expr }
   | { k: 'bin'; op: '&&' | '||' | '==' | '!=' | '<' | '<=' | '>' | '>='; a: Expr; b: Expr };
 
 export type Effect =
   | { k: 'set'; name: string; value: Expr }
   | { k: 'trust'; who: string; delta: number }
-  | { k: 'add'; name: string; value: string };
+  | { k: 'add'; name: string; value: string }
+  | { k: 'inc'; name: string; delta: number };
+
+/** 장부 밖의 내장 변수 (docs/12 3-5). intent·family는 resolve 줄에서만 뜻이 있다 */
+export const BUILTIN_VARS = ['intent', 'family', 'input.empty'] as const;
+/** 이름은 정했지만 아직 실행기가 없는 읽기 함수 (docs/12 3-5 "예약") */
+const RESERVED_FNS = ['said', 'heard'];
 
 export class ExprError extends Error {}
 
@@ -91,11 +98,12 @@ class Parser {
       if (arg.t !== 'id') throw new ExprError(`trust()에는 인물 ID(C-000)가 와야 함: ${this.src}`);
       return { k: 'trust', who: arg.v };
     }
-    if (fn === 'knows') {
-      if (arg.t !== 'str') throw new ExprError(`knows()에는 '따옴표 이름'이 와야 함: ${this.src}`);
-      return { k: 'knows', what: arg.v };
+    if (fn === 'knows' || fn === 'has') {
+      if (arg.t !== 'str') throw new ExprError(`${fn}()에는 '따옴표 이름'이 와야 함: ${this.src}`);
+      return { k: fn, what: arg.v };
     }
-    throw new ExprError(`쓸 수 없는 함수 '${fn}' (trust·knows만 가능): ${this.src}`);
+    if (RESERVED_FNS.includes(fn)) throw new ExprError(`'${fn}()'은(는) 이름만 정해 둔 예약 함수 — 아직 쓸 수 없음 (docs/12 3-5): ${this.src}`);
+    throw new ExprError(`쓸 수 없는 함수 '${fn}' (trust·knows·has만 가능): ${this.src}`);
   }
 }
 
@@ -117,14 +125,17 @@ export function parseEffect(src: string): Effect {
   if (m) return { k: 'trust', who: m[1], delta: (m[2] === '-' ? -1 : 1) * Number(m[3]) };
   m = s.match(/^add\s+(\S+)\s+'([^']*)'$/);
   if (m) return { k: 'add', name: m[1], value: m[2] };
-  throw new ExprError(`효과 형식이 아님 (set · trust() += · add 만 가능): ${src}`);
+  m = s.match(/^([^\s(]+)\s*([+-])=\s*(\d+)$/);
+  if (m && ID_RE.test(m[1])) return { k: 'inc', name: m[1], delta: (m[2] === '-' ? -1 : 1) * Number(m[3]) };
+  throw new ExprError(`효과 형식이 아님 (set · trust() += · 이름 += · add 만 가능): ${src}`);
 }
 
 /** 식이 읽는 이름들 (검사기용) */
-export function refsOf(e: Expr, out: { names: string[]; chars: string[] } = { names: [], chars: [] }) {
+export function refsOf(e: Expr, out: { names: string[]; chars: string[]; vars: string[] } = { names: [], chars: [], vars: [] }) {
   switch (e.k) {
-    case 'name': out.names.push(e.name); break;
+    case 'name': ((BUILTIN_VARS as readonly string[]).includes(e.name) ? out.vars : out.names).push(e.name); break;
     case 'knows': out.names.push(`knows.${e.what}`); break;
+    case 'has': out.names.push(`has.${e.what}`); break;
     case 'trust': out.chars.push(e.who); break;
     case 'not': refsOf(e.e, out); break;
     case 'bin': refsOf(e.a, out); refsOf(e.b, out); break;
@@ -142,6 +153,7 @@ export function evaluate(e: Expr, env: EvalEnv): Value {
     case 'num': case 'str': case 'bool': return e.v;
     case 'name': return env.get(e.name) ?? false;
     case 'knows': return env.get(`knows.${e.what}`) === true;
+    case 'has': return env.get(`has.${e.what}`) === true;
     case 'trust': return env.trust(e.who);
     case 'not': return !truthy(evaluate(e.e, env));
     case 'bin': {

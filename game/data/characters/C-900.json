@@ -1,6 +1,47 @@
 {
   "id": "C-900",
   "name": "마을 장로 (시험용)",
+  "nameId": "char.c900.name",
+  "canon": false,
+  "origins": [
+    "test"
+  ],
   "binding": "없음",
+  "voice": [
+    "짧게 끊는 말",
+    "반말",
+    "의심이 많음"
+  ],
+  "neverSay": [
+    {
+      "words": [
+        "대악마"
+      ]
+    }
+  ],
+  "confusablePairs": [
+    [
+      "truth",
+      "lie"
+    ]
+  ],
+  "familyBias": {
+    "믿는다": "누그러짐",
+    "따진다": "노여움",
+    "떠본다": "경계",
+    "숨긴다": "눈치챔"
+  },
+  "unclearLine": "char.c900.unclear",
+  "counters": [
+    {
+      "name": "cnt.c900_q",
+      "counts": [
+        "group:question",
+        "ask_back"
+      ],
+      "scope": "scene"
+    }
+  ],
+  "home": "place.test.well_square",
   "doc": "시험용 인물 — 정식 인물 카드 없음. C-900번대는 개발 시험 전용으로 비워 둔다(정사 아님)."
 }
