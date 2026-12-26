@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Obstacle } from '../sim/player';
 import { PLAZA, ROAD_HALF_WIDTH } from '../sim/surface';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mat, solid } from './materials';
+import { mat, solid, windowMat } from './materials';
 
 /** 점검용 작은 중세 마을: 흙길, 집 6채, 나무, 우물. 기본 도형 + 코드로 만든 사실적 질감(외부 에셋 없음). 조명·안개는 look.ts. */
 export function buildWorld(scene: THREE.Scene): Obstacle[] {
@@ -44,6 +44,16 @@ export function buildWorld(scene: THREE.Scene): Obstacle[] {
     const door = solid(new THREE.BoxGeometry(0.9, 1.6, 0.06), mat('wood', 1, 1));
     door.position.set(x + (x < 0 ? w / 2 + 0.04 : -w / 2 - 0.04), 0.8, z);
     door.rotation.y = Math.PI / 2;
+    // 길 쪽 벽의 창문 2개(나무 틀 + 유리). 해 질 녘엔 불빛이 켜진다
+    const side = x < 0 ? 1 : -1;
+    for (const dz of [-d * 0.3, d * 0.3]) {
+      const frame = solid(new THREE.BoxGeometry(0.06, 0.78, 0.68), mat('wood', 1, 1), false);
+      frame.position.set(x + side * (w / 2 + 0.03), 1.45, z + dz);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.66), windowMat);
+      glass.position.set(x + side * (w / 2 + 0.065), 1.45, z + dz);
+      glass.rotation.y = side * Math.PI / 2;
+      scene.add(frame, glass);
+    }
     scene.add(wall, base, beam, roof, chimney, door);
     obstacles.push({ kind: 'box', x, z, hw: w / 2, hd: d / 2 });
   }
