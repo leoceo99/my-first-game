@@ -11,6 +11,7 @@
  */
 import { GameLoop, showStill } from "./js/game/loop.js";
 import { askAsync, askSync } from "./js/ai.js";
+import { World as CoreWorld } from "./js/engine-core/physics.js";
 
 let pyodide = null;
 let runFn = null;
@@ -98,6 +99,8 @@ async function init({ bases, runnerUrls }) {
         fetchRunner(runnerUrls.map((u) => u.replace("runner.", "game."))),
         fetchRunner(runnerUrls.map((u) => u.replace("runner.", "game_world."))),
       ]);
+      // 엔진 바탕(B4.1 한 벌): game_world.py 가 import 할 때 찾아요. 물리는 JS 바탕이 해요
+      pyodide.registerJsModule("_bulssi_core", { World: CoreWorld });
       pyodide.globals.get("install_game")(gameSource, worldSource);
       // import turtle (py/turtle.py): 게임 엔진 위에서 거북이 그림을 그려요
       pyodide.globals.get("install_turtle")(await fetchRunner(runnerUrls.map((u) => u.replace("runner.", "turtle."))));

@@ -670,7 +670,7 @@
    "name": "sound",
    "group": "소리",
    "kind": "function",
-   "ko": "소리 내기. 들어 있는 소리: coin, jump, hit, boom, laser, powerup, click. 소리 파일 주소도 돼요.",
+   "ko": "소리 내기. 들어 있는 소리: coin, jump, hit, boom, laser, powerup, click.",
    "py": "game.sound",
    "cpp": "game::sound",
    "phase": 1,

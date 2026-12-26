@@ -363,8 +363,9 @@ export const GAME_BUILTINS = {
 
   // ---------- 소리 ----------
   game_sound: B(T.void, [TEXT, D], (rt, [name, vol], line) => {
-    if (!SOUNDS.includes(name) && !name.includes("/") && !name.includes(".")) {
-      throw runtimeError(line, `"${name}" 소리는 없어요`, `들어 있는 소리: ${SOUNDS.join(", ")} (소리 파일 주소도 돼요)`);
+    // 들어 있는 소리, 사운드실에서 만든 소리 이름(D1.5.2 — 예: "hero.jump"), 소리 파일 주소 모두 돼요. 빈칸만 안 돼요.
+    if (!name || /\s/.test(name)) {
+      throw runtimeError(line, "소리 이름에는 빈칸이 없어야 해요", `예: "hero.jump", "내점프". 들어 있는 소리: ${SOUNDS.join(", ")}`);
     }
     gameOf(rt).sounds.push(["sound", name, ensureRange(num(vol, 1), 0, 2)]);
   }, 1),

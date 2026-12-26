@@ -171,3 +171,15 @@ int main() {
   assert.equal(frame.cmds[0][4], 200);   // 크기를 안 주면 도화지 크기
   result.session.end("stopped");
 });
+
+test("C++: 사운드실 소리 이름(D1.5.2)과 빈칸 규칙", () => {
+  const ok = run(`#include "game.h"
+void draw() { game::sound("hero.jump"); game::sound("내점프", 0.5); }
+int main() { return 0; }`, "cpp");
+  assert.equal(ok.result.status, "game");
+  assert.deepEqual(ok.result.session.step(1 / 60, { frame: 1 }).sounds, [["sound", "hero.jump", 1], ["sound", "내점프", 0.5]]);
+  const bad = run(`#include "game.h"
+int main() { game::sound("내 점프"); return 0; }`, "cpp");
+  assert.equal(bad.result.status, "error");
+  assert.match(bad.result.error.title, /빈칸/);
+});

@@ -18,6 +18,17 @@ _BODIES = (None, "dynamic", "static", "kinematic")
 _BODY_HELP = "body 는 None(물리 없음), 'dynamic'(움직이고 부딪힘), 'static'(벽·바닥), 'kinematic'(움직이는 발판) 중 하나예요"
 
 
+# 엔진 바탕(B4.1 한 벌): 브라우저(Pyodide) 안에서는 물리를 JS 바탕(docs/js/engine-core/physics.js)이 해요.
+# 보통 파이썬(시험)에는 바탕이 없어서 아래 파이썬 물리로 돌아요 — 둘은 마지막 자리까지 같은 값을 내요
+# (tests/apps/dev/core-physics.test.mjs). 바탕 시험 5·6번이 통과하기 전엔 파이썬 물리를 지우지 않아요.
+try:
+    from _bulssi_core import World as _CoreWorld   # 일꾼(worker.js)이 등록해요
+except ImportError:
+    _CoreWorld = None
+_BODY_NUM = {None: 0, "dynamic": 1, "static": 2, "kinematic": 3}
+_uid_count = [0]
+
+
 def _hyp(a, b):
     """물리용 길이. math.hypot 대신 sqrt(a*a+b*b) — JS 엔진 바탕(engine-core/physics.js)과 마지막 자리까지 같게."""
     return _math.sqrt(a * a + b * b)
@@ -141,6 +152,8 @@ class Actor:
         self._carrier = None      # 올라타 있는 움직이는 발판
         self._support = False     # 이번 물리 걸음에 바닥(벽·지도·테두리)에 받쳐졌는지
         self._dx = self._dy = 0.0
+        _uid_count[0] += 1
+        self._uid = _uid_count[0]   # 바탕이 닿기 짝을 이어 기억할 때 쓰는 번호
         self._anim = None
         cls = type(self)
         self._has_update = cls.update is not Actor.update
@@ -415,6 +428,7 @@ class Tilemap:
         self.oneway = set(str(oneway))
         self.solid = set(self._looks) - self.oneway if solid is None else set(str(solid))
         _s.map_count += 1
+        self._version = 0         # 칸이 바뀔 때마다 늘어요 (바탕에 지도를 다시 보낼지)
         self.id = _s.map_count
         self._req = ["tilemap", self.id, ["".join(r) for r in self._grid], self.size, self._looks]
         self._req_list = _s.requests   # 같은 프레임 안의 set() 은 부탁을 따로 보내지 않고 이 부탁을 고쳐요
@@ -454,6 +468,7 @@ class Tilemap:
             raise IndexError(f"지도 밖이에요: ({col}, {row})")
         if self._grid[row][col] != ch:
             self._grid[row][col] = ch
+            self._version += 1
             if self._req_list is _s.requests:
                 self._req[2][row] = "".join(self._grid[row])
             else:
@@ -701,6 +716,8 @@ class World:
         self._particles = []
         self._handlers = []
         self._pairs = set()
+        self._core = None          # JS 바탕 세계 (있을 때만)
+        self._core_maps = None
 
     # ----- 설정 -----
     @property
@@ -879,13 +896,16 @@ class World:
         for a in self.actors:
             a.on_ground = a.on_ceiling = False
             a.on_wall = 0
-        n = max(1, int(_math.ceil(dt / _STEP - 1e-9)))
-        h = dt / n
-        statics = [a for a in self.actors if a.body == "static" and not a.sensor]
-        grid = _grid(statics) if statics else {}
-        for _ in range(n):
-            self._physics(h, grid)
-        self._events()
+        if _CoreWorld is not None:
+            self._core_step(dt)
+        else:
+            n = max(1, int(_math.ceil(dt / _STEP - 1e-9)))
+            h = dt / n
+            statics = [a for a in self.actors if a.body == "static" and not a.sensor]
+            grid = _grid(statics) if statics else {}
+            for _ in range(n):
+                self._physics(h, grid)
+            self._events()
         self._purge()
         if self._particles:
             self._step_particles(dt)
@@ -1234,6 +1254,64 @@ class World:
         elif nx < -0.5:
             a.on_wall, b.on_wall = -1, 1
 
+    # ----- JS 바탕으로 물리 -----
+    def _core_step(self, dt):
+        """물체 값을 칸마다 배열로 통째로 바탕에 넘기고(부르기 몇 번), 물리를 돌린 뒤 통째로 받아요."""
+        import array as _array
+        c = self._core
+        if c is None:
+            c = self._core = _CoreWorld.new(64)
+        acts = self.actors
+        n = len(acts)
+        c.load(n)
+        c.gx, c.gy = self._gravity
+        b = self._bounds
+        c.bounds = None if b is None else _to_js_list(b)
+        key = [(id(m), m._version) for m in self.maps]
+        if key != self._core_maps:
+            self._core_maps = key
+            c.setMaps(_to_js_list([_to_js_obj(rows=["".join(r) for r in m._grid], size=m.size, solid="".join(sorted(m.solid)),
+                                                  oneway="".join(sorted(m.oneway)), x=m.x, y=m.y) for m in self.maps]))
+        if n:
+            index = {id(a): i for i, a in enumerate(acts)}
+            D = _array.array
+            put = (
+                ("x", "d", [a.x for a in acts]), ("y", "d", [a.y for a in acts]),
+                ("vx", "d", [a.vx for a in acts]), ("vy", "d", [a.vy for a in acts]),
+                ("w", "d", [a.w for a in acts]), ("h", "d", [a.h for a in acts]),
+                ("gravity", "d", [a.gravity for a in acts]), ("bounce", "d", [a.bounce for a in acts]),
+                ("friction", "d", [a.friction for a in acts]), ("drag", "d", [a.drag for a in acts]),
+                ("mass", "d", [a.mass for a in acts]), ("maxSpeed", "d", [a.max_speed or 0.0 for a in acts]),
+                ("uid", "d", [a._uid for a in acts]),
+                ("body", "B", [_BODY_NUM[a.body] for a in acts]), ("shape", "B", [a.shape == "circle" for a in acts]),
+                ("sensor", "B", [a.sensor for a in acts]), ("oneway", "B", [a.oneway for a in acts]),
+                ("support", "B", [a._support for a in acts]),
+                ("carrier", "i", [index.get(id(a._carrier), -1) if a._carrier is not None else -1 for a in acts]),
+            )
+            for field, code, values in put:
+                getattr(c, field).subarray(0, n).assign(D(code, values))
+        want = bool(self._handlers) or any(a._has_hit for a in acts)
+        c.step(dt, _to_js_obj(events=want))
+        if n:
+            D = _array.array
+            got = {}
+            for field, code in (("x", "d"), ("y", "d"), ("vx", "d"), ("vy", "d"), ("dx", "d"), ("dy", "d"),
+                                ("onGround", "B"), ("onCeiling", "B"), ("onWall", "b"), ("support", "B"), ("carrier", "i")):
+                buf = D(code, bytes(n * D(code).itemsize))
+                getattr(c, field).subarray(0, n).assign_to(buf)
+                got[field] = buf
+            X, Y, VX, VY, DX, DY = got["x"], got["y"], got["vx"], got["vy"], got["dx"], got["dy"]
+            G, CE, WL, SP, CA = got["onGround"], got["onCeiling"], got["onWall"], got["support"], got["carrier"]
+            for i, a in enumerate(acts):
+                a.x, a.y, a.vx, a.vy, a._dx, a._dy = X[i], Y[i], VX[i], VY[i], DX[i], DY[i]
+                a.on_ground, a.on_ceiling, a.on_wall, a._support = bool(G[i]), bool(CE[i]), WL[i], bool(SP[i])
+                a._carrier = acts[CA[i]] if CA[i] >= 0 else None
+        if want:
+            pairs = c.beginPairs.to_py()
+            self._dispatch([(acts[p[0]], acts[p[1]]) for p in pairs])
+        else:
+            self._pairs = set()
+
     def _events(self):
         handlers = self._handlers
         if not handlers and not any(a._has_hit for a in self.actors):
@@ -1255,6 +1333,10 @@ class World:
                     if key not in self._pairs:
                         order.append((a, b))
         self._pairs = cur
+        self._dispatch(order)
+
+    def _dispatch(self, order):
+        handlers = self._handlers
         for a, b in order:
             if not (a.alive and b.alive):
                 continue
@@ -1296,6 +1378,17 @@ class World:
 
     def __repr__(self):
         return f"<World 물체 {len(self.actors)}개, 지도 {len(self.maps)}개>"
+
+
+def _to_js_list(v):
+    from pyodide.ffi import to_js
+    return to_js(list(v))
+
+
+def _to_js_obj(**kw):
+    from pyodide.ffi import to_js
+    from js import Object
+    return to_js(kw, dict_converter=Object.fromEntries)
 
 
 def _current_world():

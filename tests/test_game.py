@@ -222,3 +222,27 @@ class GameLoopTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SoundNameTest(unittest.TestCase):
+    """D1.5.2: 사운드실에서 만든 소리를 이름으로 불러요 (game.sound("hero.jump"), game.sound("내점프"))."""
+
+    def tearDown(self):
+        runner.game_end("stopped")
+
+    def test_project_sound_names_and_space_rule(self):
+        result, _ = start("""
+            import game
+            def draw():
+                game.sound("hero.jump.land")
+                game.sound("내점프", 0.5)
+        """)
+        self.assertEqual(result["status"], "game")
+        self.assertEqual(step()["sounds"], [["sound", "hero.jump.land", 1.0], ["sound", "내점프", 0.5]])
+        runner.game_end("stopped")
+        result, _ = start("""
+            import game
+            game.sound("내 점프")
+        """)
+        self.assertEqual(result["status"], "error")
+        self.assertIn("빈칸", result["error"]["message"])

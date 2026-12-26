@@ -394,10 +394,11 @@ def touch_controls(on=True, buttons=("A", "B")):
 # ---------- 소리 ----------
 
 def sound(name, volume=1.0):
-    """소리 내기. 들어 있는 소리: coin, jump, hit, boom, laser, powerup, click. 소리 파일 주소도 돼요."""
+    """소리 내기. 들어 있는 소리: coin, jump, hit, boom, laser, powerup, click.
+    사운드실에서 만든 소리는 그 이름으로(예: "hero.jump", "내점프"), 소리 파일 주소(…/a.wav)도 돼요."""
     name = str(name)
-    if name not in _SOUNDS and "/" not in name and "." not in name:
-        raise ValueError(f"들어 있는 소리는 {', '.join(_SOUNDS)} 예요 (소리 파일 주소도 돼요)")
+    if not name or any(ch.isspace() for ch in name):
+        raise ValueError("소리 이름에는 빈칸이 없어야 해요 (예: \"hero.jump\", \"내점프\")")
     _s.sounds.append(["sound", name, min(2.0, max(0.0, _num(volume, "volume")))])
 
 

@@ -27,6 +27,9 @@ class Sound {
   constructor() {
     this.ctx = null;
     this.buffers = new Map();
+    this.project = new Map();   // 사운드실에서 만든 소리: 이름 → 주소(또는 ArrayBuffer) — setProjectSounds 로 채워요
+    this.onMissing = null;      // 없는 소리 이름 알림 (이름마다 한 번)
+    this.missing = new Set();
   }
 
   unlock() {
@@ -98,16 +101,27 @@ class Sound {
       case "laser": this.tone(1400, 0.18, "sawtooth", v * 0.7, 220); return;
       case "powerup": [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.12, "square", v, null, i * 0.07)); return;
       case "click": this.tone(1800, 0.03, "square", v * 0.6); return;
-      default: this.file(name, volume);
+      default: {
+        if (this.project.has(name)) return void this.file(name, volume, this.project.get(name));
+        if (name.includes("/") || /\.(wav|mp3|ogg|m4a|webm|flac)$/i.test(name)) return void this.file(name, volume);
+        if (!this.missing.has(name)) { this.missing.add(name); if (this.onMissing) this.onMissing(name); }
+      }
     }
   }
 
-  async file(url, volume) {
-    let buffer = this.buffers.get(url);
+  /** 사운드실 소리 목록을 바꿔요: {이름: 주소 또는 ArrayBuffer(WAV)} */
+  setProject(map) {
+    this.project = new Map(Object.entries(map || {}));
+    this.buffers.clear();
+    this.missing.clear();
+  }
+
+  async file(key, volume, source = key) {
+    let buffer = this.buffers.get(key);
     if (!buffer) {
-      const response = await fetch(url);
-      buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
-      this.buffers.set(url, buffer);
+      const bytes = source instanceof ArrayBuffer ? source.slice(0) : await (await fetch(source)).arrayBuffer();
+      buffer = await this.ctx.decodeAudioData(bytes);
+      this.buffers.set(key, buffer);
     }
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
@@ -134,6 +148,8 @@ export class GameView {
     this.width = 960;
     this.height = 540;
     this.sound = new Sound();
+    // 없는 소리 이름: 개발 중 알림(앱이 콘솔 칸으로 바꿔 끼울 수 있어요)
+    this.sound.onMissing = (name) => console.warn(`소리 "${name}"이 없어요 — 사운드실에서 그 이름으로 만들었는지 봐요`);
     this.padKeys = new Map(); // 게임패드로 누르고 있는 키
     this.onKey = this.onKey.bind(this);
     this.onBlur = () => this.send([{ t: "blur" }]);
@@ -144,6 +160,11 @@ export class GameView {
   }
 
   /** 새 그림판을 만들어 워커로 넘길 OffscreenCanvas 를 돌려줘요. 이 기기가 못 하면 null */
+  /** 사운드실에서 만든 소리를 게임이 이름으로 부를 수 있게 (D1.5.2): {이름: 주소 또는 WAV ArrayBuffer} */
+  setProjectSounds(map) {
+    this.sound.setProject(map);
+  }
+
   newCanvas() {
     const canvas = document.createElement("canvas");
     canvas.className = "game-canvas";
