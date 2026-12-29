@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildDummy, buildWorld, DUMMY } from './engine/world';
 import { applyLook, setPostFx } from './engine/look';
-import { pickLook } from './sim/look';
+import { formatHour, KEYS, lookAtHour, pickHour, wrapHour } from './sim/look';
 import { buildRig, BLADE_BASE, BLADE_TIP } from './engine/rig';
 import { CameraRig } from './engine/camera';
 import { Input, isTyping } from './engine/input';
@@ -47,8 +47,11 @@ const auto = new AutoQuality(picked.source === 'default' && !params.has('bench')
 const renderer = new THREE.WebGLRenderer({ antialias: startAntialias, preserveDrawingBuffer: true });
 app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const lookPreset = pickLook(params.get('look') ?? __DEFAULT_LOOK__); // 주소의 ?look=day|dusk (견본 2안)
-const look = applyLook(renderer, scene, lookPreset); // 사실적 조명·하늘·안개·후처리 (engine/look.ts)
+// 하루 시간대: 주소의 ?time=13.5 또는 ?time=dawn|morning|day|dusk|night|midnight (예전 ?look=도 받음), 기본 낮.
+// ?clock=0.5 이면 시계가 흘러(1초에 0.5시간 = 48초에 하루) 배경이 달라진다. T 키로 켜고 끈다(시험용 빠른 시계).
+let hour = pickHour(params.get('time'), params.get('look') ?? __DEFAULT_LOOK__);
+let clockSpeed = Number(params.get('clock') ?? 0) || 0;
+const look = applyLook(renderer, scene, hour); // 사실적 조명·하늘·안개·후처리 (engine/look.ts)
 const cam = new THREE.PerspectiveCamera(62, app.clientWidth / app.clientHeight, 0.05, 150);
 const obstacles = buildWorld(scene);
 const dummy = buildDummy(scene);
@@ -102,6 +105,8 @@ text('btn-cut1', 'combat.cut.oberhau');
 text('btn-cut2', 'combat.cut.mittelhau');
 text('btn-cut3', 'combat.cut.unterhau');
 text('btn-bench', 'ui.perf.btn_bench');
+text('btn-time', 'ui.look.btn_time');
+text('btn-flow', 'ui.look.btn_flow');
 const showQuality = () => text('btn-quality', `ui.perf.quality_${quality}`);
 showQuality();
 const showCam = () => text('camera', rig.mode === 'first' ? 'ui.proto.camera_first' : 'ui.proto.camera_third');
@@ -257,16 +262,24 @@ tap('btn-cut3', () => doAttack('unterhau'));
 tap('btn-sound', () => { sfx.setMuted(!sfx.muted); showSound(); });
 tap('btn-quality', () => setQuality(nextQuality(quality), true));
 tap('btn-bench', startBench);
+// 하루 시간대 시험(2-7): 다음 열쇠 시각으로 건너뛰기 / 빠른 시계 켜고 끄기
+const nextKeyHour = () => { const h = wrapHour(hour); const k = KEYS.find((x) => x.hour > h + 0.01) ?? KEYS[0]; hour = k.hour; clockSpeed = 0; };
+const toggleFlow = () => { clockSpeed = clockSpeed ? 0 : 0.5; };
+tap('btn-time', nextKeyHour);
+tap('btn-flow', toggleFlow);
 tap('bench-close', () => { $('bench').hidden = true; });
 window.addEventListener('keydown', (e) => {
   if (isTyping(e)) return;
   if (e.code === 'KeyQ' && !e.repeat) setQuality(nextQuality(quality), true);
   if (e.code === 'KeyB' && !e.repeat) startBench();
+  if (e.code === 'KeyT' && !e.repeat) toggleFlow();
+  if (e.code === 'KeyY' && !e.repeat) nextKeyHour();
 });
 
 // ── 개발용: 자동 테스트가 주인공을 옮길 때 쓴다
 (window as any).__dev = {
   scene, renderer, // 성능 측정용(A-1)
+  setHour(h: number) { hour = wrapHour(h); clockSpeed = 0; },
   setPlayer(x: number, z: number, yaw: number) { player = makePlayer(x, z, yaw, 0.12); gait = newGait(); },
   setQuality(l: QualityLevel) { setQuality(l, false); },
   startBench,
@@ -371,6 +384,8 @@ function loop(now: number) {
   const roll = player.onGround ? Math.sin(ph) * 0.012 * amount : 0;
   rig.update(player, dt, bobY, roll);
   hero.setFirstPerson(!rig.showBody);
+  if (clockSpeed) hour = wrapHour(hour + dt * clockSpeed);
+  look.setHour(hour);
   look.sky.position.copy(cam.position);
   sunShadow.follow(player.x, player.z, QUALITY[quality]);
   renderer.render(scene, cam);
@@ -386,6 +401,7 @@ function loop(now: number) {
   }
   const lowered = auto.update(dt, meter.fps, quality);
   if (lowered) { setQuality(lowered, false); toast('ui.perf.auto_lowered'); }
+  if (frames % 15 === 0) $('clock').textContent = t(S, 'ui.look.time', { time: formatHour(hour), clock: t(S, clockSpeed ? 'ui.look.clock_on' : 'ui.look.clock_off') });
   if (frames % 15 === 0) {
     $('fps').textContent = t(S, 'ui.proto.fps', { fps: meter.fps });
     const ps = perf.summary();
@@ -393,7 +409,7 @@ function loop(now: number) {
   }
   // 자동 테스트가 읽는 상태값
   (window as unknown as { __game: object }).__game = {
-    frames, fps: meter.fps, look: lookPreset.id, camera: rig.mode, quality, perf: perf.summary(), drawCalls: info.calls, triangles: info.triangles,
+    frames, fps: meter.fps, hour, look: lookAtHour(hour).id, clock: clockSpeed, camera: rig.mode, quality, perf: perf.summary(), drawCalls: info.calls, triangles: info.triangles,
     shadows: renderer.shadowMap.enabled, pixelRatio: renderer.getPixelRatio(), benching: !!bench && !bench.done,
     player: { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch, onGround: player.onGround, speed },
     surface, steps: { ...steps }, swordDrawn, attack: attack?.clipId ?? null, hits,

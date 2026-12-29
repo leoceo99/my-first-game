@@ -226,5 +226,25 @@
   "quest.test.elder_secret.step_learn": {
     "text": "장로가 숨기는 것을 알아낸다",
     "context": "[시험용 퀘스트] 단계 목표 글."
+  },
+  "ui.look.time": {
+    "text": "시각 {time} · 시계 {clock}",
+    "context": "화면 왼쪽 위 정보창의 하루 시각 표시. {time}=24시간 표기(예 13:30), {clock}=시간이 흐르는지(켜짐/꺼짐). 시험용(A-1 시간대 순환)."
+  },
+  "ui.look.clock_on": {
+    "text": "흐름",
+    "context": "시계가 빠르게 흐르는 중일 때 표시(T 키로 켜고 끔, 시험용)."
+  },
+  "ui.look.clock_off": {
+    "text": "멈춤",
+    "context": "시계가 멈춘 상태일 때 표시(T 키로 켜고 끔, 시험용)."
+  },
+  "ui.look.btn_time": {
+    "text": "시간대",
+    "context": "위쪽 버튼: 누를 때마다 새벽→아침→낮→해 질 녘→밤→한밤 순서로 하루 시간대를 바꾼다(시험용, 단축키 Y)."
+  },
+  "ui.look.btn_flow": {
+    "text": "시간 흐름",
+    "context": "위쪽 버튼: 시계를 빠르게 흘려 하늘·빛이 부드럽게 바뀌는 것을 본다(시험용, 단축키 T)."
   }
 }
