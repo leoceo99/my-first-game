@@ -179,7 +179,12 @@ const RECIPES: Record<Kind, Recipe> = {
 
 /** 하늘빛 반사 지도: 금속에만 붙인다(모든 면에 붙이면 내장 그래픽에서 비싸다). look.ts가 한 번 설정 */
 let metalEnv: THREE.Texture | null = null;
-export function setMetalEnv(t: THREE.Texture) { metalEnv = t; }
+const metalMats = new Set<THREE.MeshStandardMaterial>();
+/** 하늘이 바뀌면(시간 흐름) 이미 만든 금속 재질의 반사 지도도 새것으로 바꾼다 */
+export function setMetalEnv(t: THREE.Texture) {
+  metalEnv = t;
+  for (const m of metalMats) { m.envMap = t; m.needsUpdate = true; }
+}
 
 const cache = new Map<string, THREE.MeshStandardMaterial>(); // (가벼운 재질도 같은 칸에 보관)
 const texCache = new Map<Kind, { map: THREE.Texture; bump: THREE.Texture }>();
@@ -195,7 +200,7 @@ export function mat(kind: Kind, rx = 1, ry = rx, tint?: number): THREE.MeshStand
   m = (rc.rough >= 0.85 && !rc.metal
     ? new THREE.MeshLambertMaterial(common)
     : new THREE.MeshStandardMaterial({ ...common, roughness: rc.rough, metalness: rc.metal ?? 0 })) as THREE.MeshStandardMaterial;
-  if (rc.metal && metalEnv) { m.envMap = metalEnv; m.envMapIntensity = 1.1; }
+  if (rc.metal) { metalMats.add(m); m.envMapIntensity = 1.1; if (metalEnv) m.envMap = metalEnv; }
   if (rc.tex) {
     let t = texCache.get(kind);
     if (!t) { t = rc.tex(rc.size ?? 256); texCache.set(kind, t); }
